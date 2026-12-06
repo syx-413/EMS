@@ -1,0 +1,3213 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ui version="4.0">
+ <class>MainWindow</class>
+ <widget class="QMainWindow" name="MainWindow">
+  <property name="windowTitle">
+   <string>储能柜EMS  —  台区储能频率响应系统</string>
+  </property>
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>1360</width>
+    <height>860</height>
+   </rect>
+  </property>
+  <widget class="QWidget" name="centralwidget">
+   <layout class="QVBoxLayout" name="root">
+    <property name="leftMargin">
+     <number>0</number>
+    </property>
+    <property name="topMargin">
+     <number>0</number>
+    </property>
+    <property name="rightMargin">
+     <number>0</number>
+    </property>
+    <property name="bottomMargin">
+     <number>0</number>
+    </property>
+    <property name="spacing">
+     <number>0</number>
+    </property>
+    <item>
+     <widget class="QFrame" name="header">
+      <property name="styleSheet">
+       <string>QFrame#header{background:#0a2860;border-bottom:2px solid #2d6bb0;}</string>
+      </property>
+      <property name="minimumHeight">
+       <number>58</number>
+      </property>
+      <property name="maximumHeight">
+       <number>58</number>
+      </property>
+      <layout class="QHBoxLayout" name="header_hl">
+       <property name="leftMargin">
+        <number>16</number>
+       </property>
+       <property name="topMargin">
+        <number>4</number>
+       </property>
+       <property name="rightMargin">
+        <number>12</number>
+       </property>
+       <property name="bottomMargin">
+        <number>4</number>
+       </property>
+       <property name="spacing">
+        <number>6</number>
+       </property>
+       <item>
+        <widget class="QLabel" name="title">
+         <property name="text">
+          <string>储能柜EMS</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="subtitle">
+         <property name="text">
+          <string>台区储能 · 频率响应型</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="navBtn0">
+         <property name="text">
+          <string>总览</string>
+         </property>
+         <property name="checkable">
+          <bool>true</bool>
+         </property>
+         <property name="checked">
+          <bool>true</bool>
+         </property>
+         <property name="shortcut">
+          <string>Ctrl+1</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="navBtn1">
+         <property name="text">
+          <string>PCS</string>
+         </property>
+         <property name="checkable">
+          <bool>true</bool>
+         </property>
+         <property name="shortcut">
+          <string>Ctrl+2</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="navBtn2">
+         <property name="text">
+          <string>BMS</string>
+         </property>
+         <property name="checkable">
+          <bool>true</bool>
+         </property>
+         <property name="shortcut">
+          <string>Ctrl+3</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="navBtn3">
+         <property name="text">
+          <string>CMS</string>
+         </property>
+         <property name="checkable">
+          <bool>true</bool>
+         </property>
+         <property name="shortcut">
+          <string>Ctrl+4</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="navBtn4">
+         <property name="text">
+          <string>液冷消防</string>
+         </property>
+         <property name="checkable">
+          <bool>true</bool>
+         </property>
+         <property name="shortcut">
+          <string>Ctrl+5</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="navBtn5">
+         <property name="text">
+          <string>通讯/IO状态</string>
+         </property>
+         <property name="checkable">
+          <bool>true</bool>
+         </property>
+         <property name="shortcut">
+          <string>Ctrl+6</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="navBtn6">
+         <property name="text">
+          <string>充放电策略</string>
+         </property>
+         <property name="checkable">
+          <bool>true</bool>
+         </property>
+         <property name="shortcut">
+          <string>Ctrl+7</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <spacer name="spacer_1">
+         <property name="orientation">
+          <enum>Qt::Horizontal</enum>
+         </property>
+         <property name="sizeHint" stdset="0">
+          <size>
+           <width>20</width>
+           <height>40</height>
+          </size>
+         </property>
+        </spacer>
+       </item>
+       <item>
+        <widget class="QLabel" name="clock">
+         <property name="text">
+          <string/>
+         </property>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+    </item>
+    <item>
+     <widget class="QStackedWidget" name="stack">
+      <widget class="QWidget" name="pageOverview">
+       <layout class="QVBoxLayout" name="pageOverview_vl">
+        <property name="leftMargin">
+         <number>12</number>
+        </property>
+        <property name="topMargin">
+         <number>10</number>
+        </property>
+        <property name="rightMargin">
+         <number>12</number>
+        </property>
+        <property name="bottomMargin">
+         <number>10</number>
+        </property>
+        <property name="spacing">
+         <number>6</number>
+        </property>
+        <item>
+         <widget class="QLabel" name="pageOverview_title">
+          <property name="text">
+           <string>总览  /  系统主接线图</string>
+          </property>
+          <property name="alignment">
+           <set>Qt::AlignHCenter|Qt::AlignVCenter</set>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <layout class="QHBoxLayout" name="ov_body">
+          <property name="spacing">
+           <number>12</number>
+          </property>
+          <item>
+           <widget class="QGroupBox" name="ovLeft">
+            <property name="title">
+             <string>储能状态</string>
+            </property>
+            <property name="minimumWidth">
+             <number>250</number>
+            </property>
+            <property name="maximumWidth">
+             <number>250</number>
+            </property>
+            <layout class="QGridLayout" name="ovLeft_gl">
+             <property name="leftMargin">
+              <number>9</number>
+             </property>
+             <property name="topMargin">
+              <number>9</number>
+             </property>
+             <property name="rightMargin">
+              <number>9</number>
+             </property>
+             <property name="bottomMargin">
+              <number>9</number>
+             </property>
+             <property name="spacing">
+              <number>6</number>
+             </property>
+             <item row="0" column="0" colspan="3">
+              <widget class="QLabel" name="lbl_ov_power">
+               <property name="text">
+                <string>充放电功率设置</string>
+               </property>
+              </widget>
+             </item>
+             <item row="1" column="0" colspan="3">
+              <widget class="QLabel" name="ov_power">
+               <property name="text">
+                <string>0.00 kW</string>
+               </property>
+              </widget>
+             </item>
+             <item row="2" column="0" colspan="2">
+              <widget class="QLabel" name="lbl_PCS开关机设置">
+               <property name="text">
+                <string>PCS开关机设置</string>
+               </property>
+              </widget>
+             </item>
+             <item row="2" column="2">
+              <widget class="QPushButton" name="ov_pcs_sw">
+               <property name="text">
+                <string>运行</string>
+               </property>
+               <property name="checkable">
+                <bool>true</bool>
+               </property>
+              </widget>
+             </item>
+             <item row="2" column="3">
+              <widget class="QLabel" name="ov_pcs_txt">
+               <property name="text">
+                <string>OFF</string>
+               </property>
+              </widget>
+             </item>
+             <item row="3" column="0" colspan="2">
+              <widget class="QLabel" name="lbl_电网侧断路器">
+               <property name="text">
+                <string>电网侧断路器</string>
+               </property>
+              </widget>
+             </item>
+             <item row="3" column="2">
+              <widget class="QPushButton" name="ov_brk_sw">
+               <property name="text">
+                <string>合闸</string>
+               </property>
+               <property name="checkable">
+                <bool>true</bool>
+               </property>
+              </widget>
+             </item>
+             <item row="3" column="3">
+              <widget class="QLabel" name="ov_brk_txt">
+               <property name="text">
+                <string>OFF</string>
+               </property>
+              </widget>
+             </item>
+             <item row="4" column="0" colspan="2">
+              <widget class="QLabel" name="lbl_充放电功能投退">
+               <property name="text">
+                <string>充放电功能投退</string>
+               </property>
+              </widget>
+             </item>
+             <item row="4" column="2">
+              <widget class="QPushButton" name="ov_en_sw">
+               <property name="text">
+                <string>投入</string>
+               </property>
+               <property name="checkable">
+                <bool>true</bool>
+               </property>
+              </widget>
+             </item>
+             <item row="4" column="3">
+              <widget class="QLabel" name="ov_en_txt">
+               <property name="text">
+                <string>OFF</string>
+               </property>
+              </widget>
+             </item>
+             <item row="5" column="0" colspan="2">
+              <widget class="QLabel" name="lbl_ov_mode">
+               <property name="text">
+                <string>控制模式</string>
+               </property>
+              </widget>
+             </item>
+             <item row="5" column="2">
+              <widget class="QPushButton" name="ov_auto">
+               <property name="text">
+                <string>自动</string>
+               </property>
+               <property name="checkable">
+                <bool>true</bool>
+               </property>
+               <property name="checked">
+                <bool>true</bool>
+               </property>
+              </widget>
+             </item>
+             <item row="5" column="3">
+              <widget class="QPushButton" name="ov_manual">
+               <property name="text">
+                <string>手动</string>
+               </property>
+               <property name="checkable">
+                <bool>true</bool>
+               </property>
+              </widget>
+             </item>
+             <item row="6" column="0" colspan="2">
+              <widget class="QPushButton" name="ov_btn_start">
+               <property name="text">
+                <string>启动</string>
+               </property>
+              </widget>
+             </item>
+             <item row="6" column="2" colspan="2">
+              <widget class="QPushButton" name="ov_btn_stop">
+               <property name="text">
+                <string>停机</string>
+               </property>
+              </widget>
+             </item>
+             <item row="7" column="0" colspan="4">
+              <widget class="QPushButton" name="ov_btn_reset">
+               <property name="text">
+                <string>SOC=50%</string>
+               </property>
+              </widget>
+             </item>
+             <item row="8" column="0" colspan="4">
+              <widget class="QLabel" name="lbl_ov_alarm">
+               <property name="text">
+                <string>系统故障告警信号</string>
+               </property>
+              </widget>
+             </item>
+             <item row="9" column="0" colspan="4">
+              <layout class="QHBoxLayout" name="ov_ledrow">
+               <item>
+                <widget class="Led" name="led_run">
+                 <property name="ledText" stdset="0">
+                  <string>运行</string>
+                 </property>
+                 <property name="ledColor" stdset="0">
+                  <string>#46eb82</string>
+                 </property>
+                 <property name="minimumWidth">
+                  <number>70</number>
+                 </property>
+                 <property name="maximumWidth">
+                  <number>70</number>
+                 </property>
+                 <property name="minimumHeight">
+                  <number>22</number>
+                 </property>
+                 <property name="maximumHeight">
+                  <number>22</number>
+                 </property>
+                </widget>
+               </item>
+               <item>
+                <widget class="Led" name="led_charge">
+                 <property name="ledText" stdset="0">
+                  <string>充电</string>
+                 </property>
+                 <property name="ledColor" stdset="0">
+                  <string>#78dcff</string>
+                 </property>
+                 <property name="minimumWidth">
+                  <number>70</number>
+                 </property>
+                 <property name="maximumWidth">
+                  <number>70</number>
+                 </property>
+                 <property name="minimumHeight">
+                  <number>22</number>
+                 </property>
+                 <property name="maximumHeight">
+                  <number>22</number>
+                 </property>
+                </widget>
+               </item>
+               <item>
+                <widget class="Led" name="led_discharge">
+                 <property name="ledText" stdset="0">
+                  <string>放电</string>
+                 </property>
+                 <property name="ledColor" stdset="0">
+                  <string>#ffe65a</string>
+                 </property>
+                 <property name="minimumWidth">
+                  <number>70</number>
+                 </property>
+                 <property name="maximumWidth">
+                  <number>70</number>
+                 </property>
+                 <property name="minimumHeight">
+                  <number>22</number>
+                 </property>
+                 <property name="maximumHeight">
+                  <number>22</number>
+                 </property>
+                </widget>
+               </item>
+               <item>
+                <widget class="Led" name="led_fault">
+                 <property name="ledText" stdset="0">
+                  <string>故障</string>
+                 </property>
+                 <property name="ledColor" stdset="0">
+                  <string>#ff5f5f</string>
+                 </property>
+                 <property name="minimumWidth">
+                  <number>70</number>
+                 </property>
+                 <property name="maximumWidth">
+                  <number>70</number>
+                 </property>
+                 <property name="minimumHeight">
+                  <number>22</number>
+                 </property>
+                 <property name="maximumHeight">
+                  <number>22</number>
+                 </property>
+                </widget>
+               </item>
+              </layout>
+             </item>
+            </layout>
+           </widget>
+          </item>
+          <item>
+           <widget class="QGroupBox" name="ovRight">
+            <property name="title">
+             <string>系统主接线图</string>
+            </property>
+            <property name="sizePolicy">
+             <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+              <horstretch>0</horstretch>
+              <verstretch>0</verstretch>
+             </sizepolicy>
+            </property>
+            <layout class="QGridLayout" name="ovRight_gl">
+             <property name="leftMargin">
+              <number>9</number>
+             </property>
+             <property name="topMargin">
+              <number>9</number>
+             </property>
+             <property name="rightMargin">
+              <number>9</number>
+             </property>
+             <property name="bottomMargin">
+              <number>9</number>
+             </property>
+             <property name="spacing">
+              <number>5</number>
+             </property>
+             <item row="0" column="0" colspan="6">
+              <widget class="WiringDiagram" name="wiring_diagram">
+               <property name="sizePolicy">
+                <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+                 <horstretch>0</horstretch>
+                 <verstretch>0</verstretch>
+                </sizepolicy>
+               </property>
+              </widget>
+             </item>
+             <item row="2" column="0">
+              <widget class="QFrame" name="cell_led_pcs">
+               <layout class="QHBoxLayout" name="hl_led_pcs">
+                <property name="leftMargin">
+                 <number>0</number>
+                </property>
+                <property name="topMargin">
+                 <number>0</number>
+                </property>
+                <property name="rightMargin">
+                 <number>0</number>
+                </property>
+                <property name="bottomMargin">
+                 <number>0</number>
+                </property>
+                <property name="spacing">
+                 <number>4</number>
+                </property>
+                <item>
+                 <widget class="QLabel" name="lbl_led_pcs">
+                  <property name="text">
+                   <string>PCS通信</string>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <widget class="Led" name="led_pcs">
+                  <property name="ledText" stdset="0">
+                   <string/>
+                  </property>
+                  <property name="ledColor" stdset="0">
+                   <string>#46eb82</string>
+                  </property>
+                  <property name="minimumWidth">
+                   <number>22</number>
+                  </property>
+                  <property name="maximumWidth">
+                   <number>22</number>
+                  </property>
+                  <property name="minimumHeight">
+                   <number>22</number>
+                  </property>
+                  <property name="maximumHeight">
+                   <number>22</number>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <spacer name="spacer_2">
+                  <property name="orientation">
+                   <enum>Qt::Horizontal</enum>
+                  </property>
+                  <property name="sizeHint" stdset="0">
+                   <size>
+                    <width>20</width>
+                    <height>40</height>
+                   </size>
+                  </property>
+                 </spacer>
+                </item>
+               </layout>
+              </widget>
+             </item>
+             <item row="2" column="1">
+              <widget class="QFrame" name="cell_led_bms">
+               <layout class="QHBoxLayout" name="hl_led_bms">
+                <property name="leftMargin">
+                 <number>0</number>
+                </property>
+                <property name="topMargin">
+                 <number>0</number>
+                </property>
+                <property name="rightMargin">
+                 <number>0</number>
+                </property>
+                <property name="bottomMargin">
+                 <number>0</number>
+                </property>
+                <property name="spacing">
+                 <number>4</number>
+                </property>
+                <item>
+                 <widget class="QLabel" name="lbl_led_bms">
+                  <property name="text">
+                   <string>BMS通信</string>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <widget class="Led" name="led_bms">
+                  <property name="ledText" stdset="0">
+                   <string/>
+                  </property>
+                  <property name="ledColor" stdset="0">
+                   <string>#46eb82</string>
+                  </property>
+                  <property name="minimumWidth">
+                   <number>22</number>
+                  </property>
+                  <property name="maximumWidth">
+                   <number>22</number>
+                  </property>
+                  <property name="minimumHeight">
+                   <number>22</number>
+                  </property>
+                  <property name="maximumHeight">
+                   <number>22</number>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <spacer name="spacer_3">
+                  <property name="orientation">
+                   <enum>Qt::Horizontal</enum>
+                  </property>
+                  <property name="sizeHint" stdset="0">
+                   <size>
+                    <width>20</width>
+                    <height>40</height>
+                   </size>
+                  </property>
+                 </spacer>
+                </item>
+               </layout>
+              </widget>
+             </item>
+             <item row="2" column="2">
+              <widget class="QFrame" name="cell_led_cms">
+               <layout class="QHBoxLayout" name="hl_led_cms">
+                <property name="leftMargin">
+                 <number>0</number>
+                </property>
+                <property name="topMargin">
+                 <number>0</number>
+                </property>
+                <property name="rightMargin">
+                 <number>0</number>
+                </property>
+                <property name="bottomMargin">
+                 <number>0</number>
+                </property>
+                <property name="spacing">
+                 <number>4</number>
+                </property>
+                <item>
+                 <widget class="QLabel" name="lbl_led_cms">
+                  <property name="text">
+                   <string>CMS通信</string>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <widget class="Led" name="led_cms">
+                  <property name="ledText" stdset="0">
+                   <string/>
+                  </property>
+                  <property name="ledColor" stdset="0">
+                   <string>#46eb82</string>
+                  </property>
+                  <property name="minimumWidth">
+                   <number>22</number>
+                  </property>
+                  <property name="maximumWidth">
+                   <number>22</number>
+                  </property>
+                  <property name="minimumHeight">
+                   <number>22</number>
+                  </property>
+                  <property name="maximumHeight">
+                   <number>22</number>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <spacer name="spacer_4">
+                  <property name="orientation">
+                   <enum>Qt::Horizontal</enum>
+                  </property>
+                  <property name="sizeHint" stdset="0">
+                   <size>
+                    <width>20</width>
+                    <height>40</height>
+                   </size>
+                  </property>
+                 </spacer>
+                </item>
+               </layout>
+              </widget>
+             </item>
+             <item row="3" column="0">
+              <widget class="QFrame" name="cell_led_io">
+               <layout class="QHBoxLayout" name="hl_led_io">
+                <property name="leftMargin">
+                 <number>0</number>
+                </property>
+                <property name="topMargin">
+                 <number>0</number>
+                </property>
+                <property name="rightMargin">
+                 <number>0</number>
+                </property>
+                <property name="bottomMargin">
+                 <number>0</number>
+                </property>
+                <property name="spacing">
+                 <number>4</number>
+                </property>
+                <item>
+                 <widget class="QLabel" name="lbl_led_io">
+                  <property name="text">
+                   <string>IO通信</string>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <widget class="Led" name="led_io">
+                  <property name="ledText" stdset="0">
+                   <string/>
+                  </property>
+                  <property name="ledColor" stdset="0">
+                   <string>#46eb82</string>
+                  </property>
+                  <property name="minimumWidth">
+                   <number>22</number>
+                  </property>
+                  <property name="maximumWidth">
+                   <number>22</number>
+                  </property>
+                  <property name="minimumHeight">
+                   <number>22</number>
+                  </property>
+                  <property name="maximumHeight">
+                   <number>22</number>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <spacer name="spacer_5">
+                  <property name="orientation">
+                   <enum>Qt::Horizontal</enum>
+                  </property>
+                  <property name="sizeHint" stdset="0">
+                   <size>
+                    <width>20</width>
+                    <height>40</height>
+                   </size>
+                  </property>
+                 </spacer>
+                </item>
+               </layout>
+              </widget>
+             </item>
+             <item row="3" column="1">
+              <widget class="QFrame" name="cell_led_cool">
+               <layout class="QHBoxLayout" name="hl_led_cool">
+                <property name="leftMargin">
+                 <number>0</number>
+                </property>
+                <property name="topMargin">
+                 <number>0</number>
+                </property>
+                <property name="rightMargin">
+                 <number>0</number>
+                </property>
+                <property name="bottomMargin">
+                 <number>0</number>
+                </property>
+                <property name="spacing">
+                 <number>4</number>
+                </property>
+                <item>
+                 <widget class="QLabel" name="lbl_led_cool">
+                  <property name="text">
+                   <string>液冷通信</string>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <widget class="Led" name="led_cool">
+                  <property name="ledText" stdset="0">
+                   <string/>
+                  </property>
+                  <property name="ledColor" stdset="0">
+                   <string>#46eb82</string>
+                  </property>
+                  <property name="minimumWidth">
+                   <number>22</number>
+                  </property>
+                  <property name="maximumWidth">
+                   <number>22</number>
+                  </property>
+                  <property name="minimumHeight">
+                   <number>22</number>
+                  </property>
+                  <property name="maximumHeight">
+                   <number>22</number>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <spacer name="spacer_6">
+                  <property name="orientation">
+                   <enum>Qt::Horizontal</enum>
+                  </property>
+                  <property name="sizeHint" stdset="0">
+                   <size>
+                    <width>20</width>
+                    <height>40</height>
+                   </size>
+                  </property>
+                 </spacer>
+                </item>
+               </layout>
+              </widget>
+             </item>
+             <item row="3" column="2">
+              <widget class="QFrame" name="cell_led_fire">
+               <layout class="QHBoxLayout" name="hl_led_fire">
+                <property name="leftMargin">
+                 <number>0</number>
+                </property>
+                <property name="topMargin">
+                 <number>0</number>
+                </property>
+                <property name="rightMargin">
+                 <number>0</number>
+                </property>
+                <property name="bottomMargin">
+                 <number>0</number>
+                </property>
+                <property name="spacing">
+                 <number>4</number>
+                </property>
+                <item>
+                 <widget class="QLabel" name="lbl_led_fire">
+                  <property name="text">
+                   <string>消防通信</string>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <widget class="Led" name="led_fire">
+                  <property name="ledText" stdset="0">
+                   <string/>
+                  </property>
+                  <property name="ledColor" stdset="0">
+                   <string>#46eb82</string>
+                  </property>
+                  <property name="minimumWidth">
+                   <number>22</number>
+                  </property>
+                  <property name="maximumWidth">
+                   <number>22</number>
+                  </property>
+                  <property name="minimumHeight">
+                   <number>22</number>
+                  </property>
+                  <property name="maximumHeight">
+                   <number>22</number>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <spacer name="spacer_7">
+                  <property name="orientation">
+                   <enum>Qt::Horizontal</enum>
+                  </property>
+                  <property name="sizeHint" stdset="0">
+                   <size>
+                    <width>20</width>
+                    <height>40</height>
+                   </size>
+                  </property>
+                 </spacer>
+                </item>
+               </layout>
+              </widget>
+             </item>
+             <item row="4" column="0" colspan="6">
+              <widget class="DualTrendChart" name="trend_chart">
+               <property name="sizePolicy">
+                <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+                 <horstretch>0</horstretch>
+                 <verstretch>0</verstretch>
+                </sizepolicy>
+               </property>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+          </item>
+         </layout>
+        </item>
+       </layout>
+      </widget>
+      <widget class="QWidget" name="pagePCS">
+       <layout class="QVBoxLayout" name="pagePCS_vl">
+        <property name="leftMargin">
+         <number>12</number>
+        </property>
+        <property name="topMargin">
+         <number>10</number>
+        </property>
+        <property name="rightMargin">
+         <number>12</number>
+        </property>
+        <property name="bottomMargin">
+         <number>10</number>
+        </property>
+        <property name="spacing">
+         <number>6</number>
+        </property>
+        <item>
+         <widget class="QLabel" name="pagePCS_title">
+          <property name="text">
+           <string>PCS  /  设备信息</string>
+          </property>
+          <property name="alignment">
+           <set>Qt::AlignHCenter|Qt::AlignVCenter</set>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <layout class="QHBoxLayout" name="pcs_h">
+          <property name="spacing">
+           <number>10</number>
+          </property>
+          <item>
+           <widget class="QGroupBox" name="pcsRun">
+            <property name="title">
+             <string>运行数据</string>
+            </property>
+            <layout class="QVBoxLayout" name="pcsRun_vl">
+             <property name="leftMargin">
+              <number>4</number>
+             </property>
+             <property name="topMargin">
+              <number>4</number>
+             </property>
+             <property name="rightMargin">
+              <number>4</number>
+             </property>
+             <property name="bottomMargin">
+              <number>4</number>
+             </property>
+             <item>
+              <widget class="QTableWidget" name="pcs_table">
+               <property name="alternatingRowColors">
+                <bool>true</bool>
+               </property>
+               <property name="editTriggers">
+                <enum>QAbstractItemView::NoEditTriggers</enum>
+               </property>
+               <property name="selectionBehavior">
+                <enum>QAbstractItemView::SelectRows</enum>
+               </property>
+               <property name="verticalScrollBarPolicy">
+                <enum>Qt::ScrollBarAlwaysOff</enum>
+               </property>
+               <property name="horizontalScrollBarPolicy">
+                <enum>Qt::ScrollBarAlwaysOff</enum>
+               </property>
+               <property name="sizePolicy">
+                <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+                 <horstretch>0</horstretch>
+                 <verstretch>0</verstretch>
+                </sizepolicy>
+               </property>
+               <attribute name="horizontalHeaderDefaultSectionSize">
+                <number>200</number>
+               </attribute>
+               <attribute name="verticalHeaderVisible">
+                <bool>false</bool>
+               </attribute>
+               <attribute name="verticalHeaderDefaultSectionSize">
+                <number>22</number>
+               </attribute>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <column>
+                <property name="text">
+                 <string>项目</string>
+                </property>
+               </column>
+               <column>
+                <property name="text">
+                 <string>数值</string>
+                </property>
+               </column>
+               <column>
+                <property name="text">
+                 <string>单位</string>
+                </property>
+               </column>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+          </item>
+          <item>
+           <widget class="QGroupBox" name="pcsFault">
+            <property name="title">
+             <string>故障信息</string>
+            </property>
+            <layout class="QVBoxLayout" name="pcsFault_vl">
+             <property name="leftMargin">
+              <number>4</number>
+             </property>
+             <property name="topMargin">
+              <number>4</number>
+             </property>
+             <property name="rightMargin">
+              <number>4</number>
+             </property>
+             <property name="bottomMargin">
+              <number>4</number>
+             </property>
+             <item>
+              <widget class="QTableWidget" name="pcs_fault">
+               <property name="alternatingRowColors">
+                <bool>true</bool>
+               </property>
+               <property name="editTriggers">
+                <enum>QAbstractItemView::NoEditTriggers</enum>
+               </property>
+               <property name="selectionBehavior">
+                <enum>QAbstractItemView::SelectRows</enum>
+               </property>
+               <property name="verticalScrollBarPolicy">
+                <enum>Qt::ScrollBarAlwaysOff</enum>
+               </property>
+               <property name="horizontalScrollBarPolicy">
+                <enum>Qt::ScrollBarAlwaysOff</enum>
+               </property>
+               <property name="sizePolicy">
+                <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+                 <horstretch>0</horstretch>
+                 <verstretch>0</verstretch>
+                </sizepolicy>
+               </property>
+               <attribute name="horizontalHeaderDefaultSectionSize">
+                <number>180</number>
+               </attribute>
+               <attribute name="verticalHeaderVisible">
+                <bool>false</bool>
+               </attribute>
+               <attribute name="verticalHeaderDefaultSectionSize">
+                <number>22</number>
+               </attribute>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <column>
+                <property name="text">
+                 <string>故障信息</string>
+                </property>
+               </column>
+               <column>
+                <property name="text">
+                 <string>状态</string>
+                </property>
+               </column>
+               <column>
+                <property name="text">
+                 <string>故障信息</string>
+                </property>
+               </column>
+               <column>
+                <property name="text">
+                 <string>状态</string>
+                </property>
+               </column>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+          </item>
+         </layout>
+        </item>
+        <item>
+         <layout class="QHBoxLayout" name="pcs_bottom">
+          <item>
+           <widget class="QGroupBox" name="pcsSet">
+            <property name="title">
+             <string>状态设定</string>
+            </property>
+            <layout class="QHBoxLayout" name="pcsSet_hl">
+             <item>
+              <widget class="QPushButton" name="pcs_btn_run">
+               <property name="text">
+                <string>PCS开关机指令</string>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QPushButton" name="pcs_btn_reset">
+               <property name="text">
+                <string>PCS故障复位指令</string>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="Led" name="led_pcs_run">
+               <property name="ledText" stdset="0">
+                <string>PCS运行</string>
+               </property>
+               <property name="ledColor" stdset="0">
+                <string>#46eb82</string>
+               </property>
+               <property name="minimumWidth">
+                <number>70</number>
+               </property>
+               <property name="maximumWidth">
+                <number>70</number>
+               </property>
+               <property name="minimumHeight">
+                <number>22</number>
+               </property>
+               <property name="maximumHeight">
+                <number>22</number>
+               </property>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+          </item>
+          <item>
+           <widget class="QGroupBox" name="pcsRunSet">
+            <property name="title">
+             <string>运行设定</string>
+            </property>
+            <layout class="QHBoxLayout" name="pcsRunSet_hl">
+             <item>
+              <widget class="QLabel" name="lbl_pcs_set">
+               <property name="text">
+                <string>有功功率设置 (kW)</string>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QDoubleSpinBox" name="pcs_set">
+               <property name="decimals">
+                <number>2</number>
+               </property>
+               <property name="minimum">
+                <double>-100</double>
+               </property>
+               <property name="maximum">
+                <double>100</double>
+               </property>
+               <property name="value">
+                <double>0</double>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QLabel" name="lbl_pcs_hint">
+               <property name="text">
+                <string>正值放电 / 负值充电；修改后自动切换手动模式</string>
+               </property>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+          </item>
+         </layout>
+        </item>
+       </layout>
+      </widget>
+      <widget class="QWidget" name="pageBMS">
+       <layout class="QVBoxLayout" name="pageBMS_vl">
+        <property name="leftMargin">
+         <number>12</number>
+        </property>
+        <property name="topMargin">
+         <number>10</number>
+        </property>
+        <property name="rightMargin">
+         <number>12</number>
+        </property>
+        <property name="bottomMargin">
+         <number>10</number>
+        </property>
+        <property name="spacing">
+         <number>6</number>
+        </property>
+        <item>
+         <widget class="QLabel" name="pageBMS_title">
+          <property name="text">
+           <string>BMS  /  电池管理系统</string>
+          </property>
+          <property name="alignment">
+           <set>Qt::AlignHCenter|Qt::AlignVCenter</set>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <layout class="QHBoxLayout" name="bms_h">
+          <property name="spacing">
+           <number>10</number>
+          </property>
+          <item>
+           <widget class="QGroupBox" name="bmsRun">
+            <property name="title">
+             <string>运行数据</string>
+            </property>
+            <layout class="QVBoxLayout" name="bmsRun_vl">
+             <property name="leftMargin">
+              <number>4</number>
+             </property>
+             <property name="topMargin">
+              <number>4</number>
+             </property>
+             <property name="rightMargin">
+              <number>4</number>
+             </property>
+             <property name="bottomMargin">
+              <number>4</number>
+             </property>
+             <item>
+              <widget class="QTableWidget" name="bms_table">
+               <property name="alternatingRowColors">
+                <bool>true</bool>
+               </property>
+               <property name="editTriggers">
+                <enum>QAbstractItemView::NoEditTriggers</enum>
+               </property>
+               <property name="selectionBehavior">
+                <enum>QAbstractItemView::SelectRows</enum>
+               </property>
+               <property name="verticalScrollBarPolicy">
+                <enum>Qt::ScrollBarAlwaysOff</enum>
+               </property>
+               <property name="horizontalScrollBarPolicy">
+                <enum>Qt::ScrollBarAlwaysOff</enum>
+               </property>
+               <property name="sizePolicy">
+                <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+                 <horstretch>0</horstretch>
+                 <verstretch>0</verstretch>
+                </sizepolicy>
+               </property>
+               <attribute name="horizontalHeaderDefaultSectionSize">
+                <number>190</number>
+               </attribute>
+               <attribute name="verticalHeaderVisible">
+                <bool>false</bool>
+               </attribute>
+               <attribute name="verticalHeaderDefaultSectionSize">
+                <number>22</number>
+               </attribute>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <column>
+                <property name="text">
+                 <string>项目</string>
+                </property>
+               </column>
+               <column>
+                <property name="text">
+                 <string>数值</string>
+                </property>
+               </column>
+               <column>
+                <property name="text">
+                 <string>单位</string>
+                </property>
+               </column>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+          </item>
+          <item>
+           <widget class="QGroupBox" name="bmsState">
+            <property name="title">
+             <string>运行状态</string>
+            </property>
+            <layout class="QVBoxLayout" name="bmsState_vl">
+             <property name="leftMargin">
+              <number>4</number>
+             </property>
+             <property name="topMargin">
+              <number>4</number>
+             </property>
+             <property name="rightMargin">
+              <number>4</number>
+             </property>
+             <property name="bottomMargin">
+              <number>4</number>
+             </property>
+             <item>
+              <widget class="QTableWidget" name="bms_state">
+               <property name="alternatingRowColors">
+                <bool>true</bool>
+               </property>
+               <property name="editTriggers">
+                <enum>QAbstractItemView::NoEditTriggers</enum>
+               </property>
+               <property name="selectionBehavior">
+                <enum>QAbstractItemView::SelectRows</enum>
+               </property>
+               <property name="verticalScrollBarPolicy">
+                <enum>Qt::ScrollBarAlwaysOff</enum>
+               </property>
+               <property name="horizontalScrollBarPolicy">
+                <enum>Qt::ScrollBarAlwaysOff</enum>
+               </property>
+               <property name="sizePolicy">
+                <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+                 <horstretch>0</horstretch>
+                 <verstretch>0</verstretch>
+                </sizepolicy>
+               </property>
+               <attribute name="horizontalHeaderDefaultSectionSize">
+                <number>140</number>
+               </attribute>
+               <attribute name="verticalHeaderVisible">
+                <bool>false</bool>
+               </attribute>
+               <attribute name="verticalHeaderDefaultSectionSize">
+                <number>22</number>
+               </attribute>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <column>
+                <property name="text">
+                 <string>运行状态</string>
+                </property>
+               </column>
+               <column>
+                <property name="text">
+                 <string>信号</string>
+                </property>
+               </column>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+          </item>
+          <item>
+           <widget class="QGroupBox" name="bmsFault">
+            <property name="title">
+             <string>电池故障</string>
+            </property>
+            <layout class="QVBoxLayout" name="bmsFault_vl">
+             <property name="leftMargin">
+              <number>4</number>
+             </property>
+             <property name="topMargin">
+              <number>4</number>
+             </property>
+             <property name="rightMargin">
+              <number>4</number>
+             </property>
+             <property name="bottomMargin">
+              <number>4</number>
+             </property>
+             <item>
+              <widget class="QTableWidget" name="bms_fault">
+               <property name="alternatingRowColors">
+                <bool>true</bool>
+               </property>
+               <property name="editTriggers">
+                <enum>QAbstractItemView::NoEditTriggers</enum>
+               </property>
+               <property name="selectionBehavior">
+                <enum>QAbstractItemView::SelectRows</enum>
+               </property>
+               <property name="verticalScrollBarPolicy">
+                <enum>Qt::ScrollBarAlwaysOff</enum>
+               </property>
+               <property name="horizontalScrollBarPolicy">
+                <enum>Qt::ScrollBarAlwaysOff</enum>
+               </property>
+               <property name="sizePolicy">
+                <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+                 <horstretch>0</horstretch>
+                 <verstretch>0</verstretch>
+                </sizepolicy>
+               </property>
+               <attribute name="horizontalHeaderDefaultSectionSize">
+                <number>160</number>
+               </attribute>
+               <attribute name="verticalHeaderVisible">
+                <bool>false</bool>
+               </attribute>
+               <attribute name="verticalHeaderDefaultSectionSize">
+                <number>22</number>
+               </attribute>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <column>
+                <property name="text">
+                 <string>电池故障</string>
+                </property>
+               </column>
+               <column>
+                <property name="text">
+                 <string>轻度</string>
+                </property>
+               </column>
+               <column>
+                <property name="text">
+                 <string>中度</string>
+                </property>
+               </column>
+               <column>
+                <property name="text">
+                 <string>重度</string>
+                </property>
+               </column>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+          </item>
+         </layout>
+        </item>
+        <item>
+         <layout class="QHBoxLayout" name="bms_bottom">
+          <item>
+           <widget class="QGroupBox" name="bmsBatState">
+            <property name="title">
+             <string>电池状态</string>
+            </property>
+            <layout class="QHBoxLayout" name="bmsBatState_hl">
+             <item>
+              <widget class="QLabel" name="lbl_bms_state">
+               <property name="text">
+                <string>充放电状态</string>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QLabel" name="bms_state_txt">
+               <property name="text">
+                <string>待机</string>
+               </property>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+          </item>
+          <item>
+           <widget class="QGroupBox" name="g_bms_soc">
+            <property name="title">
+             <string>SOC (%)</string>
+            </property>
+            <layout class="QHBoxLayout" name="bms_soc_hl">
+             <item>
+              <widget class="QProgressBar" name="bms_soc">
+               <property name="minimum">
+                <number>0</number>
+               </property>
+               <property name="maximum">
+                <number>100</number>
+               </property>
+               <property name="value">
+                <number>0</number>
+               </property>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+          </item>
+          <item>
+           <widget class="QGroupBox" name="g_bms_soh">
+            <property name="title">
+             <string>SOH (%)</string>
+            </property>
+            <layout class="QHBoxLayout" name="bms_soh_hl">
+             <item>
+              <widget class="QProgressBar" name="bms_soh">
+               <property name="minimum">
+                <number>0</number>
+               </property>
+               <property name="maximum">
+                <number>100</number>
+               </property>
+               <property name="value">
+                <number>98</number>
+               </property>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+          </item>
+         </layout>
+        </item>
+       </layout>
+      </widget>
+      <widget class="QWidget" name="pageCMS">
+       <layout class="QVBoxLayout" name="pageCMS_vl">
+        <property name="leftMargin">
+         <number>12</number>
+        </property>
+        <property name="topMargin">
+         <number>10</number>
+        </property>
+        <property name="rightMargin">
+         <number>12</number>
+        </property>
+        <property name="bottomMargin">
+         <number>10</number>
+        </property>
+        <property name="spacing">
+         <number>6</number>
+        </property>
+        <item>
+         <widget class="QLabel" name="pageCMS_title">
+          <property name="text">
+           <string>CMS  /  电容管理系统（Modbus RTU 采集）</string>
+          </property>
+          <property name="alignment">
+           <set>Qt::AlignHCenter|Qt::AlignVCenter</set>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <layout class="QHBoxLayout" name="cms_h">
+          <property name="spacing">
+           <number>10</number>
+          </property>
+          <item>
+           <layout class="QHBoxLayout" name="cms_left">
+            <property name="spacing">
+             <number>10</number>
+            </property>
+            <item>
+             <widget class="QGroupBox" name="cmsData1">
+              <property name="title">
+               <string>CMS 电池堆数据 ①  (0xA669~0xA672)</string>
+              </property>
+              <layout class="QVBoxLayout" name="cmsData1_vl">
+               <property name="leftMargin">
+                <number>4</number>
+               </property>
+               <property name="topMargin">
+                <number>4</number>
+               </property>
+               <property name="rightMargin">
+                <number>4</number>
+               </property>
+               <property name="bottomMargin">
+                <number>4</number>
+               </property>
+               <item>
+                <widget class="QTableWidget" name="cms_data1">
+                 <property name="alternatingRowColors">
+                  <bool>true</bool>
+                 </property>
+                 <property name="editTriggers">
+                  <enum>QAbstractItemView::NoEditTriggers</enum>
+                 </property>
+                 <property name="selectionBehavior">
+                  <enum>QAbstractItemView::SelectRows</enum>
+                 </property>
+                 <property name="verticalScrollBarPolicy">
+                  <enum>Qt::ScrollBarAlwaysOff</enum>
+                 </property>
+                 <property name="horizontalScrollBarPolicy">
+                  <enum>Qt::ScrollBarAlwaysOff</enum>
+                 </property>
+                 <property name="sizePolicy">
+                  <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+                   <horstretch>0</horstretch>
+                   <verstretch>0</verstretch>
+                  </sizepolicy>
+                 </property>
+                 <attribute name="horizontalHeaderDefaultSectionSize">
+                  <number>170</number>
+                 </attribute>
+                 <attribute name="verticalHeaderVisible">
+                  <bool>false</bool>
+                 </attribute>
+                 <attribute name="verticalHeaderDefaultSectionSize">
+                  <number>22</number>
+                 </attribute>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <column>
+                  <property name="text">
+                   <string>数据名称</string>
+                  </property>
+                 </column>
+                 <column>
+                  <property name="text">
+                   <string>数值</string>
+                  </property>
+                 </column>
+                 <column>
+                  <property name="text">
+                   <string>单位</string>
+                  </property>
+                 </column>
+                </widget>
+               </item>
+              </layout>
+             </widget>
+            </item>
+            <item>
+             <widget class="QGroupBox" name="cmsData2">
+              <property name="title">
+               <string>CMS 电池堆数据 ②  (0xA673~0xA67C)</string>
+              </property>
+              <layout class="QVBoxLayout" name="cmsData2_vl">
+               <property name="leftMargin">
+                <number>4</number>
+               </property>
+               <property name="topMargin">
+                <number>4</number>
+               </property>
+               <property name="rightMargin">
+                <number>4</number>
+               </property>
+               <property name="bottomMargin">
+                <number>4</number>
+               </property>
+               <item>
+                <widget class="QTableWidget" name="cms_data2">
+                 <property name="alternatingRowColors">
+                  <bool>true</bool>
+                 </property>
+                 <property name="editTriggers">
+                  <enum>QAbstractItemView::NoEditTriggers</enum>
+                 </property>
+                 <property name="selectionBehavior">
+                  <enum>QAbstractItemView::SelectRows</enum>
+                 </property>
+                 <property name="verticalScrollBarPolicy">
+                  <enum>Qt::ScrollBarAlwaysOff</enum>
+                 </property>
+                 <property name="horizontalScrollBarPolicy">
+                  <enum>Qt::ScrollBarAlwaysOff</enum>
+                 </property>
+                 <property name="sizePolicy">
+                  <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+                   <horstretch>0</horstretch>
+                   <verstretch>0</verstretch>
+                  </sizepolicy>
+                 </property>
+                 <attribute name="horizontalHeaderDefaultSectionSize">
+                  <number>170</number>
+                 </attribute>
+                 <attribute name="verticalHeaderVisible">
+                  <bool>false</bool>
+                 </attribute>
+                 <attribute name="verticalHeaderDefaultSectionSize">
+                  <number>22</number>
+                 </attribute>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <column>
+                  <property name="text">
+                   <string>数据名称</string>
+                  </property>
+                 </column>
+                 <column>
+                  <property name="text">
+                   <string>数值</string>
+                  </property>
+                 </column>
+                 <column>
+                  <property name="text">
+                   <string>单位</string>
+                  </property>
+                 </column>
+                </widget>
+               </item>
+              </layout>
+             </widget>
+            </item>
+           </layout>
+          </item>
+          <item>
+           <layout class="QVBoxLayout" name="cms_mid">
+            <property name="spacing">
+             <number>6</number>
+            </property>
+            <item>
+             <widget class="QGroupBox" name="cmsStateBox">
+              <property name="title">
+               <string>系统运行状态</string>
+              </property>
+              <layout class="QHBoxLayout" name="cmsStateBox_hl">
+               <item>
+                <widget class="QLabel" name="cms_state">
+                 <property name="text">
+                  <string>初始化</string>
+                 </property>
+                </widget>
+               </item>
+              </layout>
+             </widget>
+            </item>
+            <item>
+             <widget class="QLabel" name="cms_fault">
+              <property name="text">
+               <string>故障代码: 0  无故障</string>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="QGroupBox" name="cmsProtocol">
+              <property name="title">
+               <string>Modbus RTU 规约</string>
+              </property>
+              <layout class="QVBoxLayout" name="cmsProtocol_vl">
+               <property name="leftMargin">
+                <number>4</number>
+               </property>
+               <property name="topMargin">
+                <number>4</number>
+               </property>
+               <property name="rightMargin">
+                <number>4</number>
+               </property>
+               <property name="bottomMargin">
+                <number>4</number>
+               </property>
+               <item>
+                <widget class="QLabel" name="cms_protocol_text">
+                 <property name="text">
+                  <string>通信规约（485通信版本_CMS）
+从站号 1  功能码 03H
+115200 / 8 / N / 1
+起始 0xA669  数量 0x14
+字节序 高字节在前
+CRC16 低字节在前
+请求帧 01 03 A6 69 00 14 B7 51
+全部寄存器只读（无 10H 写）</string>
+                 </property>
+                 <property name="wordWrap">
+                  <bool>true</bool>
+                 </property>
+                </widget>
+               </item>
+              </layout>
+             </widget>
+            </item>
+            <item>
+             <widget class="QLabel" name="cms_comm">
+              <property name="text">
+               <string>数据源: 模拟</string>
+              </property>
+             </widget>
+            </item>
+           </layout>
+          </item>
+         </layout>
+        </item>
+        <item>
+         <layout class="QHBoxLayout" name="cms_bottom">
+          <property name="spacing">
+           <number>10</number>
+          </property>
+          <item>
+           <widget class="QGroupBox" name="cmsWarnBox">
+            <property name="title">
+             <string>预警状态字 0xA67A（1=预警）</string>
+            </property>
+            <layout class="QVBoxLayout" name="cmsWarn_vl">
+             <property name="leftMargin">
+              <number>4</number>
+             </property>
+             <property name="topMargin">
+              <number>4</number>
+             </property>
+             <property name="rightMargin">
+              <number>4</number>
+             </property>
+             <property name="bottomMargin">
+              <number>4</number>
+             </property>
+             <item>
+              <widget class="QTableWidget" name="cms_warn">
+               <property name="alternatingRowColors">
+                <bool>true</bool>
+               </property>
+               <property name="editTriggers">
+                <enum>QAbstractItemView::NoEditTriggers</enum>
+               </property>
+               <property name="selectionBehavior">
+                <enum>QAbstractItemView::SelectRows</enum>
+               </property>
+               <property name="verticalScrollBarPolicy">
+                <enum>Qt::ScrollBarAlwaysOff</enum>
+               </property>
+               <property name="horizontalScrollBarPolicy">
+                <enum>Qt::ScrollBarAlwaysOff</enum>
+               </property>
+               <property name="sizePolicy">
+                <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+                 <horstretch>0</horstretch>
+                 <verstretch>0</verstretch>
+                </sizepolicy>
+               </property>
+               <attribute name="horizontalHeaderDefaultSectionSize">
+                <number>42</number>
+               </attribute>
+               <attribute name="verticalHeaderVisible">
+                <bool>false</bool>
+               </attribute>
+               <attribute name="verticalHeaderDefaultSectionSize">
+                <number>22</number>
+               </attribute>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <column>
+                <property name="text">
+                 <string>BIT</string>
+                </property>
+               </column>
+               <column>
+                <property name="text">
+                 <string>预警状态定义</string>
+                </property>
+               </column>
+               <column>
+                <property name="text">
+                 <string>状态</string>
+                </property>
+               </column>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+          </item>
+          <item>
+           <widget class="QGroupBox" name="cmsAlarmBox">
+            <property name="title">
+             <string>报警状态字 0xA67B（1=报警）</string>
+            </property>
+            <layout class="QVBoxLayout" name="cmsAlarm_vl">
+             <property name="leftMargin">
+              <number>4</number>
+             </property>
+             <property name="topMargin">
+              <number>4</number>
+             </property>
+             <property name="rightMargin">
+              <number>4</number>
+             </property>
+             <property name="bottomMargin">
+              <number>4</number>
+             </property>
+             <item>
+              <widget class="QTableWidget" name="cms_alarm">
+               <property name="alternatingRowColors">
+                <bool>true</bool>
+               </property>
+               <property name="editTriggers">
+                <enum>QAbstractItemView::NoEditTriggers</enum>
+               </property>
+               <property name="selectionBehavior">
+                <enum>QAbstractItemView::SelectRows</enum>
+               </property>
+               <property name="verticalScrollBarPolicy">
+                <enum>Qt::ScrollBarAlwaysOff</enum>
+               </property>
+               <property name="horizontalScrollBarPolicy">
+                <enum>Qt::ScrollBarAlwaysOff</enum>
+               </property>
+               <property name="sizePolicy">
+                <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+                 <horstretch>0</horstretch>
+                 <verstretch>0</verstretch>
+                </sizepolicy>
+               </property>
+               <attribute name="horizontalHeaderDefaultSectionSize">
+                <number>42</number>
+               </attribute>
+               <attribute name="verticalHeaderVisible">
+                <bool>false</bool>
+               </attribute>
+               <attribute name="verticalHeaderDefaultSectionSize">
+                <number>22</number>
+               </attribute>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <column>
+                <property name="text">
+                 <string>BIT</string>
+                </property>
+               </column>
+               <column>
+                <property name="text">
+                 <string>报警状态定义</string>
+                </property>
+               </column>
+               <column>
+                <property name="text">
+                 <string>状态</string>
+                </property>
+               </column>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+          </item>
+         </layout>
+        </item>
+        <item>
+         <layout class="QHBoxLayout" name="cms_ctrl">
+          <item>
+           <widget class="QCheckBox" name="cms_sim">
+            <property name="text">
+             <string>模拟数据源</string>
+            </property>
+            <property name="checked">
+             <bool>true</bool>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QLabel" name="lbl_cms_port">
+            <property name="text">
+             <string>串口:</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QLineEdit" name="cms_port">
+            <property name="text">
+             <string>COM3</string>
+            </property>
+            <property name="minimumWidth">
+             <number>90</number>
+            </property>
+            <property name="maximumWidth">
+             <number>90</number>
+            </property>
+            <property name="enabled">
+             <bool>false</bool>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QLabel" name="cms_baud">
+            <property name="text">
+             <string>115200 8N1</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QPushButton" name="cms_btn">
+            <property name="text">
+             <string>开始采集</string>
+            </property>
+            <property name="enabled">
+             <bool>false</bool>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QPushButton" name="cms_config_btn">
+            <property name="text">
+             <string>串口配置</string>
+            </property>
+            <property name="toolTip">
+             <string>打开 CMS 串口配置窗口</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QLabel" name="cms_stat">
+            <property name="text">
+             <string>采集: 成功 0 / 失败 0</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <spacer name="spacer_8">
+            <property name="orientation">
+             <enum>Qt::Horizontal</enum>
+            </property>
+            <property name="sizeHint" stdset="0">
+             <size>
+              <width>20</width>
+              <height>40</height>
+             </size>
+            </property>
+           </spacer>
+          </item>
+         </layout>
+        </item>
+       </layout>
+      </widget>
+      <widget class="QWidget" name="pageCooling">
+       <layout class="QVBoxLayout" name="pageCooling_vl">
+        <property name="leftMargin">
+         <number>12</number>
+        </property>
+        <property name="topMargin">
+         <number>10</number>
+        </property>
+        <property name="rightMargin">
+         <number>12</number>
+        </property>
+        <property name="bottomMargin">
+         <number>10</number>
+        </property>
+        <property name="spacing">
+         <number>6</number>
+        </property>
+        <item>
+         <widget class="QLabel" name="pageCooling_title">
+          <property name="text">
+           <string>液冷消防  /  液冷机组与消防系统</string>
+          </property>
+          <property name="alignment">
+           <set>Qt::AlignHCenter|Qt::AlignVCenter</set>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <layout class="QHBoxLayout" name="cool_h">
+          <property name="spacing">
+           <number>10</number>
+          </property>
+          <item>
+           <layout class="QVBoxLayout" name="cool_left">
+            <item>
+             <widget class="QLabel" name="cool_alarm_level">
+              <property name="text">
+               <string>报警等级  0</string>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="QGroupBox" name="coolFire">
+              <property name="title">
+               <string>消防系统</string>
+              </property>
+              <layout class="QVBoxLayout" name="coolFire_vl">
+               <property name="leftMargin">
+                <number>4</number>
+               </property>
+               <property name="topMargin">
+                <number>4</number>
+               </property>
+               <property name="rightMargin">
+                <number>4</number>
+               </property>
+               <property name="bottomMargin">
+                <number>4</number>
+               </property>
+               <item>
+                <widget class="QTableWidget" name="cool_fire">
+                 <property name="alternatingRowColors">
+                  <bool>true</bool>
+                 </property>
+                 <property name="editTriggers">
+                  <enum>QAbstractItemView::NoEditTriggers</enum>
+                 </property>
+                 <property name="selectionBehavior">
+                  <enum>QAbstractItemView::SelectRows</enum>
+                 </property>
+                 <property name="verticalScrollBarPolicy">
+                  <enum>Qt::ScrollBarAlwaysOff</enum>
+                 </property>
+                 <property name="horizontalScrollBarPolicy">
+                  <enum>Qt::ScrollBarAlwaysOff</enum>
+                 </property>
+                 <property name="sizePolicy">
+                  <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+                   <horstretch>0</horstretch>
+                   <verstretch>0</verstretch>
+                  </sizepolicy>
+                 </property>
+                 <attribute name="horizontalHeaderDefaultSectionSize">
+                  <number>170</number>
+                 </attribute>
+                 <attribute name="verticalHeaderVisible">
+                  <bool>false</bool>
+                 </attribute>
+                 <attribute name="verticalHeaderDefaultSectionSize">
+                  <number>22</number>
+                 </attribute>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <column>
+                  <property name="text">
+                   <string>项目</string>
+                  </property>
+                 </column>
+                 <column>
+                  <property name="text">
+                   <string>数值</string>
+                  </property>
+                 </column>
+                </widget>
+               </item>
+              </layout>
+             </widget>
+            </item>
+           </layout>
+          </item>
+          <item>
+           <widget class="QGroupBox" name="coolRun">
+            <property name="title">
+             <string>运行数据</string>
+            </property>
+            <layout class="QVBoxLayout" name="coolRun_vl">
+             <property name="leftMargin">
+              <number>4</number>
+             </property>
+             <property name="topMargin">
+              <number>4</number>
+             </property>
+             <property name="rightMargin">
+              <number>4</number>
+             </property>
+             <property name="bottomMargin">
+              <number>4</number>
+             </property>
+             <item>
+              <widget class="QTableWidget" name="cool_run">
+               <property name="alternatingRowColors">
+                <bool>true</bool>
+               </property>
+               <property name="editTriggers">
+                <enum>QAbstractItemView::NoEditTriggers</enum>
+               </property>
+               <property name="selectionBehavior">
+                <enum>QAbstractItemView::SelectRows</enum>
+               </property>
+               <property name="verticalScrollBarPolicy">
+                <enum>Qt::ScrollBarAlwaysOff</enum>
+               </property>
+               <property name="horizontalScrollBarPolicy">
+                <enum>Qt::ScrollBarAlwaysOff</enum>
+               </property>
+               <property name="sizePolicy">
+                <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+                 <horstretch>0</horstretch>
+                 <verstretch>0</verstretch>
+                </sizepolicy>
+               </property>
+               <attribute name="horizontalHeaderDefaultSectionSize">
+                <number>170</number>
+               </attribute>
+               <attribute name="verticalHeaderVisible">
+                <bool>false</bool>
+               </attribute>
+               <attribute name="verticalHeaderDefaultSectionSize">
+                <number>22</number>
+               </attribute>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <column>
+                <property name="text">
+                 <string>运行数据</string>
+                </property>
+               </column>
+               <column>
+                <property name="text">
+                 <string>数值</string>
+                </property>
+               </column>
+               <column>
+                <property name="text">
+                 <string>单位</string>
+                </property>
+               </column>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+          </item>
+          <item>
+           <layout class="QVBoxLayout" name="cool_right">
+            <item>
+             <widget class="QGroupBox" name="coolSet">
+              <property name="title">
+               <string>运行设定</string>
+              </property>
+              <layout class="QVBoxLayout" name="coolSet_vl">
+               <property name="leftMargin">
+                <number>4</number>
+               </property>
+               <property name="topMargin">
+                <number>4</number>
+               </property>
+               <property name="rightMargin">
+                <number>4</number>
+               </property>
+               <property name="bottomMargin">
+                <number>4</number>
+               </property>
+               <item>
+                <widget class="QTableWidget" name="cool_set">
+                 <property name="alternatingRowColors">
+                  <bool>true</bool>
+                 </property>
+                 <property name="editTriggers">
+                  <enum>QAbstractItemView::NoEditTriggers</enum>
+                 </property>
+                 <property name="selectionBehavior">
+                  <enum>QAbstractItemView::SelectRows</enum>
+                 </property>
+                 <property name="verticalScrollBarPolicy">
+                  <enum>Qt::ScrollBarAlwaysOff</enum>
+                 </property>
+                 <property name="horizontalScrollBarPolicy">
+                  <enum>Qt::ScrollBarAlwaysOff</enum>
+                 </property>
+                 <property name="sizePolicy">
+                  <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+                   <horstretch>0</horstretch>
+                   <verstretch>0</verstretch>
+                  </sizepolicy>
+                 </property>
+                 <attribute name="horizontalHeaderDefaultSectionSize">
+                  <number>140</number>
+                 </attribute>
+                 <attribute name="verticalHeaderVisible">
+                  <bool>false</bool>
+                 </attribute>
+                 <attribute name="verticalHeaderDefaultSectionSize">
+                  <number>22</number>
+                 </attribute>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <column>
+                  <property name="text">
+                   <string>运行设定</string>
+                  </property>
+                 </column>
+                 <column>
+                  <property name="text">
+                   <string>数值</string>
+                  </property>
+                 </column>
+                </widget>
+               </item>
+              </layout>
+             </widget>
+            </item>
+            <item>
+             <widget class="QGroupBox" name="coolAlarm">
+              <property name="title">
+               <string>告警信息</string>
+              </property>
+              <layout class="QVBoxLayout" name="coolAlarm_vl">
+               <property name="leftMargin">
+                <number>4</number>
+               </property>
+               <property name="topMargin">
+                <number>4</number>
+               </property>
+               <property name="rightMargin">
+                <number>4</number>
+               </property>
+               <property name="bottomMargin">
+                <number>4</number>
+               </property>
+               <item>
+                <widget class="QTableWidget" name="cool_alarm">
+                 <property name="alternatingRowColors">
+                  <bool>true</bool>
+                 </property>
+                 <property name="editTriggers">
+                  <enum>QAbstractItemView::NoEditTriggers</enum>
+                 </property>
+                 <property name="selectionBehavior">
+                  <enum>QAbstractItemView::SelectRows</enum>
+                 </property>
+                 <property name="verticalScrollBarPolicy">
+                  <enum>Qt::ScrollBarAlwaysOff</enum>
+                 </property>
+                 <property name="horizontalScrollBarPolicy">
+                  <enum>Qt::ScrollBarAlwaysOff</enum>
+                 </property>
+                 <property name="sizePolicy">
+                  <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+                   <horstretch>0</horstretch>
+                   <verstretch>0</verstretch>
+                  </sizepolicy>
+                 </property>
+                 <attribute name="horizontalHeaderDefaultSectionSize">
+                  <number>170</number>
+                 </attribute>
+                 <attribute name="verticalHeaderVisible">
+                  <bool>false</bool>
+                 </attribute>
+                 <attribute name="verticalHeaderDefaultSectionSize">
+                  <number>22</number>
+                 </attribute>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <row/>
+                 <column>
+                  <property name="text">
+                   <string>告警信息</string>
+                  </property>
+                 </column>
+                 <column>
+                  <property name="text">
+                   <string>数值</string>
+                  </property>
+                 </column>
+                </widget>
+               </item>
+              </layout>
+             </widget>
+            </item>
+           </layout>
+          </item>
+         </layout>
+        </item>
+       </layout>
+      </widget>
+      <widget class="QWidget" name="pageIO">
+       <layout class="QVBoxLayout" name="pageIO_vl">
+        <property name="leftMargin">
+         <number>12</number>
+        </property>
+        <property name="topMargin">
+         <number>10</number>
+        </property>
+        <property name="rightMargin">
+         <number>12</number>
+        </property>
+        <property name="bottomMargin">
+         <number>10</number>
+        </property>
+        <property name="spacing">
+         <number>6</number>
+        </property>
+        <item>
+         <widget class="QLabel" name="pageIO_title">
+          <property name="text">
+           <string>通讯 / IO状态</string>
+          </property>
+          <property name="alignment">
+           <set>Qt::AlignHCenter|Qt::AlignVCenter</set>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <layout class="QHBoxLayout" name="io_h">
+          <property name="spacing">
+           <number>10</number>
+          </property>
+          <item>
+           <widget class="QGroupBox" name="g_io_comm">
+            <property name="title">
+             <string>设备通讯状态</string>
+            </property>
+            <layout class="QVBoxLayout" name="io_comm_vl">
+             <property name="leftMargin">
+              <number>4</number>
+             </property>
+             <property name="topMargin">
+              <number>4</number>
+             </property>
+             <property name="rightMargin">
+              <number>4</number>
+             </property>
+             <property name="bottomMargin">
+              <number>4</number>
+             </property>
+             <item>
+              <widget class="QTableWidget" name="io_comm">
+               <property name="alternatingRowColors">
+                <bool>true</bool>
+               </property>
+               <property name="editTriggers">
+                <enum>QAbstractItemView::NoEditTriggers</enum>
+               </property>
+               <property name="selectionBehavior">
+                <enum>QAbstractItemView::SelectRows</enum>
+               </property>
+               <property name="verticalScrollBarPolicy">
+                <enum>Qt::ScrollBarAlwaysOff</enum>
+               </property>
+               <property name="horizontalScrollBarPolicy">
+                <enum>Qt::ScrollBarAlwaysOff</enum>
+               </property>
+               <property name="sizePolicy">
+                <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+                 <horstretch>0</horstretch>
+                 <verstretch>0</verstretch>
+                </sizepolicy>
+               </property>
+               <attribute name="horizontalHeaderDefaultSectionSize">
+                <number>220</number>
+               </attribute>
+               <attribute name="verticalHeaderVisible">
+                <bool>false</bool>
+               </attribute>
+               <attribute name="verticalHeaderDefaultSectionSize">
+                <number>22</number>
+               </attribute>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <column>
+                <property name="text">
+                 <string>设备通讯状态</string>
+                </property>
+               </column>
+               <column>
+                <property name="text">
+                 <string>信号</string>
+                </property>
+               </column>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+          </item>
+          <item>
+           <widget class="QGroupBox" name="g_io_di">
+            <property name="title">
+             <string>DI信号状态</string>
+            </property>
+            <layout class="QVBoxLayout" name="io_di_vl">
+             <property name="leftMargin">
+              <number>4</number>
+             </property>
+             <property name="topMargin">
+              <number>4</number>
+             </property>
+             <property name="rightMargin">
+              <number>4</number>
+             </property>
+             <property name="bottomMargin">
+              <number>4</number>
+             </property>
+             <item>
+              <widget class="QTableWidget" name="io_di">
+               <property name="alternatingRowColors">
+                <bool>true</bool>
+               </property>
+               <property name="editTriggers">
+                <enum>QAbstractItemView::NoEditTriggers</enum>
+               </property>
+               <property name="selectionBehavior">
+                <enum>QAbstractItemView::SelectRows</enum>
+               </property>
+               <property name="verticalScrollBarPolicy">
+                <enum>Qt::ScrollBarAlwaysOff</enum>
+               </property>
+               <property name="horizontalScrollBarPolicy">
+                <enum>Qt::ScrollBarAlwaysOff</enum>
+               </property>
+               <property name="sizePolicy">
+                <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+                 <horstretch>0</horstretch>
+                 <verstretch>0</verstretch>
+                </sizepolicy>
+               </property>
+               <attribute name="horizontalHeaderDefaultSectionSize">
+                <number>240</number>
+               </attribute>
+               <attribute name="verticalHeaderVisible">
+                <bool>false</bool>
+               </attribute>
+               <attribute name="verticalHeaderDefaultSectionSize">
+                <number>22</number>
+               </attribute>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <column>
+                <property name="text">
+                 <string>DI信号状态</string>
+                </property>
+               </column>
+               <column>
+                <property name="text">
+                 <string>状态</string>
+                </property>
+               </column>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+          </item>
+          <item>
+           <widget class="QGroupBox" name="g_io_do">
+            <property name="title">
+             <string>DO动作状态</string>
+            </property>
+            <layout class="QVBoxLayout" name="io_do_vl">
+             <property name="leftMargin">
+              <number>4</number>
+             </property>
+             <property name="topMargin">
+              <number>4</number>
+             </property>
+             <property name="rightMargin">
+              <number>4</number>
+             </property>
+             <property name="bottomMargin">
+              <number>4</number>
+             </property>
+             <item>
+              <widget class="QTableWidget" name="io_do">
+               <property name="alternatingRowColors">
+                <bool>true</bool>
+               </property>
+               <property name="editTriggers">
+                <enum>QAbstractItemView::NoEditTriggers</enum>
+               </property>
+               <property name="selectionBehavior">
+                <enum>QAbstractItemView::SelectRows</enum>
+               </property>
+               <property name="verticalScrollBarPolicy">
+                <enum>Qt::ScrollBarAlwaysOff</enum>
+               </property>
+               <property name="horizontalScrollBarPolicy">
+                <enum>Qt::ScrollBarAlwaysOff</enum>
+               </property>
+               <property name="sizePolicy">
+                <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+                 <horstretch>0</horstretch>
+                 <verstretch>0</verstretch>
+                </sizepolicy>
+               </property>
+               <attribute name="horizontalHeaderDefaultSectionSize">
+                <number>250</number>
+               </attribute>
+               <attribute name="verticalHeaderVisible">
+                <bool>false</bool>
+               </attribute>
+               <attribute name="verticalHeaderDefaultSectionSize">
+                <number>22</number>
+               </attribute>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <row/>
+               <column>
+                <property name="text">
+                 <string>DO动作状态</string>
+                </property>
+               </column>
+               <column>
+                <property name="text">
+                 <string>状态</string>
+                </property>
+               </column>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+          </item>
+         </layout>
+        </item>
+        <item>
+         <widget class="QGroupBox" name="ioFaultBox">
+          <property name="title">
+           <string>故障注入</string>
+          </property>
+          <layout class="QHBoxLayout" name="ioFault_hl">
+           <item>
+            <widget class="QCheckBox" name="io_fault">
+             <property name="text">
+              <string>模拟通信故障（注入后系统保护停机）</string>
+             </property>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+      <widget class="QWidget" name="pageStrategy">
+       <layout class="QVBoxLayout" name="pageStrategy_vl">
+        <property name="leftMargin">
+         <number>12</number>
+        </property>
+        <property name="topMargin">
+         <number>10</number>
+        </property>
+        <property name="rightMargin">
+         <number>12</number>
+        </property>
+        <property name="bottomMargin">
+         <number>10</number>
+        </property>
+        <property name="spacing">
+         <number>6</number>
+        </property>
+        <item>
+         <widget class="QLabel" name="pageStrategy_title">
+          <property name="text">
+           <string>充放电策略  /  策略选择与计划功率曲线</string>
+          </property>
+          <property name="alignment">
+           <set>Qt::AlignHCenter|Qt::AlignVCenter</set>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QGroupBox" name="stStrategyBox">
+          <property name="title">
+           <string>控制策略选择</string>
+          </property>
+          <layout class="QHBoxLayout" name="stStrategy_hl">
+           <item>
+            <widget class="QRadioButton" name="st_strategy_freq">
+             <property name="text">
+              <string>根据频率充放电（f&gt;50Hz 充电 / f&lt;50Hz 放电）</string>
+             </property>
+             <property name="checked">
+              <bool>true</bool>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QRadioButton" name="st_strategy_plan">
+             <property name="text">
+              <string>计划充放电（按下方 24 小时功率曲线运行）</string>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QLabel" name="st_strategy_hint">
+             <property name="text">
+              <string>当前策略：频率响应</string>
+             </property>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QGroupBox" name="stPlanBox">
+          <property name="title">
+           <string>充放电计划功率曲线设置</string>
+          </property>
+          <layout class="QVBoxLayout" name="stPlan_vl">
+           <property name="leftMargin">
+            <number>4</number>
+           </property>
+           <property name="topMargin">
+            <number>4</number>
+           </property>
+           <property name="rightMargin">
+            <number>4</number>
+           </property>
+           <property name="bottomMargin">
+            <number>4</number>
+           </property>
+           <item>
+            <widget class="QTableWidget" name="st_plan">
+             <property name="alternatingRowColors">
+              <bool>true</bool>
+             </property>
+             <property name="editTriggers">
+              <enum>QAbstractItemView::DoubleClicked</enum>
+             </property>
+             <property name="selectionBehavior">
+              <enum>QAbstractItemView::SelectRows</enum>
+             </property>
+             <property name="verticalScrollBarPolicy">
+              <enum>Qt::ScrollBarAlwaysOff</enum>
+             </property>
+             <property name="horizontalScrollBarPolicy">
+              <enum>Qt::ScrollBarAlwaysOff</enum>
+             </property>
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+               <horstretch>0</horstretch>
+               <verstretch>0</verstretch>
+              </sizepolicy>
+             </property>
+             <attribute name="horizontalHeaderDefaultSectionSize">
+              <number>170</number>
+             </attribute>
+             <attribute name="verticalHeaderVisible">
+              <bool>false</bool>
+             </attribute>
+             <attribute name="verticalHeaderDefaultSectionSize">
+              <number>22</number>
+             </attribute>
+             <row/>
+             <row/>
+             <row/>
+             <row/>
+             <row/>
+             <row/>
+             <row/>
+             <row/>
+             <column>
+              <property name="text">
+               <string>时间</string>
+              </property>
+             </column>
+             <column>
+              <property name="text">
+               <string>值 (kW)</string>
+              </property>
+             </column>
+             <column>
+              <property name="text">
+               <string>时间</string>
+              </property>
+             </column>
+             <column>
+              <property name="text">
+               <string>值 (kW)</string>
+              </property>
+             </column>
+             <column>
+              <property name="text">
+               <string>时间</string>
+              </property>
+             </column>
+             <column>
+              <property name="text">
+               <string>值 (kW)</string>
+              </property>
+             </column>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <layout class="QHBoxLayout" name="st_bottom">
+          <property name="spacing">
+           <number>10</number>
+          </property>
+          <item>
+           <widget class="QGroupBox" name="stParams">
+            <property name="title">
+             <string>SOC 与频率响应参数</string>
+            </property>
+            <layout class="QGridLayout" name="stParams_gl">
+             <property name="leftMargin">
+              <number>9</number>
+             </property>
+             <property name="topMargin">
+              <number>9</number>
+             </property>
+             <property name="rightMargin">
+              <number>9</number>
+             </property>
+             <property name="bottomMargin">
+              <number>9</number>
+             </property>
+             <property name="spacing">
+              <number>6</number>
+             </property>
+             <item row="0" column="0">
+              <widget class="QLabel" name="lbl_st_soc_max">
+               <property name="text">
+                <string>SOC上限 (%)</string>
+               </property>
+              </widget>
+             </item>
+             <item row="0" column="1">
+              <widget class="QDoubleSpinBox" name="st_soc_max">
+               <property name="decimals">
+                <number>1</number>
+               </property>
+               <property name="minimum">
+                <double>50</double>
+               </property>
+               <property name="maximum">
+                <double>100</double>
+               </property>
+               <property name="value">
+                <double>95</double>
+               </property>
+              </widget>
+             </item>
+             <item row="1" column="0">
+              <widget class="QLabel" name="lbl_st_soc_min">
+               <property name="text">
+                <string>SOC下限 (%)</string>
+               </property>
+              </widget>
+             </item>
+             <item row="1" column="1">
+              <widget class="QDoubleSpinBox" name="st_soc_min">
+               <property name="decimals">
+                <number>1</number>
+               </property>
+               <property name="minimum">
+                <double>0</double>
+               </property>
+               <property name="maximum">
+                <double>50</double>
+               </property>
+               <property name="value">
+                <double>10</double>
+               </property>
+              </widget>
+             </item>
+             <item row="2" column="0">
+              <widget class="QLabel" name="lbl_st_pmax">
+               <property name="text">
+                <string>最大功率 (kW)</string>
+               </property>
+              </widget>
+             </item>
+             <item row="2" column="1">
+              <widget class="QDoubleSpinBox" name="st_pmax">
+               <property name="decimals">
+                <number>1</number>
+               </property>
+               <property name="minimum">
+                <double>10</double>
+               </property>
+               <property name="maximum">
+                <double>500</double>
+               </property>
+               <property name="value">
+                <double>100</double>
+               </property>
+              </widget>
+             </item>
+             <item row="3" column="0">
+              <widget class="QLabel" name="lbl_st_dead">
+               <property name="text">
+                <string>死区 (Hz)</string>
+               </property>
+              </widget>
+             </item>
+             <item row="3" column="1">
+              <widget class="QDoubleSpinBox" name="st_dead">
+               <property name="decimals">
+                <number>3</number>
+               </property>
+               <property name="minimum">
+                <double>0.01</double>
+               </property>
+               <property name="maximum">
+                <double>0.5</double>
+               </property>
+               <property name="value">
+                <double>0.05</double>
+               </property>
+              </widget>
+             </item>
+             <item row="4" column="0">
+              <widget class="QLabel" name="lbl_st_droop">
+               <property name="text">
+                <string>下垂 (kW/Hz)</string>
+               </property>
+              </widget>
+             </item>
+             <item row="4" column="1">
+              <widget class="QDoubleSpinBox" name="st_droop">
+               <property name="decimals">
+                <number>1</number>
+               </property>
+               <property name="minimum">
+                <double>10</double>
+               </property>
+               <property name="maximum">
+                <double>2000</double>
+               </property>
+               <property name="value">
+                <double>250</double>
+               </property>
+              </widget>
+             </item>
+             <item row="5" column="0">
+              <widget class="QPushButton" name="st_btn_edit">
+               <property name="text">
+                <string>参数修改</string>
+               </property>
+              </widget>
+             </item>
+             <item row="5" column="1">
+              <widget class="QPushButton" name="st_btn_save">
+               <property name="text">
+                <string>参数保存</string>
+               </property>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+          </item>
+          <item>
+           <widget class="QGroupBox" name="stSource">
+            <property name="title">
+             <string>频率源与运行控制</string>
+            </property>
+            <layout class="QGridLayout" name="stSource_gl">
+             <property name="leftMargin">
+              <number>9</number>
+             </property>
+             <property name="topMargin">
+              <number>9</number>
+             </property>
+             <property name="rightMargin">
+              <number>9</number>
+             </property>
+             <property name="bottomMargin">
+              <number>9</number>
+             </property>
+             <property name="spacing">
+              <number>6</number>
+             </property>
+             <item row="0" column="0">
+              <widget class="QCheckBox" name="st_sim">
+               <property name="text">
+                <string>模拟频率源</string>
+               </property>
+               <property name="checked">
+                <bool>true</bool>
+               </property>
+              </widget>
+             </item>
+             <item row="0" column="1">
+              <widget class="QCheckBox" name="st_sweep">
+               <property name="text">
+                <string>自动扫频演示</string>
+               </property>
+               <property name="checked">
+                <bool>true</bool>
+               </property>
+              </widget>
+             </item>
+             <item row="0" column="2">
+              <widget class="QCheckBox" name="st_csv">
+               <property name="text">
+                <string>记录 CSV</string>
+               </property>
+              </widget>
+             </item>
+             <item row="1" column="0" colspan="3">
+              <widget class="QLabel" name="lbl_st_sim">
+               <property name="text">
+                <string>模拟频率 (Hz)</string>
+               </property>
+              </widget>
+             </item>
+             <item row="2" column="0" colspan="3">
+              <widget class="QSlider" name="st_sim_slider">
+               <property name="orientation">
+                <enum>Qt::Horizontal</enum>
+               </property>
+               <property name="minimum">
+                <number>4800</number>
+               </property>
+               <property name="maximum">
+                <number>5200</number>
+               </property>
+               <property name="value">
+                <number>5000</number>
+               </property>
+              </widget>
+             </item>
+             <item row="3" column="0">
+              <widget class="QLabel" name="st_sim_val">
+               <property name="text">
+                <string>50.000 Hz</string>
+               </property>
+              </widget>
+             </item>
+             <item row="3" column="1">
+              <widget class="QPushButton" name="st_btn_clear">
+               <property name="text">
+                <string>清空日志</string>
+               </property>
+              </widget>
+             </item>
+             <item row="4" column="0" colspan="3">
+              <widget class="QLabel" name="lbl_st_strategy">
+               <property name="text">
+                <string>策略：f &gt; 50Hz 充电 | f &lt; 50Hz 放电 | 死区 ±0.05Hz</string>
+               </property>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+          </item>
+         </layout>
+        </item>
+        <item>
+         <widget class="QTextEdit" name="log">
+          <property name="readOnly">
+           <bool>true</bool>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+     </widget>
+    </item>
+    <item>
+     <widget class="QFrame" name="footer">
+      <property name="styleSheet">
+       <string>QFrame#footer{background:#082252;border-top:1px solid #2d6bb0;}</string>
+      </property>
+      <property name="minimumHeight">
+       <number>34</number>
+      </property>
+      <property name="maximumHeight">
+       <number>34</number>
+      </property>
+      <layout class="QHBoxLayout" name="footer_hl">
+       <property name="leftMargin">
+        <number>16</number>
+       </property>
+       <property name="topMargin">
+        <number>0</number>
+       </property>
+       <property name="rightMargin">
+        <number>12</number>
+       </property>
+       <property name="bottomMargin">
+        <number>0</number>
+       </property>
+       <item>
+        <widget class="QLabel" name="status">
+         <property name="text">
+          <string>系统就绪</string>
+         </property>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+    </item>
+   </layout>
+  </widget>
+ </widget>
+ <customwidgets>
+  <customwidget>
+   <class>Led</class>
+   <extends>QWidget</extends>
+   <header>app.hmi_widgets</header>
+  </customwidget>
+  <customwidget>
+   <class>DualTrendChart</class>
+   <extends>QWidget</extends>
+   <header>app.hmi_widgets</header>
+  </customwidget>
+  <customwidget>
+   <class>WiringDiagram</class>
+   <extends>QWidget</extends>
+   <header>app.hmi_widgets</header>
+  </customwidget>
+ </customwidgets>
+ <resources/>
+ <connections/>
+</ui>
