@@ -1,302 +1,447 @@
-# -*- coding: utf-8 -*-
-"""CMS 与 PCS 的串口设置面板。试连、保存配置和启停采集分别处理。"""
-
+"""系统配置页。串口表单按设备独立保存，用户和主题操作复用主窗口入口。"""
 from __future__ import annotations
 
 from typing import Callable
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QSignalBlocker, Qt, Signal
 from PySide6.QtGui import QIntValidator
 from PySide6.QtWidgets import (
-    QAbstractItemView,
-    QCheckBox,
-    QComboBox,
-    QDialog,
-    QDialogButtonBox,
-    QDoubleSpinBox,
-    QFormLayout,
-    QGroupBox,
-    QHBoxLayout,
-    QHeaderView,
-    QLabel,
-    QPushButton,
-    QSpinBox,
-    QTableWidget,
-    QTableWidgetItem,
-    QTabWidget,
-    QVBoxLayout,
-    QWidget,
+    QAbstractItemView, QCheckBox, QComboBox, QDoubleSpinBox,
+    QFormLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QPushButton,
+    QSpinBox, QStackedWidget, QTableWidget, QTableWidgetItem, QTabWidget,
+    QVBoxLayout, QWidget,
 )
 
+from ..communications.bms_config import BmsConfig
 from ..communications.cms_config import CmsConfig, available_serial_ports
 from ..communications.pcs_config import PcsConfig
-from .theme import current_theme, install_glass_backdrop
+from ..storage.db import User
+from .theme import current_theme, list_themes
 
 
-def _t():
-    """状态提示随全局主题刷新，不在打开设置窗口时固定颜色。"""
-    return current_theme()
+def _form(box: QGroupBox) -> QFormLayout:
+    layout = QFormLayout(box)
+    layout.setContentsMargins(18, 22, 18, 18)
+    layout.setHorizontalSpacing(16)
+    layout.setVerticalSpacing(14)
+    layout.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+    return layout
+
+
+def _actions(*buttons: QPushButton) -> QHBoxLayout:
+    row = QHBoxLayout()
+    row.setSpacing(10)
+    row.addStretch()
+    for button in buttons:
+        row.addWidget(button)
+    return row
+
+
+def _hint(text: str) -> QLabel:
+    label = QLabel(text)
+    label.setTextFormat(Qt.TextFormat.PlainText)
+    label.setWordWrap(True)
+    return label
+
+
+def _baud_combo() -> QComboBox:
+    combo = QComboBox()
+    combo.setEditable(True)
+    combo.addItems(["9600", "19200", "38400", "57600", "115200", "230400"])
+    edit = combo.lineEdit()
+    if edit is not None:
+        edit.setValidator(QIntValidator(300, 4_000_000, combo))
+    return combo
+
+
+def _baud_value(combo: QComboBox) -> int:
+    try:
+        return int(combo.currentText().strip())
+    except ValueError:
+        return 0
+
+
+def _timing(form: QFormLayout) -> tuple[QDoubleSpinBox, QSpinBox]:
+    timeout = QDoubleSpinBox()
+    timeout.setRange(0.1, 10.0)
+    timeout.setDecimals(1)
+    timeout.setSingleStep(0.1)
+    timeout.setSuffix(" s")
+    form.addRow("响应超时", timeout)
+    interval = QSpinBox()
+    interval.setRange(100, 60000)
+    interval.setSingleStep(100)
+    interval.setSuffix(" ms")
+    form.addRow("轮询周期", interval)
+    return timeout, interval
 
 
 class SettingsPage(QWidget):
-    """可重复打开的通信配置页。CMS 与 PCS 拥有独立的参数和保存操作。"""
+    """独立导航的第九页，表单通过信号提交给主窗口做权限、冲突和持久化检查。"""
 
-    # 各标签页独立提交。保存与单次测试分别发信号，避免测试成功后意外开启采集。
     apply_requested = Signal(object)
     test_requested = Signal(object)
     pcs_apply_requested = Signal(object)
     pcs_test_requested = Signal(object)
     pcs_disconnect_requested = Signal()
+    bms_apply_requested = Signal(object)
+    theme_requested = Signal(str)
 
     def __init__(
         self,
         get_config: Callable[[], CmsConfig],
         get_pcs_config: Callable[[], PcsConfig],
+        get_bms_config: Callable[[], BmsConfig],
         parent=None,
     ):
-        """分别构建 CMS 和 PCS 表单。通过回调读取当前生效的配置，编辑过程仅修改控件。"""
         super().__init__(parent)
         self._get_config = get_config
         self._get_pcs_config = get_pcs_config
+        self._get_bms_config = get_bms_config
         self._status_level = "info"
         self._testing = False
-        self._can_control = True
-
+        self._can_control = False
         self.setObjectName("pageSettings")
         root = QVBoxLayout(self)
         root.setContentsMargins(12, 10, 12, 10)
-        root.setSpacing(8)
+        body = QHBoxLayout()
+        root.addLayout(body, 1)
+        body.setSpacing(14)
+        sidebar = QGroupBox("系统配置")
+        sidebar.setFixedWidth(180)
+        menu = QVBoxLayout(sidebar)
+        menu.setContentsMargins(10, 20, 10, 14)
+        menu.setSpacing(10)
+        self.sections = QStackedWidget()
+        self.section_buttons: list[QPushButton] = []
+        self.serial_page = self._serial_page()
+        self.account_page = self._account_page()
+        self.source_page = self._source_page()
+        self.theme_page = self._theme_page()
+        for name, page in (
+            ("串口配置", self.serial_page), ("用户管理", self.account_page),
+            ("模拟数据", self.source_page), ("主题配置", self.theme_page),
+        ):
+            button = QPushButton(name)
+            button.setCheckable(True)
+            button.setMinimumHeight(42)
+            button.setAutoExclusive(True)
+            self.sections.addWidget(page)
+            button.clicked.connect(lambda checked=False, target=page: self.sections.setCurrentWidget(target))
+            self.section_buttons.append(button)
+            menu.addWidget(button)
+        self.section_buttons[0].setChecked(True)
+        menu.addStretch()
+        self.role_label = _hint("")
+        self.role_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        menu.addWidget(self.role_label)
+        body.addWidget(sidebar)
+        body.addWidget(self.sections, 1)
+        self.status_label = _hint("")
+        self.status_label.setMinimumHeight(26)
+        root.addWidget(self.status_label)
+        self.apply_theme()
 
-        self.lbl_title = QLabel("设备串口配置", self)
-        self.lbl_title.setAlignment(
-            Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter
-        )
-        root.addWidget(self.lbl_title)
+    def _serial_page(self) -> QWidget:
+        page = QWidget()
+        row = QHBoxLayout(page)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(14)
+        self.config_tabs = QTabWidget()
+        row.addWidget(self.config_tabs, 3)
+        self.cms_box = QGroupBox("CMS 通信参数")
+        self.bms_box = QGroupBox("BMS 串口预设")
+        self.pcs_box = QGroupBox("PCS 通信参数")
+        self.port_combo, self.bms_port_combo, self.pcs_port_combo = QComboBox(), QComboBox(), QComboBox()
+        self._ports: dict[QWidget, QComboBox] = {}
+        for name, box, combo in (
+            ("CMS", self.cms_box, self.port_combo),
+            ("BMS", self.bms_box, self.bms_port_combo),
+            ("PCS", self.pcs_box, self.pcs_port_combo),
+        ):
+            self._ports[box] = combo
+            self.config_tabs.addTab(box, name)
+            combo.setEditable(True)
+            combo.setToolTip("从右侧选择，或输入 COM3、/dev/ttyUSB0 等串口名")
+            combo.currentTextChanged.connect(self._sync_port_selection)
 
-        self.cms_box = QGroupBox("通信参数", self)
-        cms_form = QFormLayout(self.cms_box)
-        cms_form.setContentsMargins(14, 18, 14, 14)
-        cms_form.setHorizontalSpacing(12)
-        cms_form.setVerticalSpacing(10)
-
-        port_row = QWidget(self.cms_box)
-        port_layout = QHBoxLayout(port_row)
-        port_layout.setContentsMargins(0, 0, 0, 0)
-        port_layout.setSpacing(6)
-        self.port_combo = QComboBox(port_row)
-        self.port_combo.setEditable(True)
-        self.port_combo.setMinimumWidth(220)
-        self.port_combo.setToolTip("选择检测到的串口，或直接输入 COM3 / /dev/ttyUSB0")
-        self.refresh_ports_btn = QPushButton("刷新串口", port_row)
-        self.refresh_ports_btn.clicked.connect(self._refresh_ports)
-        port_layout.addWidget(self.port_combo, 1)
-        port_layout.addWidget(self.refresh_ports_btn)
-        cms_form.addRow("串口:", port_row)
-
-        self.baud_combo = QComboBox(self.cms_box)
-        self.baud_combo.setEditable(True)
-        self.baud_combo.addItems(["9600", "19200", "38400", "57600", "115200", "230400"])
-        baud_edit = self.baud_combo.lineEdit()
-        if baud_edit is not None:
-            baud_edit.setValidator(QIntValidator(300, 4_000_000, self.baud_combo))
-        cms_form.addRow("波特率:", self.baud_combo)
-
-        self.timeout_spin = QDoubleSpinBox(self.cms_box)
-        self.timeout_spin.setRange(0.1, 10.0)
-        self.timeout_spin.setDecimals(1)
-        self.timeout_spin.setSingleStep(0.1)
-        self.timeout_spin.setSuffix(" s")
-        cms_form.addRow("串口超时:", self.timeout_spin)
-
-        self.interval_spin = QSpinBox(self.cms_box)
-        self.interval_spin.setRange(100, 60000)
-        self.interval_spin.setSingleStep(100)
-        self.interval_spin.setSuffix(" ms")
-        cms_form.addRow("轮询周期:", self.interval_spin)
-
-        self.simulate_check = QCheckBox("使用模拟数据源（无需真实 CMS）", self.cms_box)
-        self.simulate_check.toggled.connect(self._update_port_state)
-        cms_form.addRow("数据源:", self.simulate_check)
-
-        self.collecting_check = QCheckBox("保存配置后立即启动 CMS 采集", self.cms_box)
-        cms_form.addRow("采集状态:", self.collecting_check)
-
-        ports_panel = QWidget(self.cms_box)
-        ports_layout = QVBoxLayout(ports_panel)
-        ports_layout.setContentsMargins(0, 0, 0, 0)
-        ports_layout.setSpacing(6)
-        self.port_hint = QLabel("", ports_panel)
-        self.port_hint.setWordWrap(True)
-        ports_layout.addWidget(self.port_hint)
-        self.ports_table = QTableWidget(0, 2, ports_panel)
-        self.ports_table.setHorizontalHeaderLabels(["串口", "设备说明"])
-        self.ports_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.ports_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-        self.ports_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
-        self.ports_table.setAlternatingRowColors(True)
-        self.ports_table.setWordWrap(False)
-        self.ports_table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.ports_table.setMinimumHeight(140)
-        self.ports_table.setMaximumHeight(190)
-        self.ports_table.verticalHeader().setVisible(False)
-        self.ports_table.verticalHeader().setDefaultSectionSize(28)
-        self.ports_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
-        self.ports_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
-        self.ports_table.setToolTip("取消模拟数据源后，点击串口行选择设备；悬停可查看完整设备说明。")
-        self.ports_table.currentCellChanged.connect(self._on_port_selected)
-        self.port_combo.currentTextChanged.connect(self._sync_port_selection)
-        ports_layout.addWidget(self.ports_table)
-        cms_form.addRow("可用串口:", ports_panel)
-
-        actions = QHBoxLayout()
-        self.test_btn = QPushButton("测试连接", self.cms_box)
-        self.test_btn.clicked.connect(self._on_test)
-        self.save_btn = QPushButton("保存并应用", self.cms_box)
-        self.save_btn.setObjectName("settingsSaveBtn")
-        self.defaults_btn = QPushButton("恢复默认", self.cms_box)
-        self.save_btn.clicked.connect(self._on_save)
+        cms = _form(self.cms_box)
+        cms.addRow("串口", self.port_combo)
+        self.baud_combo = _baud_combo()
+        cms.addRow("波特率", self.baud_combo)
+        cms.addRow("协议参数", QLabel("Modbus RTU  /  8N1  /  从站 1  /  03H"))
+        self.timeout_spin, self.interval_spin = _timing(cms)
+        self.simulate_check = QCheckBox("使用模拟数据源（无需真实 CMS）")
+        self.collecting_check = QCheckBox("保存配置后立即启动 CMS 采集")
+        cms.addRow("数据源", self.simulate_check)
+        cms.addRow("采集状态", self.collecting_check)
+        self.defaults_btn = QPushButton("恢复默认")
+        self.test_btn = QPushButton("测试连接")
+        self.save_btn = QPushButton("保存并应用")
+        self.save_btn.setObjectName("btnPrimary")
+        cms.addRow(_actions(self.defaults_btn, self.test_btn, self.save_btn))
         self.defaults_btn.clicked.connect(self._on_defaults)
-        actions.addStretch(1)
-        actions.addWidget(self.defaults_btn)
-        actions.addWidget(self.test_btn)
-        actions.addWidget(self.save_btn)
-        cms_form.addRow("", actions)
+        self.test_btn.clicked.connect(self._on_test)
+        self.save_btn.clicked.connect(self._on_save)
 
-        self.pcs_box = QGroupBox("PCS 通信参数", self)
-        pcs_form = QFormLayout(self.pcs_box)
-        pcs_form.setContentsMargins(14, 18, 14, 14)
-        pcs_form.setHorizontalSpacing(12)
-        pcs_form.setVerticalSpacing(10)
+        bms = _form(self.bms_box)
+        bms.addRow("串口", self.bms_port_combo)
+        self.bms_baud_combo = _baud_combo()
+        bms.addRow("波特率", self.bms_baud_combo)
+        self.bms_timeout_spin, self.bms_interval_spin = _timing(bms)
+        bms.addRow(_hint("BMS 通信协议尚未接入。此处仅保存串口参数，不占用串口，也不会启动采集。"))
+        self.bms_save_btn = QPushButton("保存 BMS 预设")
+        self.bms_save_btn.setObjectName("btnPrimary")
+        self.bms_save_btn.clicked.connect(self._on_bms_save)
+        bms.addRow(_actions(self.bms_save_btn))
 
-        pcs_port_row = QWidget(self.pcs_box)
-        pcs_port_layout = QHBoxLayout(pcs_port_row)
-        pcs_port_layout.setContentsMargins(0, 0, 0, 0)
-        pcs_port_layout.setSpacing(6)
-        self.pcs_port_combo = QComboBox(pcs_port_row)
-        self.pcs_port_combo.setEditable(True)
-        self.pcs_port_combo.setMinimumWidth(220)
-        self.pcs_port_combo.setToolTip("选择 PCS 所连接的串口，也可手动输入端口名")
-        self.pcs_refresh_ports_btn = QPushButton("刷新串口", pcs_port_row)
-        self.pcs_refresh_ports_btn.clicked.connect(self._refresh_pcs_ports)
-        pcs_port_layout.addWidget(self.pcs_port_combo, 1)
-        pcs_port_layout.addWidget(self.pcs_refresh_ports_btn)
-        pcs_form.addRow("PCS 串口:", pcs_port_row)
-
-        self.pcs_protocol_label = QLabel(
-            "Modbus RTU / 9600 bps / 8N1 / Slave ID 1 / 功能码 04H",
-            self.pcs_box,
-        )
-        self.pcs_protocol_label.setWordWrap(True)
-        pcs_form.addRow("协议参数:", self.pcs_protocol_label)
-
-        self.pcs_timeout_spin = QDoubleSpinBox(self.pcs_box)
-        self.pcs_timeout_spin.setRange(0.1, 10.0)
-        self.pcs_timeout_spin.setDecimals(1)
-        self.pcs_timeout_spin.setSingleStep(0.1)
-        self.pcs_timeout_spin.setSuffix(" s")
-        pcs_form.addRow("响应超时:", self.pcs_timeout_spin)
-
-        self.pcs_interval_spin = QSpinBox(self.pcs_box)
-        self.pcs_interval_spin.setRange(100, 60000)
-        self.pcs_interval_spin.setSingleStep(100)
-        self.pcs_interval_spin.setSuffix(" ms")
-        pcs_form.addRow("轮询周期:", self.pcs_interval_spin)
-
-        self.pcs_collecting_check = QCheckBox("启用 PCS 通信采集", self.pcs_box)
-        pcs_form.addRow("采集状态:", self.pcs_collecting_check)
-
-        pcs_actions = QHBoxLayout()
-        self.pcs_defaults_btn = QPushButton("恢复默认", self.pcs_box)
-        self.pcs_test_btn = QPushButton("测试连接", self.pcs_box)
-        self.pcs_test_btn.setToolTip("只读测试 66 个 PCS 输入寄存器，不保存配置")
-        self.pcs_disconnect_btn = QPushButton("断开连接", self.pcs_box)
-        self.pcs_save_btn = QPushButton("保存 PCS 配置", self.pcs_box)
-        self.pcs_save_btn.setObjectName("pcsSettingsSaveBtn")
+        pcs = _form(self.pcs_box)
+        pcs.addRow("串口", self.pcs_port_combo)
+        pcs.addRow("协议参数", _hint("Modbus RTU  /  9600 bps  /  8N1  /  从站 1  /  04H"))
+        self.pcs_timeout_spin, self.pcs_interval_spin = _timing(pcs)
+        self.pcs_collecting_check = QCheckBox("启用 PCS 通信采集")
+        pcs.addRow("采集状态", self.pcs_collecting_check)
+        pcs.addRow(_hint("采集开启时，PCS 页只显示串口读数。停采后切回本地仿真。"))
+        self.pcs_defaults_btn = QPushButton("恢复默认")
+        self.pcs_test_btn = QPushButton("测试连接")
+        self.pcs_disconnect_btn = QPushButton("断开连接")
+        self.pcs_save_btn = QPushButton("保存 PCS 配置")
+        self.pcs_save_btn.setObjectName("btnPrimary")
         self.pcs_defaults_btn.clicked.connect(self._on_pcs_defaults)
         self.pcs_test_btn.clicked.connect(self._on_pcs_test)
         self.pcs_disconnect_btn.clicked.connect(self.pcs_disconnect_requested.emit)
         self.pcs_save_btn.clicked.connect(self._on_pcs_save)
-        pcs_actions.addStretch(1)
-        pcs_actions.addWidget(self.pcs_defaults_btn)
-        pcs_actions.addWidget(self.pcs_test_btn)
-        pcs_actions.addWidget(self.pcs_disconnect_btn)
-        pcs_actions.addWidget(self.pcs_save_btn)
-        pcs_form.addRow("", pcs_actions)
+        pcs.addRow(_actions(self.pcs_defaults_btn, self.pcs_test_btn,
+                             self.pcs_disconnect_btn, self.pcs_save_btn))
 
-        self.config_tabs = QTabWidget(self)
-        self.config_tabs.addTab(self.cms_box, "CMS")
-        self.config_tabs.addTab(self.pcs_box, "PCS")
-        root.addWidget(self.config_tabs, 1)
+        ports = QGroupBox("可用串口")
+        listing = QVBoxLayout(ports)
+        listing.setContentsMargins(12, 20, 12, 12)
+        self.port_hint = _hint("")
+        listing.addWidget(self.port_hint)
+        self.ports_table = QTableWidget(0, 2)
+        self.ports_table.setHorizontalHeaderLabels(["串口", "设备说明"])
+        self.ports_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.ports_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.ports_table.setAlternatingRowColors(True)
+        self.ports_table.setWordWrap(False)
+        self.ports_table.verticalHeader().setVisible(False)
+        self.ports_table.verticalHeader().setDefaultSectionSize(30)
+        header = self.ports_table.horizontalHeader()
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        self.ports_table.currentCellChanged.connect(self._on_port_selected)
+        listing.addWidget(self.ports_table, 1)
+        self.refresh_ports_btn = QPushButton("刷新串口")
+        self.refresh_ports_btn.clicked.connect(self._refresh_ports)
+        listing.addWidget(self.refresh_ports_btn)
+        sidebar = QVBoxLayout()
+        sidebar.addWidget(ports, 1)
+        active = QGroupBox("当前设备配置")
+        overview = _form(active)
+        self.cms_saved = _hint("")
+        self.bms_saved = _hint("")
+        self.pcs_saved = _hint("")
+        overview.addRow("CMS", self.cms_saved)
+        overview.addRow("BMS", self.bms_saved)
+        overview.addRow("PCS", self.pcs_saved)
+        sidebar.addWidget(active)
+        row.addLayout(sidebar, 2)
+        self.simulate_check.toggled.connect(self._update_port_state)
+        self.config_tabs.currentChanged.connect(self._update_port_state)
+        return page
 
-        self.status_label = QLabel("", self)
-        self.status_label.setTextFormat(Qt.TextFormat.PlainText)
-        self.status_label.setWordWrap(True)
-        root.addWidget(self.status_label)
+    def _account_page(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        account = QGroupBox("当前用户")
+        form = _form(account)
+        self.account_name = _hint("")
+        self.account_role = _hint("")
+        form.addRow("登录账号", self.account_name)
+        form.addRow("角色权限", self.account_role)
+        self.password_btn = QPushButton("修改密码")
+        self.switch_btn = QPushButton("切换用户")
+        form.addRow(_actions(self.password_btn, self.switch_btn))
+        layout.addWidget(account)
+        management = QGroupBox("系统账号")
+        admin = _form(management)
+        admin.addRow(_hint("管理员可新增用户、编辑用户资料及权限、重置密码和删除用户。"))
+        self.manage_btn = QPushButton("用户管理")
+        self.manage_btn.setObjectName("btnPrimary")
+        admin.addRow(_actions(self.manage_btn))
+        layout.addWidget(management)
+        layout.addStretch()
+        return page
 
-        self.apply_theme()
-        self.refresh()
-        self.show_status("CMS 和 PCS 配置保存在本地 SQLite。")
+    def _source_page(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        box = QGroupBox("模拟数据")
+        form = _form(box)
+        form.addRow(_hint("CMS 和 PCS 与串口配置共用表单。点击对应保存按钮时，同时应用该设备的端口和采集参数。"))
+        self.cms_sim = QCheckBox("使用 CMS 模拟数据")
+        self.pcs_sim = QCheckBox("使用 PCS 模拟数据")
+        self.bms_sim = QCheckBox("显示 BMS 模拟数据")
+        self.freq_sim = QCheckBox("启用模拟频率源")
+        self.cms_source_save = QPushButton("保存 CMS 配置")
+        self.pcs_source_save = QPushButton("保存 PCS 配置")
+        self.cms_source_save.clicked.connect(self._on_save)
+        self.pcs_source_save.clicked.connect(self._on_pcs_save)
+        self.cms_sim.toggled.connect(self.simulate_check.setChecked)
+        self.simulate_check.toggled.connect(self.cms_sim.setChecked)
+        self.pcs_sim.toggled.connect(lambda on: self.pcs_collecting_check.setChecked(not on))
+        self.pcs_collecting_check.toggled.connect(lambda on: self.pcs_sim.setChecked(not on))
+        self.pcs_sim.setChecked(not self.pcs_collecting_check.isChecked())
+        self.cms_summary = _hint("")
+        self.pcs_summary = _hint("")
+        for check, summary, save in ((self.cms_sim, self.cms_summary, self.cms_source_save),
+                                     (self.pcs_sim, self.pcs_summary, self.pcs_source_save)):
+            row = QHBoxLayout()
+            row.addWidget(summary, 1)
+            row.addWidget(save)
+            form.addRow(check, row)
+        for signal in (self.port_combo.currentTextChanged, self.pcs_port_combo.currentTextChanged,
+                       self.collecting_check.toggled, self.simulate_check.toggled, self.pcs_collecting_check.toggled):
+            signal.connect(self._source_summary)
+        layout.addWidget(box)
+        local = QGroupBox("本地仿真 · 切换后立即生效")
+        options = _form(local)
+        options.addRow(self.bms_sim, _hint("关闭后 BMS 页暂停显示模拟读数。当前没有真实 BMS 数据源。"))
+        options.addRow(self.freq_sim, _hint("与充放电策略页同步。关闭后使用 50 Hz 占位值，总览仍为本地仿真。"))
+        layout.addWidget(local)
+        layout.addStretch()
+        return page
+
+    def update_device_summary(self) -> None:
+        """始终读取已应用的参数，避免误把表单草稿或配置状态当作连接结果。"""
+        cms = self._get_config()
+        bms = self._get_bms_config()
+        pcs = self._get_pcs_config()
+        source = "模拟数据" if cms.simulate else f"{cms.port} · {cms.baudrate} bps"
+        self.cms_saved.setText(source + (" · 已启用采集" if cms.collecting else " · 已停采"))
+        self.bms_saved.setText(f"{bms.port} · {bms.baudrate} bps · 仅预设" if bms.port else "未配置 · 仅预设")
+        self.pcs_saved.setText(f"{pcs.port} · {pcs.baudrate} bps · 已启用采集" if pcs.collecting else "本地仿真 · 串口停采")
+
+    def _source_summary(self) -> None:
+        cms = "模拟数据" if self.simulate_check.isChecked() else f"串口 {self.port_combo.currentText()}"
+        action = "启动采集" if self.collecting_check.isChecked() else "停止采集"
+        self.cms_summary.setText(f"保存后使用{cms}，{action}。")
+        self.pcs_summary.setText("保存后停止串口采集，切换到本地仿真。" if self.pcs_sim.isChecked()
+                                 else f"保存后启动串口 {self.pcs_port_combo.currentText()} 只读采集。")
+
+    def _theme_page(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        box = QGroupBox("界面主题")
+        form = _form(box)
+        self.theme_combo = QComboBox()
+        self.theme_combo.setMaximumWidth(360)
+        for theme in list_themes():
+            self.theme_combo.addItem(theme.name, theme.key)
+        form.addRow(_hint("应用后同步更新顶部主题菜单，下次启动继续使用所选主题。"))
+        apply = QPushButton("应用主题")
+        apply.setObjectName("btnPrimary")
+        apply.clicked.connect(lambda: self.theme_requested.emit(self.theme_combo.currentData()))
+        selection = QHBoxLayout()
+        selection.addWidget(self.theme_combo, 1)
+        selection.addWidget(apply)
+        selection.addStretch()
+        form.addRow("主题选择", selection)
+        self.theme_apply_btn = apply
+        layout.addWidget(box)
+        layout.addStretch()
+        return page
+
+    def open_serial(self, box: QGroupBox) -> None:
+        self.section_buttons[0].click()
+        self.config_tabs.setCurrentWidget(box)
+
+    def _update_port_state(self) -> None:
+        self.port_combo.setEnabled(self._can_control and not self.simulate_check.isChecked())
+        combo = self._ports[self.config_tabs.currentWidget()]
+        self.ports_table.setSelectionMode(
+            QAbstractItemView.SelectionMode.SingleSelection if combo.isEnabled()
+            else QAbstractItemView.SelectionMode.NoSelection
+        )
+        count = self.ports_table.rowCount()
+        if not self._can_control:
+            hint = "当前仅可查看，串口参数由管理员修改。"
+        elif not combo.isEnabled():
+            hint = "取消勾选「使用模拟数据源」后可选择或输入 CMS 串口。"
+        elif count:
+            hint = f"检测到 {count} 个串口，选择一行填入当前设备。"
+        else:
+            hint = "未检测到串口，可在左侧手动输入端口名。"
+        self.port_hint.setText(hint)
+        self._sync_port_selection()
+
+    def _on_port_selected(self, row: int, _column: int, _prev_row: int, _prev_column: int) -> None:
+        combo = self._ports[self.config_tabs.currentWidget()]
+        item = self.ports_table.item(row, 0)
+        if combo.isEnabled() and item is not None:
+            combo.setCurrentText(item.text())
+
+    def _sync_port_selection(self) -> None:
+        port = self._ports[self.config_tabs.currentWidget()].currentText().strip()
+        with QSignalBlocker(self.ports_table):
+            self.ports_table.clearSelection()
+            self.ports_table.setCurrentCell(-1, -1)
+            for row in range(self.ports_table.rowCount()):
+                item = self.ports_table.item(row, 0)
+                if item is not None and item.text() == port:
+                    self.ports_table.setCurrentCell(row, 0)
+                    break
+
+    def _refresh_ports(self) -> None:
+        ports = available_serial_ports()
+        for combo in self._ports.values():
+            current = combo.currentText()
+            with QSignalBlocker(combo):
+                combo.clear()
+                for device, desc in ports:
+                    combo.addItem(device)
+                    combo.setItemData(combo.count() - 1, desc, Qt.ItemDataRole.ToolTipRole)
+                combo.setCurrentText(current)
+        with QSignalBlocker(self.ports_table):
+            self.ports_table.setRowCount(len(ports))
+            for row, (device, desc) in enumerate(ports):
+                for col, value in enumerate((device, desc or "设备说明不可用")):
+                    item = QTableWidgetItem(value)
+                    item.setToolTip(value)
+                    self.ports_table.setItem(row, col, item)
+        self._update_port_state()
 
     def _pin_config(self, config: CmsConfig) -> None:
-        """把 CMS 配置填入表单，并按模拟源和当前权限同步串口可编辑状态。"""
         self.port_combo.setCurrentText(config.port)
         self.baud_combo.setCurrentText(str(config.baudrate))
         self.timeout_spin.setValue(config.timeout_s)
         self.interval_spin.setValue(config.interval_ms)
         self.simulate_check.setChecked(config.simulate)
         self.collecting_check.setChecked(config.collecting)
-        self._update_port_state(config.simulate)
 
     def _pin_pcs_config(self, config: PcsConfig) -> None:
-        """回填 PCS 的可调参数，端口选择和刷新按钮沿用管理员编辑权限。"""
         self.pcs_port_combo.setCurrentText(config.port)
         self.pcs_timeout_spin.setValue(config.timeout_s)
         self.pcs_interval_spin.setValue(config.interval_ms)
         self.pcs_collecting_check.setChecked(config.collecting)
-        self.pcs_refresh_ports_btn.setEnabled(self.save_btn.isEnabled())
-        self.pcs_port_combo.setEnabled(self.save_btn.isEnabled())
 
-    def _update_port_state(self, simulate: bool) -> None:
-        """只有管理员选择真实 CMS 数据源时，端口输入和行选择才可用。"""
-        editable = self.save_btn.isEnabled() and not simulate
-        self.port_combo.setEnabled(editable)
-        self.ports_table.setSelectionMode(
-            QAbstractItemView.SelectionMode.SingleSelection
-            if editable else QAbstractItemView.SelectionMode.NoSelection
-        )
-        self._sync_port_selection(self.port_combo.currentText())
-
-    def _on_port_selected(self, row: int, _column: int, _previous_row: int, _previous_column: int) -> None:
-        """使用设备名列更新输入框，避免把右侧描述文字当成串口路径。"""
-        if not self.port_combo.isEnabled():
+    def _on_bms_save(self) -> None:
+        config = BmsConfig(self.bms_port_combo.currentText().strip(), _baud_value(self.bms_baud_combo),
+                           self.bms_timeout_spin.value(), self.bms_interval_spin.value())
+        if error := config.validation_error():
+            self.show_status(error, "error")
             return
-        item = self.ports_table.item(row, 0)
-        if item is not None:
-            self.port_combo.setCurrentText(item.text())
-
-    def _sync_port_selection(self, port: str) -> None:
-        """按端口名更新列表选区，手动输入的端口不在列表中时取消高亮。"""
-        # 表格和输入框相互监听。程序同步选中行时阻断反向信号，防止递归改写输入。
-        self.ports_table.blockSignals(True)
-        self.ports_table.clearSelection()
-        self.ports_table.setCurrentCell(-1, -1)
-        for row in range(self.ports_table.rowCount()):
-            item = self.ports_table.item(row, 0)
-            if item is not None and item.text() == port:
-                self.ports_table.setCurrentCell(row, 0)
-                break
-        self.ports_table.blockSignals(False)
+        self.bms_apply_requested.emit(config)
 
     def _build_config(self) -> CmsConfig:
         """从表单生成 CMS 配置快照，超时以秒计，轮询间隔以毫秒计。"""
-        try:
-            baudrate = int(self.baud_combo.currentText().strip())
-        except ValueError:
-            # 不把非法输入静默替换为默认波特率，交给 validation_error 给出明确的范围提示。
-            baudrate = 0
         return CmsConfig(
             port=self.port_combo.currentText().strip(),
-            baudrate=baudrate,
+            baudrate=_baud_value(self.baud_combo),
             timeout_s=float(self.timeout_spin.value()),
             interval_ms=int(self.interval_spin.value()),
             simulate=self.simulate_check.isChecked(),
@@ -335,19 +480,6 @@ class SettingsPage(QWidget):
         self._pin_pcs_config(PcsConfig())
         self.show_status("已恢复 PCS 默认配置；点击“保存 PCS 配置”后生效。", "warn")
 
-    def _refresh_pcs_ports(self, _checked: bool = False) -> None:
-        """重新枚举设备，同时保留手动输入或暂时离线的 PCS 端口名。"""
-        current = self.pcs_port_combo.currentText().strip() or self._get_pcs_config().port
-        ports = available_serial_ports()
-        devices = [device for device, _description in ports]
-        if current and current not in devices:
-            devices.insert(0, current)
-        self.pcs_port_combo.blockSignals(True)
-        self.pcs_port_combo.clear()
-        self.pcs_port_combo.addItems(devices)
-        self.pcs_port_combo.setCurrentText(current)
-        self.pcs_port_combo.blockSignals(False)
-
     def _on_save(self) -> None:
         """校验 CMS 表单后发出配置请求，是否应用由主窗口决定。"""
         config = self._build_config()
@@ -371,74 +503,43 @@ class SettingsPage(QWidget):
         self._pin_config(CmsConfig())
         self.show_status("已恢复默认值；点击「保存并应用」后生效。", "warn")
 
-    def _refresh_ports(self, _checked: bool = False) -> None:
-        """同步刷新 CMS 下拉框和设备说明表，保留手动输入的端口路径。"""
-        current = self.port_combo.currentText().strip() or self._get_config().port
-        ports = available_serial_ports()
-        self.port_combo.blockSignals(True)
-        self.port_combo.clear()
-        # 枚举结果中可能没有 /dev/pts/N。保留输入值仅供重新选择，不能表示该端口已在线。
-        devices = [device for device, _ in ports]
-        if current and current not in devices:
-            devices.insert(0, current)
-        for device in devices:
-            description = next((desc for name, desc in ports if name == device), "")
-            self.port_combo.addItem(device)
-            index = self.port_combo.count() - 1
-            self.port_combo.setItemData(
-                index,
-                description or "未检测到设备描述",
-                Qt.ItemDataRole.ToolTipRole,
-            )
-        self.port_combo.setCurrentText(current)
-        self.port_combo.blockSignals(False)
-        self.ports_table.blockSignals(True)
-        self.ports_table.setRowCount(len(ports))
-        for row, (device, description) in enumerate(ports):
-            for column, text in enumerate((device, description or "设备说明不可用")):
-                item = QTableWidgetItem(text)
-                item.setToolTip(text)
-                self.ports_table.setItem(row, column, item)
-        self.ports_table.blockSignals(False)
-        self._sync_port_selection(current)
-        if ports:
-            self.port_hint.setText(f"检测到 {len(ports)} 个串口")
-        else:
-            self.port_hint.setText("未检测到串口设备；仍可手动输入 COM3 或 /dev/ttyUSB0。")
-
     def refresh(self) -> None:
-        """从当前生效的配置重建两个表单。重新打开窗口时放弃未保存的编辑。"""
+        """离开系统配置再返回时，按当前生效的配置刷新。"""
+        self.theme_combo.setCurrentIndex(self.theme_combo.findData(current_theme().key))
         self._pin_config(self._get_config())
         self._pin_pcs_config(self._get_pcs_config())
+        bms = self._get_bms_config()
+        self.bms_port_combo.setCurrentText(bms.port)
+        self.bms_baud_combo.setCurrentText(str(bms.baudrate) if bms.baudrate else "")
+        self.bms_timeout_spin.setValue(bms.timeout_s)
+        self.bms_interval_spin.setValue(bms.interval_ms)
         self._refresh_ports()
-        self._refresh_pcs_ports()
+        self._source_summary()
+        self.update_device_summary()
+        if not self._testing:
+            self.show_status("串口配置分设备保存。连接测试只读取数据，离开配置页会放弃未保存的修改。"
+                             if self._can_control else "当前账号只能查看串口参数。")
 
-    def set_can_control(self, enabled: bool) -> None:
-        """账号切换时重新检查两个标签页的编辑、测试和断开按钮权限。"""
-        self._can_control = enabled
-        for widget in (
-            self.port_combo,
-            self.refresh_ports_btn,
-            self.baud_combo,
-            self.timeout_spin,
-            self.interval_spin,
-            self.simulate_check,
-            self.collecting_check,
-            self.save_btn,
-            self.defaults_btn,
-            self.pcs_port_combo,
-            self.pcs_refresh_ports_btn,
-            self.pcs_timeout_spin,
-            self.pcs_interval_spin,
-            self.pcs_collecting_check,
-            self.pcs_save_btn,
-            self.pcs_defaults_btn,
-            self.pcs_disconnect_btn,
-        ):
-            widget.setEnabled(enabled)
-        self._pin_config(self._get_config())
-        self._pin_pcs_config(self._get_pcs_config())
+    def set_user(self, user: User | None) -> None:
+        active = bool(user and user.enabled)
+        self._can_control = bool(active and user and user.is_admin)
+        self.account_name.setText(f"{user.display_name}（{user.username}）" if user else "未登录")
+        self.account_role.setText(user.role_label if user else "—")
+        self.role_label.setText(user.role_label if user else "未登录")
+        self.manage_btn.setEnabled(self._can_control)
+        self.password_btn.setEnabled(active)
+        self.switch_btn.setEnabled(active)
+        self.freq_sim.setEnabled(bool(active and user and user.can_control))
+        for widget in (self.cms_box, self.bms_box, self.pcs_box, self.refresh_ports_btn,
+                       self.cms_sim, self.pcs_sim, self.bms_sim, self.cms_source_save, self.pcs_source_save):
+            widget.setEnabled(self._can_control)
         self.set_testing(self._testing)
+        self.refresh()
+
+    def set_local_sources(self, bms: bool, frequency: bool) -> None:
+        with QSignalBlocker(self.bms_sim), QSignalBlocker(self.freq_sim):
+            self.bms_sim.setChecked(bms)
+            self.freq_sim.setChecked(frequency)
 
     def set_testing(self, testing: bool) -> None:
         """连接测试共享结果区，测试完成前两个测试按钮均不可重复点击。"""
@@ -449,7 +550,7 @@ class SettingsPage(QWidget):
     def show_status(self, text: str, level: str = "info") -> None:
         """按结果级别展示纯文本提示，保留级别供切换主题后重新着色。"""
         self._status_level = level
-        th = _t()
+        th = current_theme()
         color = {
             "ok": th.green,
             "warn": th.yellow,
@@ -459,61 +560,5 @@ class SettingsPage(QWidget):
         self.status_label.setStyleSheet(f"color:{color};font-size:12px;")
 
     def apply_theme(self) -> None:
-        """刷新标题和状态栏颜色，不重置表单中尚未保存的输入。"""
-        self.lbl_title.setStyleSheet(
-            f"color:{_t().accent};font-size:16px;font-weight:bold;"
-        )
+        self.theme_combo.setCurrentIndex(self.theme_combo.findData(current_theme().key))
         self.show_status(self.status_label.text(), self._status_level)
-
-
-class CmsSettingsDialog(QDialog):
-    """复用同一配置窗口；关闭隐藏，重新打开时加载已保存配置。"""
-
-    def __init__(
-        self,
-        get_config: Callable[[], CmsConfig],
-        get_pcs_config: Callable[[], PcsConfig],
-        parent=None,
-    ):
-        """创建非模态设备配置窗口，打开时主界面的仿真和采集保持运行。"""
-        super().__init__(parent)
-        self.setObjectName("cmsSettingsDialog")
-        self.setWindowTitle("设备串口配置")
-        self.setModal(False)
-        self.resize(720, 700)
-        self._glass_backdrop = install_glass_backdrop(self)
-
-        root = QVBoxLayout(self)
-        root.setContentsMargins(8, 8, 8, 8)
-        self.page = SettingsPage(get_config, get_pcs_config, parent=self)
-        root.addWidget(self.page)
-
-        self.close_buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Close, parent=self
-        )
-        close_button = self.close_buttons.button(QDialogButtonBox.StandardButton.Close)
-        if close_button is not None:
-            close_button.setText("关闭")
-            close_button.setAutoDefault(False)
-        self.close_buttons.rejected.connect(self.reject)
-        root.addWidget(self.close_buttons)
-        # 输入参数时回车不隐式触发保存、测试或恢复默认。
-        for button in self.findChildren(QPushButton):
-            button.setAutoDefault(False)
-
-    def open_dialog(self) -> None:
-        """隐藏后打开时重新加载配置，已显示时只置前，避免覆盖正在编辑的内容。"""
-        if not self.isVisible():
-            self.page.refresh()
-            self.page.show_status("各设备独立保存。测试连接只读取数据，关闭窗口会丢弃未保存的修改。")
-            parent = self.parentWidget()
-            if parent is not None:
-                self.move(parent.frameGeometry().center() - self.rect().center())
-            self.show()
-        self.raise_()
-        self.activateWindow()
-
-    def apply_theme(self) -> None:
-        """向复用的设置页面传递主题变化并重绘对话框。"""
-        self.page.apply_theme()
-        self.update()

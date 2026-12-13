@@ -21,6 +21,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog
 
 from app.alarms.alarm_popup import AlarmPopupDialog
+from app.communications.bms_config import BmsConfig
 from app.communications.cms_config import CmsConfig
 from app.communications.cms_worker import CmsPollResult
 from app.communications.pcs_config import PcsConfig
@@ -113,13 +114,12 @@ class HmiTests(unittest.TestCase):
         panel.interval_spin.setValue(60000)
         panel.collecting_check.setChecked(True)
         panel.save_btn.click()
-        panel.config_tabs.setCurrentIndex(1)
+        panel.config_tabs.setCurrentWidget(panel.pcs_box)
         panel.pcs_port_combo.setCurrentText(pcs_port)
         panel.pcs_timeout_spin.setValue(3.0)
         panel.pcs_interval_spin.setValue(60000)
         panel.pcs_collecting_check.setChecked(True)
         panel.pcs_save_btn.click()
-        w.settings_dialog.close()
         w.w["navBtn1"].click()
 
         for fd, request, reply in (
@@ -144,6 +144,132 @@ class HmiTests(unittest.TestCase):
         self.assertIn("R66 BIT2", w.alarm_popup._records[0].message)
         self.assertEqual(w.w["io_comm"].item(0, 1).text(), "在线")
         self.assertEqual(w.w["io_comm"].item(9, 1).text(), "在线")
+
+    def test_settings_shortcut_device_links_and_alarm_log_navigation(self):
+        w = self.window
+        p = w.settings_page
+        w.resize(1366, 768)
+        w.show()
+        self.app.processEvents()
+        QTest.keyClick(w, Qt.Key.Key_9, Qt.KeyboardModifier.ControlModifier)
+        QTest.qWait(160)
+        self.assertIs(w.w["stack"].currentWidget(), p)
+        self.assertTrue(w.w["navBtn8"].isChecked())
+        self.assertEqual((w.width(), w.height()), (1366, 768))
+        for index, page in enumerate((p.serial_page, p.account_page, p.source_page, p.theme_page)):
+            p.section_buttons[index].click()
+            self.assertIs(p.sections.currentWidget(), page)
+        w._open_pcs_settings()
+        self.assertIs(p.sections.currentWidget(), p.serial_page)
+        self.assertIs(p.config_tabs.currentWidget(), p.pcs_box)
+        w.w["cms_config_btn"].click()
+        self.assertIs(p.config_tabs.currentWidget(), p.cms_box)
+        w._on_alarm_view_logs(LEVEL_ALARM)
+        self.assertIs(w.w["stack"].currentWidget(), w.log_page)
+        self.assertTrue(w.w["navBtn7"].isChecked())
+
+    def test_bms_presets_and_local_simulation_survive_restart_without_opening_a_port(self):
+        w = self.window
+        p = w.settings_page
+        w._goto(8)
+        p.config_tabs.setCurrentWidget(p.bms_box)
+        with patch("app.ui.settings_page.available_serial_ports", return_value=[("COM8", "USB")]):
+            p.refresh_ports_btn.click()
+            p.ports_table.setCurrentCell(0, 1)
+        self.assertEqual(p.bms_port_combo.currentText(), "COM8")
+        self.assertEqual(p.port_combo.currentText(), "COM3")
+        p.bms_save_btn.click()
+        self.assertIn("波特率", p.status_label.text())
+        self.assertEqual(self.db.get_setting("bms.port"), "")
+        p.bms_baud_combo.setCurrentText("38400")
+        p.bms_timeout_spin.setValue(1.2)
+        p.bms_interval_spin.setValue(800)
+        p.bms_save_btn.click()
+        self.assertIn("不启动采集", p.status_label.text())
+        p.bms_sim.click()
+        p.freq_sim.click()
+        self.assertFalse(w.w["st_sim"].isChecked())
+        replacement = self.make_window()
+        self.assertEqual(replacement.bms_config, BmsConfig("COM8", 38400, 1.2, 800))
+        self.assertFalse(replacement.pcs_config.collecting)
+        self.assertFalse(replacement.cms_config.collecting)
+        self.assertTrue(replacement.w["bmsRun"].isHidden())
+        self.assertEqual(replacement.w["io_comm"].item(1, 1).text(), "停采")
+        self.assertFalse(replacement.core.source_sim)
+        replacement.w["st_sim"].click()
+        self.assertTrue(replacement.settings_page.freq_sim.isChecked())
+        replacement.settings_page.bms_sim.click()
+        self.assertFalse(replacement.w["bmsRun"].isHidden())
+
+    def test_settings_simulation_drafts_use_existing_conflict_checks(self):
+        w = self.window
+        p = w.settings_page
+        w._goto(8)
+        p.cms_sim.click()
+        p.collecting_check.setChecked(True)
+        self.assertFalse(p.simulate_check.isChecked())
+        self.assertTrue(w.cms_config.simulate)
+        p.cms_source_save.click()
+        self.assertFalse(w.cms_config.simulate)
+        p.pcs_sim.click()
+        self.assertTrue(p.pcs_collecting_check.isChecked())
+        p.pcs_source_save.click()
+        self.assertIn("不能同时", p.status_label.text())
+        self.assertFalse(w.pcs_config.collecting)
+        p.pcs_port_combo.setCurrentText("COM7")
+        p.pcs_source_save.click()
+        self.assertTrue(w.pcs_config.collecting)
+        p.pcs_disconnect_btn.click()
+        self.assertTrue(p.pcs_sim.isChecked())
+        p.cms_sim.click()
+        w._goto(0)
+        w._goto(8)
+        self.assertFalse(p.cms_sim.isChecked())
+
+    def test_settings_roles_and_write_failure_restore_applied_values(self):
+        w = self.window
+        p = w.settings_page
+        with patch.object(self.db, "set_settings", side_effect=sqlite3.OperationalError("写入失败")):
+            p.bms_sim.click()
+            p.freq_sim.click()
+            self.assertTrue(p.bms_sim.isChecked())
+            self.assertTrue(p.freq_sim.isChecked())
+            self.assertTrue(w.core.source_sim)
+            self.assertIn("失败", p.status_label.text())
+        with patch("app.ui.hmi.UserManageDialog") as dialog:
+            p.manage_btn.click()
+            dialog.return_value.exec.assert_called_once()
+            for role in ("operator", "viewer"):
+                w.current_user = self.db.get_user(role)
+                w._apply_permissions()
+                for button in (p.bms_save_btn, p.pcs_test_btn, p.test_btn, p.manage_btn, p.bms_sim,
+                               p.pcs_source_save, p.cms_source_save):
+                    self.assertFalse(button.isEnabled())
+                self.assertTrue(p.password_btn.isEnabled())
+                self.assertEqual(p.freq_sim.isEnabled(), role == "operator")
+                p.manage_btn.click()
+                w._on_bms_settings_applied(BmsConfig("COM8", 9600))
+                w._on_bms_sim(False)
+                self.assertTrue(w.bms_simulate)
+                self.assertEqual(self.db.get_setting("bms.port"), "")
+            dialog.return_value.exec.assert_called_once()
+
+    def test_settings_theme_and_header_stay_in_sync(self):
+        w = self.window
+        p = w.settings_page
+        original = p.theme_combo.currentData()
+        other = "light" if original == "dark_blue" else "dark_blue"
+        p.theme_combo.setCurrentIndex(p.theme_combo.findData(other))
+        p.theme_apply_btn.click()
+        self.assertEqual(self.db.get_setting("theme"), other)
+        self.assertTrue(w.theme_actions[other].isChecked())
+        w.theme_actions[original].trigger()
+        self.assertEqual(p.theme_combo.currentData(), original)
+        with patch.object(self.db, "set_setting", side_effect=sqlite3.OperationalError("写入失败")):
+            w.theme_actions[other].trigger()
+        self.assertTrue(w.theme_actions[original].isChecked())
+        self.assertEqual(p.theme_combo.currentData(), original)
+        self.assertIn("主题保存失败", p.status_label.text())
 
     # 核对每小时的标签与功率格配对，并检查小屏下最后一行仍完整可见。
     def test_plan_follows_time_and_all_rows_fit_at_1366x768(self):
@@ -213,7 +339,6 @@ class HmiTests(unittest.TestCase):
         update(None, "超时")
         w._open_pcs_settings()
         self.assertIn("PCS · 超时", w.settings_page.status_label.text())
-        w.settings_dialog.close()
         popup = w.alarm_popup
         assert popup is not None
         self.assertEqual(popup.unacked_count, 1)

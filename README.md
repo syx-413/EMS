@@ -1,6 +1,6 @@
 # 台区储能 EMS 监控系统（Python + Qt）
 
-本项目使用 Python 3 和 PySide6 实现储能柜监控界面，包含八个页面、串口配置、告警处理和日志管理。主界面参考 4850 储能柜 HMI，基础布局由 Qt Designer 维护。
+本项目使用 Python 3 和 PySide6 实现储能柜监控界面，包含九个页面，支持系统配置、告警处理和日志管理。主界面参考 4850 储能柜 HMI，基础布局由 Qt Designer 维护。
 
 **运行范围**　EMS 功率、SOC、接线图、BMS、液冷和控制操作均为本地仿真。CMS 和 PCS 可分别通过 Modbus RTU 读取设备数据。监控界面只发起读取，不会向设备下发启停、故障复位或功率指令。
 
@@ -63,7 +63,7 @@ python main.py
 或双击 `run.bat`。
 
 > Windows 版 `.venv` 会自动被 `run.bat` 使用；其他机器请先执行 `pip install -r requirements.txt`。
-> 顶部导航支持快捷键 `Ctrl+1` ~ `Ctrl+8` 快速切换页面，`Ctrl+9` 打开串口配置窗口。
+> 顶部导航支持快捷键 `Ctrl+1` ~ `Ctrl+8` 快速切换页面，`Ctrl+9` 进入系统配置页。
 
 也可以使用标准项目安装方式（推荐开发环境）：
 
@@ -114,7 +114,7 @@ python -m protocols.cms_modbus --real --port /dev/ttyUSB0 --once
 
 ## 用 Qt Designer 可视化修改界面
 
-`ui/ems_hmi.ui` 定义了主窗口和七个基础页面。日志页、PCS 只读监测和各类弹窗在运行时由 Python 创建。
+`ui/ems_hmi.ui` 定义了主窗口和七个基础页面。日志页、系统配置页、PCS 只读监测和各类弹窗在运行时由 Python 创建。
 
 1. **打开设计器**
    ```bash
@@ -133,14 +133,14 @@ python -m protocols.cms_modbus --real --port /dev/ttyUSB0 --once
 
 ### 导出当前完整界面
 
-执行 `tools/export_current_ui.py` 可以把运行时组装的主界面、八个页面、日志标签页、串口配置、告警界面和账号弹窗导出到 `ui/exported`。完整文件为 `ems_hmi_full.ui`，全部文件见[导出索引](ui/exported/README.md)。
+执行 `tools/export_current_ui.py` 可以把运行时组装的主界面、九个页面、日志标签页、告警界面和账号弹窗导出到 `ui/exported`。完整文件为 `ems_hmi_full.ui`，全部文件见[导出索引](ui/exported/README.md)。
 
 ```powershell
 .\.venv\Scripts\python.exe tools\export_current_ui.py
 .\.venv\Scripts\pyside6-designer.exe ui\exported\ems_hmi_full.ui
 ```
 
-导出工具默认使用已保存的主题，也可指定 `--theme dark_blue` 或 `--theme light`。加上 `--output 目录` 可保留现有快照。当前工具会导出并验证 26 个表单，其中 `pcs_monitor.ui` 单独展示串口只读监测页。导出使用临时数据库，自绘控件在快照里显示为 PNG。
+导出工具默认使用已保存的主题，也可指定 `--theme dark_blue` 或 `--theme light`。加上 `--output 目录` 可保留现有快照。当前工具会导出并验证 25 个表单，其中 `pcs_monitor.ui` 单独展示串口只读监测页。导出使用临时数据库，自绘控件在快照里显示为 PNG。
 
 应用启动时加载 `app/ui/ui_ems_hmi.py`，导出的快照不参与运行。
 
@@ -156,8 +156,18 @@ python -m protocols.cms_modbus --real --port /dev/ttyUSB0 --once
 | Ctrl+6 | 通讯/IO 状态 | 设备通信、DI/DO 状态、模拟通信故障注入 |
 | Ctrl+7 | 充放电策略 | 策略参数、24 小时计划、扫频、实时日志和 CSV 采样 |
 | Ctrl+8 | 日志管理 | 系统及操作日志的筛选、分页、导出和清理 |
+| Ctrl+9 | 系统配置 | 串口配置、用户管理、模拟数据、主题配置 |
 
-`Ctrl+9` 打开 CMS / PCS 串口配置，`F11` 切换全屏。窗口打开时监控继续刷新，未保存的修改在重新打开时丢弃。
+`F11` 切换全屏。进入系统配置后监控继续刷新。
+
+## 系统配置
+
+[查看 1366 × 768 配置页截图](assets/settings_preview.png)。从 CMS 或 PCS 监测页点击「串口配置」，会直接定位到对应设备。配置页内部切换分区会保留输入，离开配置页再进入时重新加载生效值。
+
+- **串口配置**　管理员可独立测试和保存 CMS、PCS 参数。点击右侧可用串口即可填入当前设备，也可手动输入。BMS 目前只保存端口、波特率、超时和轮询周期，协议尚未接入，不占用串口。
+- **用户管理**　可查看当前账号与角色、修改密码、切换用户。管理员通过「用户管理」打开账号列表，新增、修改或删除账号及重置密码。
+- **模拟数据**　CMS 与 PCS 各自保存，使用串口页同一份表单。CMS 的采集开关独立于数据源。PCS 选择模拟并保存会停采，取消模拟并保存会启动串口只读采集。管理员可开关 BMS 模拟显示，关闭后无实测读数。管理员和操作员可以切换模拟频率源，关闭后使用 50 Hz 占位值。后两项立即保存，重启后恢复。总览和控制始终为本地仿真。
+- **主题配置**　选择已注册的主题后点击「应用主题」。与顶栏菜单同步，重启后沿用。
 
 ## 用户登录与日志
 
@@ -169,7 +179,7 @@ python -m protocols.cms_modbus --real --port /dev/ttyUSB0 --once
 | `operator` | `123456` | 仿真控制与参数修改、CMS 采集启停、告警确认、采样记录、日志查询和导出 |
 | `viewer` | `123456` | 只读监控、日志查询和导出 |
 
-- 管理员可在 CMS 页切换数据源、修改停采后的端口，也可在串口配置中设置两个设备。其他用户只能查看串口配置。
+- 管理员可在 CMS 页切换数据源、修改停采后的端口，也可在系统配置中设置 CMS、PCS 和 BMS 串口参数。其他用户只能查看串口配置。
 - 账号菜单支持改密、切换用户和退出登录。退出登录后须重新验证身份，非管理员关闭应用需管理员授权。
 - 系统和操作日志由后台线程批量写入 SQLite。退出时等待已启动的导出完成并处理队列中的日志。日志页按当前筛选条件导出全部匹配记录，写入成功后再替换目标文件。
 - 策略页的 CSV 采样会追加到 `data/ems_data.csv`，重复启用保留历史记录。第一列为本次运行的仿真秒数。

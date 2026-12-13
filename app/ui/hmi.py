@@ -41,12 +41,13 @@ from .log_page import LogManagePage
 from .pcs_monitor import PcsMonitor
 from ..alarms.alarm_popup import AlarmPopupDialog, AlarmRecord
 from ..alarms.alarm_notifications import AlarmNotificationCenter
+from ..communications.bms_config import BmsConfig
 from ..communications.cms_config import CmsConfig
 from ..communications.pcs_config import PcsConfig, port_conflict
 from ..communications.pcs_worker import PcsPollingThread, PcsPollResult
 from ..communications.cms_worker import CmsPollingThread, CmsPollResult
 from ..communications.polling import ProbeResult
-from .settings_page import CmsSettingsDialog
+from .settings_page import SettingsPage
 from ..core.ems_core import (
     EmsCore, MODE_AUTO, MODE_MANUAL, STRATEGY_FREQ, STRATEGY_PLAN, STRATEGY_NAME,
     ALARM_COMM_FAULT, ALARM_OVER_FREQ, ALARM_UNDER_FREQ, ALARM_SOC_HIGH, ALARM_SOC_LOW,
@@ -56,8 +57,8 @@ from ..core.ems_core import (
 from protocols.cms_modbus import POINTS, WARN_BITS, ALARM_BITS, CmsData
 from protocols.pcs_modbus import PcsData, REG_COUNT as PCS_REG_COUNT, REGISTERS_BY_ADDRESS
 #----------------- 全局常量 -----------------
-# 顺序对应 stack 的页索引。串口配置是独立窗口，不计入八页导航。
-PAGE_NAMES = ["总览", "PCS", "BMS", "CMS", "液冷消防", "通讯/IO状态", "充放电策略", "日志管理"]
+# 顺序对应 stack 的页索引。保留原八页索引，系统配置追加在日志页后。
+PAGE_NAMES = ["总览", "PCS", "BMS", "CMS", "液冷消防", "通讯/IO状态", "充放电策略", "日志管理", "系统配置"]
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 DATA_DIR = BASE_DIR / "data"
@@ -120,7 +121,7 @@ def set_indicator(table, row, col, state: Optional[bool], label: str) -> None:
 
 
 class HmiWindow(QMainWindow):
-    """管理八个监控页面和登录会话，在 Qt 主线程汇总仿真状态与设备采集结果。"""
+    """管理监控页面、系统配置和登录会话，在 Qt 主线程汇总仿真状态与设备采集结果。"""
     def __init__(
         self,
         core: EmsCore | None = None,
@@ -140,6 +141,10 @@ class HmiWindow(QMainWindow):
         self.nav_buttons = []
         self.last_event_seq = -1
         self.csv_file = None
+        self.bms_config = BmsConfig.load(self.db)
+        self.bms_simulate = self.db.get_setting("bms.simulate", "1") != "0"
+        if core is None:
+            self.core.source_sim = self.db.get_setting("ems.source_sim", "1") != "0"
         self.cms_config = CmsConfig.load(self.db)
         self.pcs_config = PcsConfig.load(self.db)
         # 旧配置可能让两个主站占用同一端口。仅暂停本次 PCS 采集，不覆盖已保存的配置。
@@ -343,7 +348,7 @@ class HmiWindow(QMainWindow):
 
         # 清除 .ui 里硬编码的顶栏/底栏内联样式，使全局主题 QSS 生效
         self.w["pageOverview_title"].setText("总览  /  EMS 仿真接线图与趋势 · 实测数据请查看 PCS 和 CMS 页")
-        self.w["pageBMS_title"].setText("BMS  /  电池管理系统 · 模拟数据")
+        self._sync_bms_mode()
         self.w["header"].setStyleSheet("")
         self.w["footer"].setStyleSheet("")
         self.w["subtitle"].hide()
@@ -419,22 +424,31 @@ class HmiWindow(QMainWindow):
         hl.insertWidget(idx_nav6 + 1, nav7)
         self.w["navBtn7"] = nav7
 
-        # 串口配置改为可复用的非模态弹窗，不占用监控页面。
-        self.settings_dialog = CmsSettingsDialog(
+        self.settings_page = SettingsPage(
             get_config=lambda: self.cms_config,
             get_pcs_config=lambda: self.pcs_config,
-            parent=self,
+            get_bms_config=lambda: self.bms_config,
+            parent=self.w["stack"],
         )
-        self.settings_page = self.settings_dialog.page
+        self.w["stack"].addWidget(self.settings_page)
+        self.settings_page.bms_apply_requested.connect(self._on_bms_settings_applied)
+        self.settings_page.bms_sim.clicked.connect(self._on_bms_sim)
+        self.settings_page.freq_sim.clicked.connect(self._on_sim)
+        self.settings_page.manage_btn.clicked.connect(self._on_manage_users)
+        self.settings_page.password_btn.clicked.connect(self._on_change_password)
+        self.settings_page.switch_btn.clicked.connect(self._on_switch_user)
+        self.settings_page.theme_requested.connect(self._apply_theme)
         self.settings_page.apply_requested.connect(self._on_cms_settings_applied)
         self.settings_page.test_requested.connect(self._on_cms_test_requested)
         self.settings_page.pcs_apply_requested.connect(self._on_pcs_settings_applied)
         self.settings_page.pcs_test_requested.connect(self._on_pcs_test_requested)
         self.settings_page.pcs_disconnect_requested.connect(self._on_pcs_disconnect_requested)
 
-        nav8 = QPushButton("串口配置", self.w["header"])
+        nav8 = QPushButton("系统配置", self.w["header"])
         nav8.setObjectName("navBtn8")
-        nav8.setToolTip("打开 CMS / PCS 串口配置窗口（Ctrl+9）")
+        nav8.setCheckable(True)
+        nav8.setShortcut("Ctrl+9")
+        nav8.setToolTip("串口配置、用户管理、模拟数据与主题配置（Ctrl+9）")
         nav8.setShortcut("Ctrl+9")
         hl.insertWidget(hl.indexOf(nav7) + 1, nav8)
         self.w["navBtn8"] = nav8
@@ -621,7 +635,6 @@ class HmiWindow(QMainWindow):
         for i, b in enumerate(self.nav_buttons):
             # 点击信号自带 checked，页面索引用另一个默认参数固定，避免循环结束后都跳到最后一页。
             b.clicked.connect(lambda checked=False, idx=i: self._goto(idx))
-        self.w["navBtn8"].clicked.connect(self._open_cms_settings)
         self.w["cms_config_btn"].clicked.connect(self._open_cms_settings)
 
         # 总览页三个开关按钮分别控制接线图中三类开关位
@@ -697,7 +710,8 @@ class HmiWindow(QMainWindow):
         # CMS 启停允许操作员执行。切换来源、改端口及测试连接仍需管理员权限。
         self.w["cms_sim"].setEnabled(is_admin)
         self._sync_cms_controls()
-        self.settings_page.set_can_control(is_admin)
+        self.settings_page.set_user(u)
+        self.settings_page.set_local_sources(self.bms_simulate, self.core.source_sim)
 
         plan_tbl = self.w["st_plan"]
         plan_tbl.setEditTriggers(
@@ -730,7 +744,7 @@ class HmiWindow(QMainWindow):
 
     def _on_manage_users(self) -> None:
         """由管理员维护用户。关闭对话框后重新读取当前用户，立即应用可能变化的权限。"""
-        if self.current_user is None or not self.current_user.is_admin:
+        if self.current_user is None or not self._is_admin():
             self._log_op("用户管理", "打开用户管理", "", "非管理员无权访问", result="拒绝")
             return
         self._flush_pending_operations()
@@ -767,6 +781,18 @@ class HmiWindow(QMainWindow):
     def _apply_theme(self, theme_key: str, persist: bool = True) -> None:
         """应用全局样式并更新静态表格、告警和自绘控件。启动恢复时不重复写设置或日志。"""
         prev = current_theme()
+        if theme_key not in self.theme_actions:
+            return
+        if persist and prev.key != theme_key:
+            try:
+                self.db.set_setting("theme", theme_key)
+            except sqlite3.Error as exc:
+                self.theme_actions[prev.key].setChecked(True)
+                self.settings_page.apply_theme()
+                message = f"主题保存失败：{exc}"
+                self.settings_page.show_status(message, "error")
+                self.core.log(message, level=LEVEL_WARN)
+                return
         th = set_current_theme(theme_key)
         qss = build_qss(th)
         app = QApplication.instance()
@@ -793,7 +819,7 @@ class HmiWindow(QMainWindow):
                 self.alarm_popup.unacked_count, self.alarm_popup.has_unacked_alarm
             )
         self.log_page.apply_theme()
-        self.settings_dialog.apply_theme()
+        self.settings_page.apply_theme()
         self.w["centralwidget"].update()
         self.w["wiring_diagram"].update()
         self.w["trend_chart"].update()
@@ -801,7 +827,7 @@ class HmiWindow(QMainWindow):
             w.update()
 
         if persist and prev.key != th.key:
-            self.db.set_setting("theme", th.key)
+            self.settings_page.show_status(f"主题已应用：{th.name}", "ok")
             self._log_op("系统设置", "切换界面主题", th.name, f"{prev.name} -> {th.name}")
             self.core.log(f"界面主题切换为：{th.name}", level=LEVEL_INFO, source="SYSTEM")
 
@@ -837,7 +863,7 @@ class HmiWindow(QMainWindow):
 
     def _on_alarm_view_logs(self, level: str) -> None:
         """跳转到动态添加的日志页，预选系统日志和指定级别。"""
-        self._goto(len(PAGE_NAMES) - 1)
+        self._goto(self.w["stack"].indexOf(self.log_page))
         self.log_page.show_system_logs(level)
 
     def _toggle_fullscreen(self) -> None:
@@ -881,7 +907,6 @@ class HmiWindow(QMainWindow):
             self.core.log(f"用户 {previous.username} 退出登录", source="AUTH")
         if self.alarm_popup is not None:
             self.alarm_popup.hide()
-        self.settings_dialog.hide()
         self.hide()
         self.current_user = None
         self._apply_permissions()
@@ -910,28 +935,69 @@ class HmiWindow(QMainWindow):
 
     def _goto(self, index):
         """按堆叠页索引导航。日志页面在进入时重新查询，避免每个仿真周期都读数据库。"""
-        self.w["stack"].setCurrentIndex(index)
-        for i, b in enumerate(self.nav_buttons):
-            b.setChecked(i == index)
-        if self.w["stack"].currentWidget() is self.log_page:
+        stack = self.w["stack"]
+        changed = stack.currentIndex() != index
+        stack.setCurrentIndex(index)
+        for i, button in enumerate(self.nav_buttons):
+            button.setChecked(i == index)
+        if stack.currentWidget() is self.log_page:
             self.log_page.refresh()
-
-    def _open_cms_settings(self) -> None:
-        """打开共用串口配置窗口。首次显示时带上最近的设备错误，便于定位连接失败原因。"""
-        was_visible = self.settings_dialog.isVisible()
-        self.settings_dialog.open_dialog()
-        if not was_visible and self._probe_config is None:
+        elif changed and stack.currentWidget() is self.settings_page:
+            self.settings_page.refresh()
             errors = [
                 f"{name} · {error}" for name, error in
                 (("CMS", self.cms_last_error), ("PCS", self.pcs_last_error)) if error
             ]
-            if errors:
-                self.settings_page.show_status("\n".join(errors), "error")
+            if errors and self._probe_config is None:
+                self.settings_page.show_status("    ".join(errors), "error")
+
+    def _open_cms_settings(self) -> None:
+        self._goto(self.w["stack"].indexOf(self.settings_page))
+        self.settings_page.open_serial(self.settings_page.cms_box)
 
     def _open_pcs_settings(self) -> None:
-        """从 PCS 监测页进入同一个配置窗口，并定位到 PCS 标签。"""
-        self._open_cms_settings()
-        self.settings_page.config_tabs.setCurrentIndex(1)
+        self._goto(self.w["stack"].indexOf(self.settings_page))
+        self.settings_page.open_serial(self.settings_page.pcs_box)
+
+    def _sync_bms_mode(self) -> None:
+        """没有 BMS 协议时，关闭模拟显示后不能把示例值当作设备读数。"""
+        for name in ("bmsRun", "bmsState", "bmsFault", "bmsBatState", "g_bms_soc", "g_bms_soh"):
+            self.w[name].setVisible(self.bms_simulate)
+        source = "模拟数据" if self.bms_simulate else "模拟数据已关闭，尚未接入 BMS 采集"
+        self.w["pageBMS_title"].setText(f"BMS  /  电池管理系统 · {source}")
+
+    def _on_bms_settings_applied(self, config: object) -> None:
+        if not isinstance(config, BmsConfig) or not self._require_admin("保存BMS串口预设", "BMS"):
+            return
+        if error := config.validation_error():
+            self.settings_page.show_status(error, "error")
+            return
+        try:
+            config.save(self.db)
+        except sqlite3.Error as exc:
+            self.settings_page.show_status(f"BMS 预设保存失败：{exc}", "error")
+            return
+        self.bms_config = config
+        self.settings_page.update_device_summary()
+        detail = (f"{config.port}，{config.baudrate} bps，超时 {config.timeout_s:.1f}s，"
+                  f"轮询 {config.interval_ms}ms")
+        self._log_op("系统配置", "保存BMS串口预设", "BMS", detail)
+        self.settings_page.show_status(f"BMS 预设已保存：{detail}。协议未接入，不启动采集。", "ok")
+
+    def _on_bms_sim(self, enabled: bool) -> None:
+        if self._require_admin("切换BMS模拟数据", "BMS"):
+            try:
+                self.db.set_setting("bms.simulate", "1" if enabled else "0")
+            except sqlite3.Error as exc:
+                self.settings_page.show_status(f"BMS 模拟设置保存失败：{exc}", "error")
+            else:
+                self.bms_simulate = enabled
+                self._sync_bms_mode()
+                self._refresh()
+                message = "BMS 模拟数据已开启" if enabled else "BMS 模拟数据已关闭"
+                self._log_op("系统配置", "切换BMS模拟数据", "BMS", message)
+                self.settings_page.show_status(message, "ok")
+        self.settings_page.set_local_sources(self.bms_simulate, self.core.source_sim)
 
     def _sync_pcs_mode(self) -> None:
         """启用串口时只显示 PCS 读数，停采后才显示本地仿真操作区。"""
@@ -1174,6 +1240,7 @@ class HmiWindow(QMainWindow):
         if not self._prepare_serial_config(config):
             return False
         self.cms_config = config
+        self.settings_page.update_device_summary()
         self.cms_worker.configure(config)
         self._cms_dirty = True
         self.cms_data = None
@@ -1203,6 +1270,7 @@ class HmiWindow(QMainWindow):
         if not self._prepare_serial_config(config):
             return False
         self.pcs_config = config
+        self.settings_page.update_device_summary()
         self.pcs_worker.configure(config)
         self._pcs_dirty = True
         self.pcs_data = None
@@ -1399,15 +1467,22 @@ class HmiWindow(QMainWindow):
     def _on_sim(self, state):
         """选择模拟频率源或硬件占位接口。当前硬件接口固定返回 50 Hz。"""
         on = bool(state)
-        if not self._require_control("充放电策略", "切换频率源", "频率源"):
-            self.w["st_sim"].blockSignals(True)
+        if self._require_control("充放电策略", "切换频率源", "频率源"):
+            try:
+                self.db.set_setting("ems.source_sim", "1" if on else "0")
+            except sqlite3.Error as exc:
+                message = f"频率源保存失败：{exc}"
+                self.settings_page.show_status(message, "error")
+                self.core.log(message, level=LEVEL_WARN)
+            else:
+                self.core.source_sim = on
+                desc = "模拟频率源" if on else "硬件采集（占位接口返回 50Hz）"
+                self.core.log(f"频率源：{desc}")
+                self._log_op("充放电策略", "切换频率源", "频率源", f"切换为 {desc}")
+                self.settings_page.show_status(f"频率源已保存：{desc}", "ok")
+        with QSignalBlocker(self.w["st_sim"]):
             self.w["st_sim"].setChecked(self.core.source_sim)
-            self.w["st_sim"].blockSignals(False)
-            return
-        self.core.source_sim = on
-        desc = "模拟频率源" if on else "硬件采集（占位接口返回 50Hz）"
-        self.core.log(f"频率源：{desc}")
-        self._log_op("充放电策略", "切换频率源", "频率源", f"切换为 {desc}")
+        self.settings_page.set_local_sources(self.bms_simulate, self.core.source_sim)
 
     def _on_sweep(self, state):
         """切换模拟扫频演示，界面开关与核心状态保持一致。"""
@@ -1726,7 +1801,7 @@ class HmiWindow(QMainWindow):
             self.w["led_pcs"].setToolTip(pcs_tip)
         else:
             self.w["led_pcs"].setToolTip("PCS Modbus 采集已关闭")
-        self.w["led_bms"].set_on(comm_ok)
+        self.w["led_bms"].set_on(self.bms_simulate and comm_ok)
         cms_ok = self.cms_data is not None and (comm_ok or not self.cms_config.simulate)
         self.w["led_cms"].set_on(cms_ok)
         self.w["led_io"].set_on(comm_ok)
@@ -1737,27 +1812,28 @@ class HmiWindow(QMainWindow):
 
         self._refresh_pcs_display(c, volt, comm_ok)
 
-        # BMS 页由本地仿真推算。电压、电流和温度为示例值，SOH 和绝缘电阻为固定占位值。
-        bv = 600.0 + 2.0 * c.soc_pct
-        bc = c.power_kw * 1000.0 / bv
-        vals = [bv,bc,25.0+abs(c.power_kw)*0.03,c.soc_pct,98.0,9999.0,
-                3.30+c.soc_pct*0.004,25.0,c.soc_pct,1.8,0.012,c.power_kw]
-        units = ["V","A","℃","%","%","KΩ","V","℃","%","℃","V","kW"]
-        names = ["簇组电压","簇组电流","簇组模块温度","簇组SOC","簇组SOH","簇组绝缘电阻",
-                 "簇平均单体电压","簇平均单体温度","簇组SOE","单体温度极差值",
-                 "单体电压极差值","簇实时充放电功率"]
-        for i, (n, v, u) in enumerate(zip(names, vals, units)):
-            set_cell(self.w["bms_table"], i, 0, n)
-            set_cell(self.w["bms_table"], i, 1, f"{v:.3f}" if i in (6,10) else f"{v:.2f}")
-            set_cell(self.w["bms_table"], i, 2, u)
-        s = self.w["bms_state"]
-        set_cell(s, 1, 1, "动作" if c.state == ST_CHARGE else "正常", _t().accent if c.state == ST_CHARGE else _t().green)
-        set_cell(s, 2, 1, "动作" if c.state == ST_DISCHARGE else "正常", _t().yellow if c.state == ST_DISCHARGE else _t().green)
-        set_cell(s, 5, 1, "动作" if c.alarm & ALARM_SOC_HIGH else "正常", _t().red if c.alarm & ALARM_SOC_HIGH else _t().green)
-        set_cell(s, 6, 1, "动作" if c.alarm & ALARM_SOC_LOW else "正常", _t().red if c.alarm & ALARM_SOC_LOW else _t().green)
-        set_cell(s, 8, 1, "故障" if c.state == ST_FAULT else "正常", _t().red if c.state == ST_FAULT else _t().green)
-        self.w["bms_soc"].setValue(int(c.soc_pct))
-        self.w["bms_state_txt"].setText(st_name)
+        if self.bms_simulate:
+            # BMS 页由本地仿真推算。电压、电流和温度为示例值，SOH 和绝缘电阻为固定占位值。
+            bv = 600.0 + 2.0 * c.soc_pct
+            bc = c.power_kw * 1000.0 / bv
+            vals = [bv,bc,25.0+abs(c.power_kw)*0.03,c.soc_pct,98.0,9999.0,
+                    3.30+c.soc_pct*0.004,25.0,c.soc_pct,1.8,0.012,c.power_kw]
+            units = ["V","A","℃","%","%","KΩ","V","℃","%","℃","V","kW"]
+            names = ["簇组电压","簇组电流","簇组模块温度","簇组SOC","簇组SOH","簇组绝缘电阻",
+                     "簇平均单体电压","簇平均单体温度","簇组SOE","单体温度极差值",
+                     "单体电压极差值","簇实时充放电功率"]
+            for i, (n, v, u) in enumerate(zip(names, vals, units)):
+                set_cell(self.w["bms_table"], i, 0, n)
+                set_cell(self.w["bms_table"], i, 1, f"{v:.3f}" if i in (6,10) else f"{v:.2f}")
+                set_cell(self.w["bms_table"], i, 2, u)
+            s = self.w["bms_state"]
+            set_cell(s, 1, 1, "动作" if c.state == ST_CHARGE else "正常", _t().accent if c.state == ST_CHARGE else _t().green)
+            set_cell(s, 2, 1, "动作" if c.state == ST_DISCHARGE else "正常", _t().yellow if c.state == ST_DISCHARGE else _t().green)
+            set_cell(s, 5, 1, "动作" if c.alarm & ALARM_SOC_HIGH else "正常", _t().red if c.alarm & ALARM_SOC_HIGH else _t().green)
+            set_cell(s, 6, 1, "动作" if c.alarm & ALARM_SOC_LOW else "正常", _t().red if c.alarm & ALARM_SOC_LOW else _t().green)
+            set_cell(s, 8, 1, "故障" if c.state == ST_FAULT else "正常", _t().red if c.state == ST_FAULT else _t().green)
+            self.w["bms_soc"].setValue(int(c.soc_pct))
+            self.w["bms_state_txt"].setText(st_name)
 
         if self._cms_dirty:
             self._refresh_cms_display()
@@ -1772,11 +1848,12 @@ class HmiWindow(QMainWindow):
             set_cell(self.w["cool_run"], i, 1, v)
         set_cell(self.w["cool_set"], 0, 1, "on" if c.run else "off")
 
-        # 通信表首行和末行分别显示 PCS 和 CMS，中间各行目前共用仿真通信状态。
+        # PCS、BMS、CMS 分别标识数据源，其余通道使用仿真通信状态。
         t = self.w["io_comm"]
-        for row in range(1, t.rowCount() - 1):
+        for row in range(2, t.rowCount() - 1):
             set_cell(t, row, 1, "●", _t().green if comm_ok else _t().red)
         for row, name, enabled, simulated, ok, error in (
+            (1, "led_bms", self.bms_simulate, True, comm_ok, ""),
             (0, "led_pcs", True, not self.pcs_config.collecting,
              pcs_comm_ok if self.pcs_config.collecting else comm_ok, self.pcs_last_error),
             (t.rowCount() - 1, "led_cms", self.cms_config.collecting,
@@ -1863,7 +1940,6 @@ class HmiWindow(QMainWindow):
         self.timer.stop()
         if self.alarm_popup is not None:
             self.alarm_popup.hide()
-        self.settings_dialog.hide()
         self._flush_pending_operations()
         if self.csv_file:
             self._stop_csv()

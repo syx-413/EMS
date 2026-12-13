@@ -426,7 +426,7 @@ class FormExporter:
         lines = [
             "# 当前 EMS 界面导出", "",
             f"共 {len(self.forms)} 个可在 Qt Designer 打开的 `.ui` 文件，主题：{current_theme().name}。", "",
-            "`ems_hmi_full.ui` 包含当前完整主界面与八个页面；页面和弹窗另有独立文件。", "",
+            "`ems_hmi_full.ui` 包含当前完整主界面与九个页面；页面和弹窗另有独立文件。", "",
             "文件保留控件、布局、主题样式、表格内容和示例数据。接线图、趋势图和状态灯由 Python 自绘，导出时转换为附带 PNG 的 QLabel 静态预览；其位置和大小仍可编辑。", "",
             "导出文件是设计快照，按钮动作、权限、数据刷新和通信由原 Python 代码处理。修改导出文件不会自动修改当前程序；不要用完整快照覆盖现有 `ui/ems_hmi.ui` 或运行 `build_ui.bat` 编译它，避免与运行时追加页面重复。", "",
             "请保留 `previews` 目录，以免自绘控件的预览图片丢失。", "",
@@ -508,7 +508,7 @@ def main() -> None:
             # 文件名与 PAGE_NAMES 及堆叠窗口顺序一一对应，增删页面时需同时维护这三处。
             page_files = ["page_overview.ui", "page_pcs.ui", "page_bms.ui", "page_cms.ui",
                           "page_cooling_fire.ui", "page_communication_io.ui",
-                          "page_strategy.ui", "page_logs.ui"]
+                          "page_strategy.ui", "page_logs.ui", "page_settings.ui"]
             for index, (filename, title) in enumerate(zip(page_files, hmi.PAGE_NAMES)):
                 window.w["stack"].setCurrentIndex(index)
                 application.processEvents()
@@ -519,10 +519,8 @@ def main() -> None:
             exporter.export(window.log_page.tabs.widget(1), "logs_system_tab.ui", "系统与告警日志标签页")
             window.log_page.tabs.setCurrentIndex(0)
             window.w["stack"].setCurrentIndex(0)
-            exporter.export(window, "ems_hmi_full.ui", "完整主界面（八页）")
+            exporter.export(window, "ems_hmi_full.ui", "完整主界面（九页）")
 
-            exporter.export(window.settings_dialog, "cms_settings_dialog.ui", "设备串口配置弹窗", (720, 700))
-            exporter.export(window.settings_dialog.page, "cms_settings_panel.ui", "设备串口配置面板")
             exporter.export(window.alarm_popup, "alarm_center_dialog.ui", "告警与警告处理中心", (900, 440))
 
             constructors = [
