@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>EMS 能源管理系统</title>
+<!-- 独立的界面示例。指标、负荷和告警使用固定样例，未连接桌面端、串口或运行数据库。 -->
 <style>
+/* 颜色变量由页面和 SVG 共用。显式设置 data-theme 时优先使用指定配色。 */
 :root{--bg:#fbfcfc;--ink:#1c2530;--sub:#6b7785;--line:#cfd6dd;--acc:#0e7c72;--warn:#b4531a;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10161c;--ink:#e6ebf0;--sub:#8c98a5;--line:#2c3742;--acc:#4fc3b5;--warn:#e08a52}}
@@ -12,6 +14,7 @@ box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:en
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:300 15px/1.7 "Noto Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif}
+/* 宽屏将导航放在左侧，窄屏规则在下方统一调整导航和内容列数。 */
 .app{display:grid;grid-template-columns:200px 1fr;min-height:100vh}
 nav{border-right:1px solid var(--line);padding:28px 24px}
 nav h1{font-size:16px;font-weight:400;margin:0 0 32px;letter-spacing:.04em}
@@ -43,6 +46,7 @@ svg.chart text{fill:var(--sub);font-size:11px;font-family:inherit}
 .row{display:grid;grid-template-columns:72px 1fr 84px;align-items:center;gap:16px;padding:10px 0;border-bottom:1px solid var(--line)}
 .row:last-child{border-bottom:0}
 .track{height:0;border-top:1px solid var(--line);position:relative}
+/* 每一行通过自定义属性 --w 传入百分比，修改电量示例时需要同步调整。 */
 .track::after{content:"";position:absolute;left:0;top:-2px;height:3px;width:var(--w);background:var(--ink)}
 .row span:last-child{text-align:right;font-variant-numeric:tabular-nums}
 .alert{display:grid;grid-template-columns:48px 1fr auto;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);align-items:baseline}
@@ -62,6 +66,7 @@ main{padding:20px}
 </head>
 <body>
 <div class="app">
+<!-- 菜单通过页内锚点跳转，修改分区 id 时请同步调整对应链接。 -->
 <nav aria-label="主导航">
 <h1>EMS 能源管理</h1>
 <a href="#overview" class="on"><svg viewBox="0 0 16 16"><rect x="1.5" y="1.5" width="5" height="5"/><rect x="9.5" y="1.5" width="5" height="5"/><rect x="1.5" y="9.5" width="5" height="5"/><rect x="9.5" y="9.5" width="5" height="5"/></svg>总览</a>
@@ -104,12 +109,18 @@ main{padding:20px}
 </div>
 <script>
 (function(){
+// 数组下标即本地小时，负荷单位为 kW。今日样例截至 14 时，昨日为完整的 24 个点。
 var today=[1480,1420,1390,1410,1560,1900,2350,2780,3010,3060,2940,2820,2650,2790,2386];
 var yest=[1500,1440,1400,1430,1600,1950,2400,2850,3080,3120,3010,2900,2720,2860,2940,3020,3090,3010,2760,2400,2050,1800,1620,1520];
+// 宽高与 SVG 的 viewBox 对应，四周留给刻度文字。max 是纵轴上限。
 var W=720,H=240,L=40,R=8,T=10,B=26,max=3500;
+// 从 0 时到 23 时共有 23 个间隔，两条曲线都用完整一天的横轴。
 function x(i){return L+i*(W-L-R)/23}
+// SVG 的纵坐标向下增加，负荷越大，绘制位置越靠上。
 function y(v){return T+(1-v/max)*(H-T-B)}
+// 第一点使用 M 定位，后续用 L 依次连接，只画出已有的小时数据。
 function path(a){return a.map(function(v,i){return(i?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)}).join('')}
+// 先画示例尖峰时段的底色，再叠加刻度和曲线，避免底色遮挡读数。
 var s='';
 s+='<rect x="'+x(9)+'" y="'+T+'" width="'+(x(11)-x(9))+'" height="'+(H-T-B)+'" fill="var(--line)" opacity=".35"/>';
 s+='<rect x="'+x(17)+'" y="'+T+'" width="'+(x(20)-x(17))+'" height="'+(H-T-B)+'" fill="var(--line)" opacity=".35"/>';
@@ -117,9 +128,11 @@ s+='<rect x="'+x(17)+'" y="'+T+'" width="'+(x(20)-x(17))+'" height="'+(H-T-B)+'"
 [0,6,12,18,23].forEach(function(i){s+='<text x="'+x(i)+'" y="'+(H-6)+'" text-anchor="middle">'+(i<10?'0':'')+i+':00</text>'});
 s+='<path d="'+path(yest)+'" fill="none" stroke="var(--sub)" stroke-width="1" stroke-dasharray="4 4"/>';
 s+='<path d="'+path(today)+'" fill="none" stroke="var(--ink)" stroke-width="1.5"/>';
+// 末点坐标随数组变化，旁边的数值文字和顶部负荷卡片仍为固定示例，更新时须一并修改。
 var l=today.length-1;
 s+='<circle cx="'+x(l)+'" cy="'+y(today[l])+'" r="3.5" fill="var(--bg)" stroke="var(--acc)" stroke-width="1.5"/>';
 s+='<text x="'+(x(l)+8)+'" y="'+(y(today[l])-8)+'" style="fill:var(--acc)">2,386 kW</text>';
+// SVG 片段仅由本页固定数据构造。若接入外部数据，应先校验数值并避免直接拼接外部文本。
 document.getElementById('chart').innerHTML=s;
 try{document.getElementById('now').textContent=new Date().toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric',weekday:'long'})}catch(e){}
 })();

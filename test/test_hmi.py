@@ -1,0 +1,484 @@
+"""主窗口离屏回归测试。用临时数据库和虚拟串口运行，不需要现场设备。"""
+from __future__ import annotations
+
+import csv
+import importlib.util
+import os
+import select
+import sqlite3
+import tempfile
+import threading
+import time
+import unittest
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+# 必须在创建 QApplication 前设置，否则无桌面的环境可能无法加载 Qt 平台插件。
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
+
+from PySide6.QtCore import QCoreApplication, QEvent, Qt
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QDialog
+
+from app.alarms.alarm_popup import AlarmPopupDialog
+from app.communications.cms_config import CmsConfig
+from app.communications.cms_worker import CmsPollResult
+from app.communications.pcs_config import PcsConfig
+from app.communications.pcs_worker import PcsPollResult
+from app.core.ems_core import MODE_AUTO, STRATEGY_FREQ
+from app.storage.db import EmsDatabase, LEVEL_ALARM
+from app.ui.auth_ui import LoginDialog
+from app.ui.hmi import HmiWindow, PLAN_HOUR_CELLS, STRATEGY_SETTING
+from protocols.cms_modbus import CmsData, REQUEST_FRAME
+from protocols.libmodbus import append_crc
+from protocols.pcs_modbus import PcsData
+from test.test_communications import response
+
+
+# 用真实 Qt 控件验证信号连接、权限、页面数据和关闭流程。
+class HmiTests(unittest.TestCase):
+    # 所有用例共享 QApplication，关闭单个测试窗口时不结束整个 Qt 应用。
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+        assert isinstance(cls.app, QApplication)
+        cls.app.setQuitOnLastWindowClosed(False)
+
+    # 把数据库与 CSV 重定向到每个用例的临时目录，屏蔽本机串口枚举。
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.path = Path(directory.name)
+        # 同时隔离主窗口使用的数据目录与注入的数据库，避免读写项目下的 data 文件。
+        data = patch("app.ui.hmi.DATA_DIR", self.path)
+        data.start()
+        self.addCleanup(data.stop)
+        ports = patch("app.ui.settings_page.available_serial_ports", return_value=[])
+        ports.start()
+        self.addCleanup(ports.stop)
+        self.db = EmsDatabase(self.path / "ems.db")
+        self.addCleanup(self.db.close)
+        CmsConfig(collecting=False).save(self.db)
+        self.admin = self.db.get_user("admin")
+        self.window = self.make_window()
+
+    # 默认停下定时器和后台采集，便于用例逐帧注入状态、精确控制刷新时机。
+    def make_window(self, auto_cleanup=True):
+        window = HmiWindow(db=self.db, current_user=self.admin)
+        if auto_cleanup:
+            self.addCleanup(self.close_window, window)
+        window.timer.stop()
+        window.cms_worker.stop_polling()
+        window.pcs_worker.stop_polling()
+        return window
+
+    # 按退出流程关闭窗口，并在下一用例开始前处理 Qt 的延迟删除事件。
+    def close_window(self, window):
+        window._exit_authorized = True
+        window.close()
+        self.app.processEvents()
+        window.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+    # 从回车登录、保存两路串口配置到表格和告警更新，走完整的真实界面事件链。
+    @unittest.skipUnless(hasattr(os, "openpty") and importlib.util.find_spec("serial"),
+                         "requires POSIX pseudo terminals and pyserial")
+    def test_login_and_two_serial_ports_through_the_live_hmi(self):
+        # 返回测试设备端文件描述符和应用可打开的虚拟串口路径。
+        def virtual_port():
+            master, slave = os.openpty()
+            self.addCleanup(os.close, master)
+            self.addCleanup(os.close, slave)
+            return master, os.ttyname(slave)
+
+        cms, cms_port = virtual_port()
+        pcs, pcs_port = virtual_port()
+        login = LoginDialog(self.db)
+        self.addCleanup(login.deleteLater)
+        login.show()
+        login.ed_pwd.setText("admin123")
+        QTest.keyClick(login.ed_pwd, Qt.Key.Key_Return)
+        self.assertEqual(login.result(), QDialog.DialogCode.Accepted)
+
+        # 本用例保留定时器和两个工作线程，才能覆盖从虚拟串口到 Qt 事件队列的实际路径。
+        w = HmiWindow(db=self.db, current_user=login.user)
+        self.addCleanup(self.close_window, w)
+        w.resize(1366, 768)
+        w.show()
+        w.w["navBtn8"].click()
+        panel = w.settings_page
+        panel.simulate_check.setChecked(False)
+        panel.port_combo.setCurrentText(cms_port)
+        panel.timeout_spin.setValue(3.0)
+        panel.interval_spin.setValue(60000)
+        panel.collecting_check.setChecked(True)
+        panel.save_btn.click()
+        panel.config_tabs.setCurrentIndex(1)
+        panel.pcs_port_combo.setCurrentText(pcs_port)
+        panel.pcs_timeout_spin.setValue(3.0)
+        panel.pcs_interval_spin.setValue(60000)
+        panel.pcs_collecting_check.setChecked(True)
+        panel.pcs_save_btn.click()
+        w.settings_dialog.close()
+        w.w["navBtn1"].click()
+
+        for fd, request, reply in (
+            (cms, REQUEST_FRAME, response(3, [5, 0, 62, 750, 0xFFFF] + [0] * 15)),
+            (pcs, append_crc(bytes.fromhex("01 04 00 00 00 42")),
+             response(4, [2300] + [0] * 64 + [4])),
+        ):
+            self.assertTrue(select.select([fd], [], [], 2)[0])
+            self.assertEqual(os.read(fd, 8), request)
+            os.write(fd, reply)
+
+        # 用单调时钟限制总等待时间。qWait 允许处理排队中的信号和界面刷新。
+        end = time.monotonic() + 3
+        while w.cms_data is None or w.pcs_data is None or w._cms_dirty or w._pcs_dirty:
+            self.assertLess(time.monotonic(), end, "serial data did not reach the HMI")
+            QTest.qWait(10)
+        self.assertEqual(w.w["cms_data1"].item(4, 1).text(), "-1")
+        fault = w.pcs_monitor.faults.item(0, 0)
+        assert fault is not None and w.alarm_popup is not None
+        self.assertEqual(fault.text(), "ACDC4")
+        self.assertEqual(w.alarm_popup.unacked_count, 1)
+        self.assertIn("R66 BIT2", w.alarm_popup._records[0].message)
+        self.assertEqual(w.w["io_comm"].item(0, 1).text(), "在线")
+        self.assertEqual(w.w["io_comm"].item(9, 1).text(), "在线")
+
+    # 核对每小时的标签与功率格配对，并检查小屏下最后一行仍完整可见。
+    def test_plan_follows_time_and_all_rows_fit_at_1366x768(self):
+        w = self.window
+        w.resize(1366, 768)
+        w.show()
+        w._goto(6)
+        self.app.processEvents()
+        plan = w.w["st_plan"]
+        self.assertLessEqual(w.width(), 1366)
+        for hour, (row, col) in enumerate(PLAN_HOUR_CELLS):
+            self.assertTrue(plan.item(row, col - 1).text().startswith(f"{hour:02d}:00"))
+            self.assertEqual((row, col), (hour % 8, 2 * (hour // 8) + 1))
+        self.assertLessEqual(plan.rowViewportPosition(7) + plan.rowHeight(7), plan.viewport().height())
+
+    # 非法编辑回退到上次有效值，切换主题和重建窗口仍保留已保存的计划精度。
+    def test_plan_rejects_nonfinite_input_and_preserves_decimals_across_theme_and_restart(self):
+        w = self.window
+        item = w.w["st_plan"].item(*PLAN_HOUR_CELLS[23])
+        item.setText("-12.75")
+        for text in ("", "abc", "nan", "Inf", "-Infinity", "1e999"):
+            item.setText(text)
+            self.assertEqual(w.core.plan_kw[23], -12.75)
+            self.assertEqual(item.text(), "-12.75")
+        w._apply_theme("light", persist=False)
+        self.assertEqual(w.w["st_plan"].item(*PLAN_HOUR_CELLS[23]).text(), "-12.75")
+        w.w["st_soc_max"].setValue(89.5)
+        w.w["st_dead"].setValue(0.053)
+        w.w["pcs_set"].setValue(12)
+        w.w["st_strategy_plan"].click()
+        w.w["st_btn_save"].click()
+        w.close()
+        restored = self.make_window()
+        self.assertEqual(restored.core.plan_kw[23], -12.75)
+        self.assertEqual(restored.core.soc_max_pct, 89.5)
+        self.assertEqual(restored.w["st_dead"].value(), 0.053)
+        # 策略参数可以持久化，手动功率和当前运行模式不应在下一次启动时重放。
+        self.assertEqual(restored.core.manual_set_kw, 0)
+        self.assertEqual(restored.core.mode, MODE_AUTO)
+        self.assertEqual(restored.core.strategy, STRATEGY_FREQ)
+
+    # 故意混合有效上限与无效计划，验证整份配置一起回退并记录提示。
+    def test_malformed_saved_settings_are_not_partially_applied(self):
+        self.db.set_setting(STRATEGY_SETTING, '{"soc_max_pct": 80, "plan_kw": [NaN]}')
+        w = self.make_window()
+        self.assertEqual(w.core.soc_max_pct, 95)
+        self.assertEqual(len(w.core.plan_kw), 24)
+        self.assertTrue(any("无效" in line for line in w.core.events))
+
+    # 覆盖等待、连续超时、恢复、部分故障解除与断开，确保串口和模拟面板互斥。
+    def test_real_pcs_status_and_recovery_never_show_simulated_faults(self):
+        w = self.window
+        config = PcsConfig(port="COM_TEST", collecting=True)
+        w._on_pcs_settings_applied(config)
+        revision = w.pcs_worker.revision
+
+        # 始终使用首次连接的版本号，断开后再调用即可模拟迟到的旧数据。
+        def update(data, error=""):
+            w._on_pcs_polled(PcsPollResult(data, error, 2, 1, config.port, True, revision))
+            w._refresh()
+
+        w._refresh()
+        self.assertIn("等待", w.pcs_monitor.connection.text())
+        self.assertFalse(w.w["pcs_fault"].isVisibleTo(w.w["pagePCS"]))
+        self.assertTrue(w.w["pcsSet"].isHidden())
+        update(None, "超时")
+        update(None, "超时")
+        w._open_pcs_settings()
+        self.assertIn("PCS · 超时", w.settings_page.status_label.text())
+        w.settings_dialog.close()
+        popup = w.alarm_popup
+        assert popup is not None
+        self.assertEqual(popup.unacked_count, 1)
+        comm = popup._records[0]
+        raw = [2300] + [0] * 65
+        raw[20] = (1 << 5) | (1 << 6)
+        update(PcsData(raw=raw))
+        # 通信恢复与操作员确认是两种独立状态。
+        self.assertTrue(comm.cleared)
+        self.assertFalse(comm.acked)
+        voltage = w.pcs_monitor.main.item(0, 2)
+        fault_word = w.pcs_monitor.words.item(6, 1)
+        assert voltage is not None and fault_word is not None
+        self.assertEqual(voltage.text(), "230.0")
+        self.assertEqual(fault_word.text(), "0x0060")
+        self.assertEqual(w.pcs_monitor.faults.rowCount(), 2)
+        raw[20] = 1 << 6
+        update(PcsData(raw=raw))
+        self.assertTrue(next(r for r in popup._records if "BIT5" in r.message).cleared)
+        self.assertFalse(next(r for r in popup._records if "BIT6" in r.message).cleared)
+        w._on_pcs_disconnect_requested()
+        update(PcsData(raw=raw))
+        self.assertIsNone(w.pcs_data)
+        self.assertTrue(w.pcs_monitor.isHidden())
+        self.assertTrue(w.w["pcs_fault"].isVisibleTo(w.w["pagePCS"]))
+        self.assertEqual(w.w["pcs_fault"].item(8, 2).text(), "EMS通信故障")
+
+    # 旧采集版本的全零帧不可清除故障，新版本的有效帧应只恢复已消失的位。
+    def test_cms_stale_result_and_independent_bit_recovery(self):
+        w = self.window
+        config = CmsConfig(port="COM_TEST", simulate=False)
+        w._on_cms_settings_applied(config)
+        revision = w.cms_worker.revision
+        raw = [5, 52] + [0] * 15 + [1, 3, 0]
+
+        # 单独控制原始寄存器和版本号，复现停止再启动时的跨版本回调。
+        def submit(words, rev):
+            w._on_cms_polled(CmsPollResult(CmsData(raw=words), "", 1, 0, config.port, False, rev))
+
+        submit(raw, revision)
+        assert w.alarm_popup is not None
+        self.assertEqual(w.alarm_popup.unacked_count, 4)
+        w._on_cms_collect()
+        w._on_cms_collect()
+        submit([0] * 20, revision)
+        self.assertIsNone(w.cms_data)
+        self.assertFalse(any(r.cleared for r in w.alarm_popup._records))
+        submit([5] + [0] * 17 + [2, 0], w.cms_worker.revision)
+        active = [r for r in w.alarm_popup._records if not r.cleared]
+        self.assertEqual(len(active), 1)
+        self.assertIn("BIT1", active[0].message)
+
+    # 通信异常或寄存器不足时保留原告警，换端口后旧读数应立即清空。
+    def test_bad_frames_do_not_report_recovery_or_leave_old_readings(self):
+        w = self.window
+        w._on_pcs_settings_applied(PcsConfig(port="TEST", collecting=True))
+        # 用相同版本注入不同质量的帧，隔离配置切换对校验结果的影响。
+        def submit(data):
+            w._on_pcs_polled(PcsPollResult(data, "", 1, 0, "TEST", True, w.pcs_worker.revision))
+            w._refresh()
+
+        submit(PcsData(raw=[2300] + [0] * 18 + [1] + [0] * 46))
+        popup = w.alarm_popup
+        assert popup is not None
+        alarm = popup._records[0]
+        for data in (PcsData(raw=[0] * 66, comm_ok=False), PcsData(raw=[0] * 65)):
+            submit(data)
+            self.assertFalse(alarm.cleared)
+            self.assertIn("通信中断", w.pcs_monitor.connection.text())
+        words = [0] * 66
+        words[20] = 1 << 12
+        submit(PcsData(raw=words))
+        self.assertTrue(alarm.cleared)
+        fault = w.pcs_monitor.faults.item(0, 0)
+        assert fault is not None
+        self.assertIn("预留", fault.text())
+        w._on_pcs_settings_applied(PcsConfig(port="NEW", collecting=True))
+        value = w.pcs_monitor.main.item(0, 2)
+        assert value is not None
+        self.assertEqual(value.text(), "—")
+        self.assertIn("NEW", w.pcs_monitor.connection.text())
+        self.assertIn("等待", w.pcs_monitor.connection.text())
+
+    # 试连仅占用目标端口，端口名大小写不同也要识别冲突，其他端口可正常采集。
+    def test_probe_only_reserves_its_own_port(self):
+        w = self.window
+        w._on_pcs_test_requested(PcsConfig(port="COM12", collecting=False))
+        self.assertIsNotNone(w._probe_config)
+        w._on_cms_settings_applied(CmsConfig(port="com12", simulate=False))
+        self.assertFalse(w.cms_config.collecting)
+        w._on_cms_settings_applied(CmsConfig(port="COM15", simulate=False))
+        self.assertTrue(w.cms_config.collecting)
+        self.assertEqual(w.cms_config.port, "COM15")
+
+    # 同一串口被占用时应拒绝保存和试连，内存与数据库仍保留上次有效配置。
+    def test_conflicting_serial_ports_are_refused_without_writing_settings(self):
+        w = self.window
+        w._on_pcs_settings_applied(PcsConfig(collecting=True))
+        initial = w.cms_config
+        w._on_cms_settings_applied(CmsConfig(port="com3", simulate=False))
+        self.assertEqual(w.cms_config, initial)
+        self.assertEqual(CmsConfig.load(self.db), initial)
+        self.assertIn("不能同时", w.settings_page.status_label.text())
+        w._on_cms_test_requested(CmsConfig(simulate=False, collecting=False))
+        self.assertIsNone(w._probe_config)
+        w._on_cms_settings_applied(CmsConfig(simulate=True))
+        self.assertTrue(w.cms_config.collecting)
+
+    # 新记录插到首行后仍应确认原选中的告警，无操作权限时禁止清理。
+    def test_selected_alarm_keeps_its_identity_when_a_new_alarm_arrives(self):
+        popup = AlarmPopupDialog(max_records=3)
+        old = popup.push_alert(LEVEL_ALARM, "EMS", "old")
+        popup.table.selectRow(0)
+        new = popup.push_alert(LEVEL_ALARM, "EMS", "new")
+        popup._on_ack_selected()
+        self.assertTrue(old.acked)
+        self.assertFalse(new.acked)
+        popup.set_can_control(False)
+        popup._on_clear_handled()
+        self.assertEqual(popup.table.rowCount(), 2)
+        popup.deleteLater()
+
+    # 故障集中触发和恢复时，每次变化只刷新一次表格，每一位仍需分别写日志。
+    def test_pcs_alarm_burst_refreshes_once_per_frame_and_logs_every_bit(self):
+        w = self.window
+        w.show()
+        self.app.processEvents()
+        popup = w.alarm_popup
+        assert popup is not None
+        refreshes = []
+        popup.records_changed.connect(lambda: refreshes.append(popup.table.rowCount()))
+        # 重复两次相同报文，确认只在状态发生变化时才发出刷新通知。
+        for value in (0xFFFF, 0xFFFF, 0, 0):
+            w._update_device_alarms("PCS", "TEST", PcsData(raw=[value] * 66), "")
+        self.assertEqual(refreshes, [140, 140])
+        self.assertEqual(popup.unacked_count, 140)
+        self.assertTrue(all(r.cleared for r in popup._records))
+        self.assertEqual(w.alarm_notifications.active_count, w.alarm_notifications.max_visible)
+        self.assertEqual(self.db.query_system_logs(source="PCS", level=LEVEL_ALARM)[1], 140)
+        self.assertEqual(self.db.query_system_logs(source="PCS", keyword="告警恢复")[1], 140)
+
+    # 同时检查控件禁用状态和直接调用处理函数的结果，避免绕过角色限制。
+    def test_viewer_cannot_change_devices_or_truncate_csv(self):
+        w = self.window
+        w.current_user = self.db.get_user("viewer")
+        w._apply_permissions()
+        for control in ("st_csv", "cms_btn", "cms_sim", "pcs_set", "st_btn_save"):
+            self.assertFalse(w.w[control].isEnabled())
+        w._on_csv(True)
+        self.assertFalse((self.path / "ems_data.csv").exists())
+        w.w["st_plan"].item(0, 1).setText("10.5")
+        self.assertEqual(w.core.plan_kw[0], -50.0)
+        w.current_user = self.db.get_user("operator")
+        w._apply_permissions()
+        self.assertTrue(w.w["cms_btn"].isEnabled())
+        self.assertFalse(w.w["cms_sim"].isEnabled())
+        self.assertFalse(w.settings_page.pcs_test_btn.isEnabled())
+        w._on_pcs_settings_applied(PcsConfig(port="COM_TEST", collecting=True))
+        self.assertEqual(w.pcs_config, PcsConfig())
+        w._on_cms_sim(False)
+        self.assertTrue(w.cms_config.simulate)
+        self.assertTrue(w.w["cms_sim"].isChecked())
+
+    # 重复启停只写一次表头并保留旧数据，打开失败后要复位按钮、释放文件并提示。
+    def test_csv_recording_resumes_and_handles_file_errors(self):
+        w = self.window
+        path = self.path / "ems_data.csv"
+        for _ in range(2):
+            w.w["st_csv"].click()
+            w._on_tick()
+            w._refresh()
+            w.w["st_csv"].click()
+        with path.open(encoding="utf-8-sig", newline="") as stream:
+            rows = list(csv.reader(stream))
+        self.assertEqual(len(rows), 3)
+        self.assertEqual(rows[1][0], "0.100")
+        self.assertEqual(rows[2][0], "0.200")
+        with patch("pathlib.Path.open", side_effect=PermissionError("拒绝写入")):
+            w.w["st_csv"].click()
+        self.assertFalse(w.w["st_csv"].isChecked())
+        self.assertIsNone(w.csv_file)
+        self.assertIn("拒绝写入", w.core.events[-1])
+
+    # 事件队列满后长度保持不变，界面仍须展示最新 80 条中的新增消息。
+    def test_live_log_continues_refreshing_after_capacity(self):
+        w = self.window
+        for n in range(301):
+            w.core.log(str(n))
+        w._refresh()
+        w.core.log("new entry")
+        w._refresh()
+        self.assertIn("new entry", w.w["log"].toPlainText())
+        self.assertEqual(len(w.core.events), 300)
+        self.assertEqual(len(w.w["log"].toPlainText().splitlines()), 80)
+
+    # 注销后取消登录和授权仍需重新登录，原账号的待写入操作不能记到新用户。
+    def test_cancelled_logout_prompt_never_restores_previous_operator(self):
+        w = self.window
+        w.current_user = self.db.get_user("operator")
+        w._apply_permissions()
+        w.w["pcs_set"].setValue(15)
+        cancelled = Mock(user=None)
+        cancelled.exec.return_value = QDialog.DialogCode.Rejected
+        accepted = Mock(user=self.db.get_user("viewer"))
+        accepted.exec.return_value = QDialog.DialogCode.Accepted
+        with patch("app.ui.hmi.LoginDialog", side_effect=[cancelled, accepted]), \
+                patch("app.ui.hmi.AdminAuthDialog", return_value=cancelled):
+            w._on_logout()
+        assert w.current_user is not None
+        self.assertEqual(w.current_user.username, "viewer")
+        self.assertFalse(w.w["pcs_set"].isEnabled())
+        rows, _ = self.db.query_operation_logs(keyword="手动功率设定")
+        self.assertEqual(rows[0].username, "operator")
+
+    # 切换用户后立即关窗也要完成导出，审计记录应归属于发起人。
+    def test_shutdown_waits_for_export_and_keeps_initiating_user(self):
+        w = self.window
+        page = w.log_page
+        gate = threading.Event()
+        path = self.path / "export.csv"
+
+        # 由主线程放行后才写文件，确保账号切换发生在导出完成之前。
+        def export():
+            if not gate.wait(2):
+                raise TimeoutError
+            return self.db.export_system_logs_csv(path)
+
+        page._start_async_export(page.sys_btn_export, "导出系统日志", "系统日志", str(path), export)
+        w.current_user = self.db.get_user("operator")
+        gate.set()
+        w.shutdown()
+        self.assertFalse(w.cms_worker.isRunning())
+        self.assertFalse(w.pcs_worker.isRunning())
+        self.assertFalse(w.timer.isActive())
+        self.assertTrue(path.exists())
+        rows, _ = self.db.query_operation_logs(keyword="导出系统日志")
+        self.assertEqual(rows[0].username, "admin")
+        self.assertEqual(rows[0].result, "成功")
+        self.app.processEvents()
+        self.assertFalse(page._export_workers)
+
+    # 模拟磁盘已满，检查状态栏和日志页的提示，重复关停时只弹出一次错误。
+    def test_database_failure_is_visible_and_does_not_interfere_with_shutdown(self):
+        w = self.window
+        self.db.flush()
+        with patch.object(self.db, "_writer_error", sqlite3.OperationalError("模拟磁盘已满")), \
+                patch("app.ui.hmi.QMessageBox.critical") as warning:
+            w._refresh()
+            w._goto(7)
+            self.assertIn("写入失败", w.w["status"].toolTip())
+            self.assertIn("模拟磁盘已满", w.log_page.lbl_db_info.text())
+            w.shutdown()
+            w.shutdown()
+            warning.assert_called_once()
+            self.assertIn("模拟磁盘已满", warning.call_args.args[2])
+
+    # 交替创建、切换主题并销毁窗口，检查菜单选中状态及 Qt 对象生命周期。
+    def test_repeated_theme_switches_and_window_destruction(self):
+        for theme in ("light", "dark_blue", "light", "dark_blue"):
+            w = self.make_window(auto_cleanup=False)
+            try:
+                w.show()
+                self.app.processEvents()
+                w._apply_theme(theme, persist=False)
+                self.app.processEvents()
+                self.assertTrue(w.theme_actions[theme].isChecked())
+            finally:
+                self.close_window(w)

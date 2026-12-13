@@ -1,38 +1,46 @@
 # -*- coding: utf-8 -*-
-"""CMS（电容管理系统）Modbus RTU 数据采集程序
+"""CMS（电容管理系统）Modbus RTU 数据采集
 
-依据 485通信版本_CMS.xlsx：
+请求与响应示例见 docs/EMS_CMS通信协议确认事项 .docx。
 - 总线：Modbus RTU / RS485，EMS 为主站，CMS 为从站
-- 从站号 1，功能码 03H（只读），起始地址 0xA669，数量 0x0014（20 个寄存器）
-- 串口：115200, 8 数据位, N 无校验, 1 停止位
+- 从站号 1，功能码 03H（读保持寄存器），起始地址 0xA669，数量 0x0014（20 个寄存器）
+- 默认波特率 115200，可在设置页调整。数据位 8，无校验，停止位 1。
 - 字节序：寄存器高字节在前；CRC16 低字节在前
-- 唯一有效请求帧：01 03 A6 69 00 14 B7 51
-- 全部寄存器只读，无 10H 写功能
+- 当前点表的固定读请求为 01 03 A6 69 00 14 B7 51。
+- 本客户端仅读取上述 20 个保持寄存器，不下发写指令。
 
-用法：
-    from protocols.cms_modbus import CmsModbusClient, REQUEST_FRAME
-    client = CmsModbusClient(port="COM3", simulate=False)
-    data = client.read_all()       # -> CmsData
-    if data is None: 通信失败
+首次读取时由 ModbusRtu 建立串口连接，连续轮询可复用连接。
+下面使用本地模拟数据。连接串口时请指定实际端口并将 simulate 设为 False。
+
+    from protocols.cms_modbus import CmsModbusClient
+    client = CmsModbusClient(simulate=True)
+    try:
+        data = client.read_all()
+        if data is None:
+            print(client.last_error)
+    finally:
+        client.close()
 """
 
-from __future__ import annotations
+from __future__ import annotations  # 延迟解析类型标注，支持类内前向引用。
 
 import math
-import struct
 import time
 from dataclasses import dataclass, field
 from typing import Optional
 
+from protocols.libmodbus import ModbusError, ModbusRtu, bytes_to_registers, crc16_modbus, verify_crc
+
 # ---------------- 协议常量 ----------------
 SLAVE_ID = 1
 FUNCTION_READ = 0x03
-REG_START = 0xA669
+REG_START = 0xA669  # 十进制 42601
 REG_COUNT = 0x14  # 20 个寄存器
 BAUDRATE = 115200
 BYTESIZE = 8
 PARITY = "N"
 STOPBITS = 1
+# 文档给出的请求帧用作离线对照。在线请求由 ModbusRtu 根据起始地址和数量组装。
 REQUEST_FRAME = bytes((0x01, 0x03, 0xA6, 0x69, 0x00, 0x14, 0xB7, 0x51))
 EXPECTED_BYTES = 3 + REG_COUNT * 2 + 2  # 地址 + 功能码 + 字节数 + 40 数据 + 2 CRC = 45
 
@@ -115,6 +123,7 @@ ALARM_BITS = [
 ]
 
 # 数据点定义：(名称, 单位, 是否有符号, 小数位) —— 顺序与寄存器地址一致
+# 列表下标 0 对应 REG_START，后续每个寄存器占一行。调整次序会同时影响符号转换和界面。
 POINTS = [
     ("系统运行状态", "", False, 0),
     ("系统故障代码", "", False, 0),
@@ -139,35 +148,26 @@ POINTS = [
 ]
 
 
-def crc16_modbus(data: bytes) -> int:
-    """Modbus CRC16，返回低字节在前的两字节序列所用的整数值。"""
-    crc = 0xFFFF
-    for byte in data:
-        crc ^= byte
-        for _ in range(8):
-            if crc & 0x0001:
-                crc = (crc >> 1) ^ 0xA001
-            else:
-                crc >>= 1
-    return crc & 0xFFFF
-
-
 def _s16(v: int) -> int:
     """16 位有符号转换。"""
     return v - 0x10000 if v >= 0x8000 else v
 
 
+# =====================================================================
+#  数据结构
+# =====================================================================
 @dataclass
 class CmsData:
     """一帧 CMS 数据的解析结果。"""
 
     timestamp: float = 0.0
-    raw: list = field(default_factory=list)  # 20 个原始寄存器值
+    raw: list[int] = field(default_factory=list)  # 20 个原始寄存器值
     source: str = "real"  # real / simulate
     comm_ok: bool = True
 
     def value(self, index: int) -> int:
-        """按点序号取工程值（含符号处理）。"""
+        """按从 0 开始的点表下标取值，仅对有符号量做补码转换。"""
+        # 越界沿用返回 0 的约定。判定故障是否恢复前必须先检查整帧长度和 comm_ok。
         if index < 0 or index >= len(self.raw):
             return 0
         v = self.raw[index]
@@ -175,34 +175,42 @@ class CmsData:
 
     @property
     def run_state(self) -> str:
+        """解码 0xA669 的状态枚举，未知状态保留原始十六进制值。"""
         return RUN_STATE.get(self.value(0), f"未知(0x{self.value(0):04X})")
 
     @property
     def fault_code(self) -> int:
+        """读取 0xA66A 的单个故障编号。该编号与两个状态位掩码独立。"""
         return self.value(1)
 
     @property
     def fault_text(self) -> str:
+        """将故障编号转换为说明，未收录的编号按原值显示，便于核对协议。"""
         if self.fault_code == 0:
             return "无故障"
         return FAULT_CODES.get(self.fault_code, f"未定义故障码({self.fault_code})")
 
     @property
     def warn_bits(self) -> int:
+        """返回 0xA67A 的预警掩码，最低位对应 WARN_BITS[0]。"""
         return self.value(17)
 
     @property
     def alarm_bits(self) -> int:
+        """返回 0xA67B 的报警掩码，最低位对应 ALARM_BITS[0]。"""
         return self.value(18)
 
     def active_warnings(self):
+        """按位号从低到高列出预警名称，保留多位同时触发的情况。"""
         return [WARN_BITS[i] for i in range(16) if self.warn_bits & (1 << i)]
 
     def active_alarms(self):
+        """列出置位的报警名称。需要逐位跟踪恢复时请同时使用原始位号。"""
         return [ALARM_BITS[i] for i in range(16) if self.alarm_bits & (1 << i)]
 
     @property
     def normal(self) -> bool:
+        """只有正常或就绪且无故障、预警和报警时为真，通信状态单独判断。"""
         return (
             self.run_state in ("正常", "就绪")
             and self.fault_code == 0
@@ -211,9 +219,11 @@ class CmsData:
         )
 
 
+# =====================================================================
+#  CMS 主站采集器
+# =====================================================================
 class CmsModbusClient:
     """CMS Modbus RTU 主站采集器。
-
     port: 串口名，如 'COM3' / '/dev/ttyUSB0'；simulate=True 时使用本地模拟数据。
     timeout: 串口响应超时（秒）。
     """
@@ -225,79 +235,73 @@ class CmsModbusClient:
         timeout: float = 0.5,
         baudrate: int = BAUDRATE,
     ):
+        """默认启用模拟数据。真实串口到首次读取时才打开，timeout 以秒计。"""
         self.port = port
         self.simulate = simulate
         self.timeout = timeout
         self.baudrate = baudrate
         self.last_error = ""
-        self._ser = None
+        self._ctx: Optional[ModbusRtu] = None
         self._sim_t0 = time.time()
         self._fail_count = 0
         self._ok_count = 0
 
-    # ---------------- 串口 ----------------
-    def _open_serial(self):
-        if self._ser is not None and self._ser.is_open:
+    # ---------------- 串口处理 ----------------
+    def _open_serial(self) -> bool:
+        """复用现有连接，打开失败时将原因写入 last_error 供下次轮询重试。"""
+        if self._ctx is not None and self._ctx.connected:
             return True
         try:
-            import serial  # pyserial  # pyright: ignore[reportMissingModuleSource]
-
-            self._ser = serial.Serial(
-                port=self.port,
-                baudrate=self.baudrate,
-                bytesize=BYTESIZE,
-                parity=PARITY,
-                stopbits=STOPBITS,
-                timeout=self.timeout,
-            )
-            return True
-        except Exception as exc:
-            self.last_error = f"串口打开失败 {self.port}: {exc}"
+            ctx = ModbusRtu(
+                self.port, self.baudrate, PARITY, BYTESIZE, STOPBITS
+            )  # modbus_new_rtu
+            ctx.set_slave(SLAVE_ID)  # modbus_set_slave
+            ctx.set_response_timeout(self.timeout)  # modbus_set_response_timeout
+            ctx.connect()  # modbus_connect
+        except (ModbusError, ValueError) as exc:
+            self.last_error = str(exc)
             return False
+        self._ctx = ctx
+        return True
 
-    def close(self):
-        if self._ser is not None:
-            try:
-                self._ser.close()
-            except Exception:
-                pass
-            self._ser = None
+    def cancel_read(self) -> None:
+        """允许界面线程中断阻塞读取，串口关闭操作留在采集线程。"""
+        ctx = self._ctx
+        if ctx is not None:
+            ctx.cancel_read()
 
-    def _read_frame(self) -> Optional[bytes]:
-        """发送唯一有效请求帧，读取并校验响应。"""
+    def close(self) -> None:
+        """释放串口上下文，允许同一客户端在下次读取时重新连接。"""
+        if self._ctx is not None:
+            self._ctx.close()
+            self._ctx = None
+
+    def _read_registers(self) -> Optional[list]:
+        """从 0xA669 连读 20 个保持寄存器，失败时记录原因并返回 None。"""
         if not self._open_serial():
             return None
-        assert self._ser is not None
+        assert self._ctx is not None
         try:
-            self._ser.reset_input_buffer()
-            self._ser.write(REQUEST_FRAME)
-            resp = self._ser.read(EXPECTED_BYTES)
-            if len(resp) != EXPECTED_BYTES:
-                self.last_error = f"响应长度不足: {len(resp)}/{EXPECTED_BYTES}"
-                return None
-            if resp[0] != SLAVE_ID or resp[1] != FUNCTION_READ:
-                self.last_error = f"响应地址/功能码错误: {resp[:2].hex()}"
-                return None
-            if resp[2] != REG_COUNT * 2:
-                self.last_error = f"响应字节数错误: {resp[2]}"
-                return None
-            recv_crc = (resp[-1] << 8) | resp[-2]  # 低字节在前
-            calc_crc = crc16_modbus(resp[:-2])
-            if recv_crc != calc_crc:
-                self.last_error = f"CRC 校验失败: 收{recv_crc:04X} 算{calc_crc:04X}"
-                return None
-            return resp
-        except Exception as exc:
-            self.last_error = f"串口读取异常: {exc}"
+            self._ctx.flush()
+            regs = self._ctx.read_registers(REG_START, REG_COUNT)
+        except ModbusError as exc:
+            self.last_error = str(exc)
+            if not self._ctx.connected:  # 串口已掉线，下次重新打开
+                self.close()
             return None
+        return regs
 
     @staticmethod
     def parse_frame(resp: bytes) -> CmsData:
-        """解析 03H 响应帧为 20 个寄存器值。"""
-        raw = []
-        for i in range(REG_COUNT):
-            hi, lo = resp[3 + i * 2], resp[4 + i * 2]
-            raw.append((hi << 8) | lo)
+        """解析完整 03H 响应帧（45 字节，调试/离线回放用）。"""
+        if len(resp) != EXPECTED_BYTES:
+            raise ValueError(f"CMS 响应长度错误：期望 {EXPECTED_BYTES} 字节，收到 {len(resp)}")
+        # 先核对从站、功能码及字节数，防止将其他设备的合法 CRC 帧误认作本次响应。
+        if resp[:3] != bytes((SLAVE_ID, FUNCTION_READ, 2 * REG_COUNT)):
+            raise ValueError("CMS 响应从站号、功能码或数据长度错误")
+        if not verify_crc(resp):
+            raise ValueError("CMS 响应 CRC 校验失败")
+        raw = bytes_to_registers(resp[3:-2])
         return CmsData(timestamp=time.time(), raw=raw, source="real", comm_ok=True)
 
     # ---------------- 模拟数据 ----------------
@@ -316,6 +320,7 @@ class CmsModbusClient:
             0,  # 系统故障代码：无
             int(round(soc)),
             int(round(volt)),
+            # 模拟负电流也用 16 位补码保存，与真实帧共用 value() 的符号转换。
             int(round(cur)) & 0xFFFF,
             int(round(tmax)),
             int(round(tmin)),
@@ -335,31 +340,34 @@ class CmsModbusClient:
         ]
         return CmsData(timestamp=time.time(), raw=raw, source="simulate", comm_ok=True)
 
-    # ---------------- 对外接口 ----------------
+    # ---------------- 读取 ----------------
     def read_all(self, soc_hint=50.0, power_hint=0.0) -> Optional[CmsData]:
-        """读取全部 20 点；成功返回 CmsData，失败返回 None。"""
+        """读取全部 20 点，失败返回 None。SOC 和功率提示值只参与模拟采集。"""
         if self.simulate:
             self._ok_count += 1
             self.last_error = ""
             return self._simulate(soc_hint, power_hint)
-        resp = self._read_frame()
-        if resp is None:
+        regs = self._read_registers()
+        if regs is None:
             self._fail_count += 1
             return None
         self._ok_count += 1
         self.last_error = ""
-        return self.parse_frame(resp)
+        return CmsData(timestamp=time.time(), raw=regs, source="real", comm_ok=True)
 
     @property
     def stats(self) -> str:
+        """格式化当前客户端的累计统计，用于命令行输出。"""
         return f"成功 {self._ok_count} / 失败 {self._fail_count}"
 
     @property
     def ok_count(self) -> int:
+        """成功次数包含本客户端生成的模拟帧。"""
         return self._ok_count
 
     @property
     def fail_count(self) -> int:
+        """统计连接或读帧失败的次数，成功后保留此前的失败计数。"""
         return self._fail_count
 
 
@@ -369,6 +377,8 @@ if __name__ == "__main__":
 
     ap = argparse.ArgumentParser(description="CMS Modbus RTU 数据采集")
     ap.add_argument("--port", default="COM3", help="串口名，如 COM3")
+    ap.add_argument("--baud", type=int, default=BAUDRATE, help="波特率（默认 115200）")
+    # 命令行默认不访问硬件。只有显式指定 --real 后才会尝试打开串口。
     ap.add_argument("--real", action="store_true", help="使用真实串口（默认模拟）")
     ap.add_argument("--once", action="store_true", help="只采集一次")
     ap.add_argument("--interval", type=float, default=1.0, help="采集间隔（秒）")
@@ -376,7 +386,7 @@ if __name__ == "__main__":
 
     print(f"请求帧(HEX): {REQUEST_FRAME.hex(' ').upper()}")
     print(f"请求帧 CRC16: {crc16_modbus(REQUEST_FRAME[:-2]):04X}（低字节在前）")
-    client = CmsModbusClient(port=args.port, simulate=not args.real)
+    client = CmsModbusClient(port=args.port, simulate=not args.real, baudrate=args.baud)
     try:
         while True:
             data = client.read_all()

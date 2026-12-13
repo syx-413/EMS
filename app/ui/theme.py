@@ -1,10 +1,8 @@
 # -*- coding: utf-8 -*-
-"""EMS 界面主题管理：三套工业主题、简约青绿主题与全局 QSS 生成。
+"""EMS 界面配色、主题注册和全局 Qt 样式表生成。
 
-定制新主题的两种方式：
-1. 在本文件 BUILTIN_THEMES 中注册一个 Theme 实例；
-2. 在 data/custom_theme.json 中写入自定义配色（任意字段覆盖默认深蓝主题），
-   重启后自动出现在顶栏「主题」切换菜单中。
+默认菜单只注册深蓝和浅色两套主题。使用自定义 JSON 时，需在构建菜单前
+显式调用 load_custom_theme。切换后还要更新自绘控件和局部样式。
 """
 
 from __future__ import annotations
@@ -21,6 +19,7 @@ from PySide6.QtWidgets import QWidget
 
 @dataclass(frozen=True)
 class Theme:
+    """一套不可变的配色与样式参数，key 用于保存选择，name 用于菜单显示。"""
     key: str
     name: str
     is_dark: bool
@@ -569,13 +568,12 @@ THEME_MINIMAL_TEAL = Theme(
 )
 
 
+# 主题常量定义与菜单注册分开。新增可选主题时在这里登记，并使用稳定且唯一的 key。
 BUILTIN_THEMES: Dict[str, Theme] = {
     t.key: t
     for t in (
         THEME_DARK_BLUE,
-        THEME_GLASS_DARK,
-        THEME_GLASS_LIGHT,
-        THEME_MINIMAL_TEAL,
+        THEME_LIGHT,
     )
 }
 
@@ -593,10 +591,12 @@ def load_custom_theme(json_path: str | Path) -> Theme | None:
         if not isinstance(data, dict):
             return None
         base = asdict(THEME_DARK_BLUE)
+        # 只接受已有字段。这里不会逐项校验颜色和类型，编辑 JSON 时需遵循 Theme 的字段约定。
         base.update({k: v for k, v in data.items() if k in base})
         base["key"] = str(data.get("key") or "custom")
         base["name"] = str(data.get("name") or "自定义主题")
         custom = Theme(**base)
+        # 相同 key 会替换已注册的主题，自定义配色建议使用独立标识。
         _THEMES[custom.key] = custom
         return custom
     except Exception:
@@ -604,18 +604,22 @@ def load_custom_theme(json_path: str | Path) -> Theme | None:
 
 
 def list_themes() -> list[Theme]:
+    """按注册顺序返回主题列表副本，供主题菜单构建选项。"""
     return list(_THEMES.values())
 
 
 def get_theme(key: str) -> Theme:
+    """按保存的标识查找主题，旧配置中的未知标识回退到深蓝主题。"""
     return _THEMES.get(key, THEME_DARK_BLUE)
 
 
 def current_theme() -> Theme:
+    """供自绘控件和动态创建的页面读取当前配色。"""
     return _CURRENT
 
 
 def set_current_theme(key: str) -> Theme:
+    """更新进程内的主题引用，样式表应用、控件重绘和保存由调用方负责。"""
     global _CURRENT
     _CURRENT = get_theme(key)
     return _CURRENT
@@ -629,15 +633,17 @@ def parse_qcolor(spec: str) -> QColor:
         if len(parts) == 4:
             r, g, b = int(float(parts[0])), int(float(parts[1])), int(float(parts[2]))
             af = float(parts[3])
+            # 带小数点的 0.0～1.0 表示不透明度比例，整数按 0～255 读取。完全不透明用 1.0 或 255。
             a = int(af * 255) if 0.0 <= af <= 1.0 and "." in parts[3] else int(af)
             return QColor(r, g, b, max(0, min(255, a)))
     return QColor(s)
 
 
 class GlassBackdropFilter(QObject):
-    """为磨砂玻璃主题绘制流光渐变 + 细微磨砂纹理背景（按尺寸缓存 QPixmap，零卡顿）。"""
+    """为玻璃主题绘制渐变背景，按窗口尺寸和主题标识缓存 QPixmap。"""
 
     def __init__(self, target: QWidget):
+        """将过滤器挂到目标控件上，由 Qt 的父子对象关系管理其生命周期。"""
         super().__init__(target)
         self._target = target
         self._cache_key: Optional[Tuple[int, int, str]] = None
@@ -645,6 +651,7 @@ class GlassBackdropFilter(QObject):
         target.installEventFilter(self)
 
     def _build_pixmap(self, w: int, h: int, th: Theme) -> QPixmap:
+        """用渐变、径向光晕和高光绘制一次背景，结果可在后续绘制时复用。"""
         pm = QPixmap(max(1, w), max(1, h))
         p = QPainter(pm)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -693,10 +700,12 @@ class GlassBackdropFilter(QObject):
         return pm
 
     def eventFilter(self, obj, event):
+        """仅为启用玻璃效果的目标控件处理绘制事件，其他事件交回 Qt。"""
         if obj is self._target and event.type() == QEvent.Type.Paint:
             th = current_theme()
             if th.glass:
                 w, h = self._target.width(), self._target.height()
+                # 缓存只识别尺寸与主题标识。若允许同名主题热更新，需一并清理旧缓存。
                 key = (w, h, th.key)
                 if self._cache_key != key or self._cache_pm is None:
                     self._cache_pm = self._build_pixmap(w, h, th)

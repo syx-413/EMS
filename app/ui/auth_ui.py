@@ -25,7 +25,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from .db import (
+from ..storage.db import (
     ALL_ROLES,
     LEVEL_INFO,
     LEVEL_WARN,
@@ -37,6 +37,7 @@ from .theme import current_theme, install_glass_backdrop
 
 
 def _t():
+    """打开对话框时读取当前主题，避免沿用模块导入时的旧颜色。"""
     return current_theme()
 
 
@@ -49,6 +50,7 @@ class LoginDialog(QDialog):
         switch_mode: bool = False,
         parent=None,
     ):
+        """首次登录与切换账号共用表单，switch_mode 决定提示语和操作日志类型。"""
         super().__init__(parent)
         self.db = db
         self.switch_mode = switch_mode
@@ -128,9 +130,8 @@ class LoginDialog(QDialog):
         self.lbl_err.setWordWrap(True)
         root.addWidget(self.lbl_err)
 
-        # 默认账号提示
         hint = QLabel(
-            "默认账号：admin / admin123（管理员） | operator / 123456（操作员） | viewer / 123456（只读）",
+            "首次登录后，请通过右上角的用户菜单修改初始密码。",
             self,
         )
         hint.setStyleSheet(f"color:{_t().muted};font-size:11px;")
@@ -158,13 +159,17 @@ class LoginDialog(QDialog):
         self.ed_pwd.setFocus()
 
     def _on_user_changed(self) -> None:
+        """切换候选账号后清空密码和错误，防止沿用上一位用户的输入。"""
         self.lbl_err.clear()
         self.ed_pwd.clear()
         self.ed_pwd.setFocus()
 
     def _on_submit(self) -> None:
+        """认证成功后才设置 user 并接受对话框。失败时保留表单供用户重试。"""
+        # 下拉框显示名称和角色，认证使用 currentData 中的用户名，不能依赖显示文本。
         uname = str(self.cb_user.currentData() or "").strip()
         pwd = self.ed_pwd.text()
+        # 审计日志可记录用户名和验证结果，禁止把密码、盐或哈希拼进日志详情。
         user, err = self.db.authenticate(uname, pwd)
         if user is None:
             self.lbl_err.setText(err)
@@ -208,6 +213,7 @@ class ChangePasswordDialog(QDialog):
     """当前用户修改密码对话框。"""
 
     def __init__(self, db: EmsDatabase, user: User, parent=None):
+        """绑定当前登录账号，分别收集旧密码、新密码及二次确认。"""
         super().__init__(parent)
         self.db = db
         self.user = user
@@ -268,6 +274,7 @@ class ChangePasswordDialog(QDialog):
         self.ed_confirm.returnPressed.connect(self._on_save)
 
     def _on_save(self) -> None:
+        """核对两次输入后交给数据库验证原密码，只记录改密结果。"""
         old_p = self.ed_old.text()
         new_p = self.ed_new.text()
         cfm_p = self.ed_confirm.text()
@@ -310,6 +317,7 @@ class _UserEditDialog(QDialog):
         user: Optional[User] = None,
         parent=None,
     ):
+        """新建账号时收集初始密码，编辑已有账号时固定用户名并保留其凭据。"""
         super().__init__(parent)
         self.db = db
         self.operator_username = operator_username
@@ -411,6 +419,7 @@ class _UserEditDialog(QDialog):
             self.ed_display.returnPressed.connect(self._on_save)
 
     def _on_save(self) -> None:
+        """仅在用户信息写入成功后填充 saved_values，供上层记录本次变更。"""
         uname = self.ed_username.text().strip()
         dname = self.ed_display.text().strip()
         role = self.cb_role.currentData()
@@ -440,6 +449,7 @@ class _UserEditDialog(QDialog):
             self.lbl_err.setText(err)
             return
 
+        # 该字典会被用户管理页写入操作日志，故意排除密码字段。
         self.saved_values = {
             "username": uname,
             "display_name": dname or uname,
@@ -453,6 +463,7 @@ class _ResetPasswordDialog(QDialog):
     """管理员重置用户密码对话框（内置确认与校验）。"""
 
     def __init__(self, db: EmsDatabase, username: str, parent=None):
+        """绑定要重置密码的目标账号，管理员身份由用户管理入口核验。"""
         super().__init__(parent)
         self.db = db
         self.username = username
@@ -514,6 +525,7 @@ class _ResetPasswordDialog(QDialog):
         self.ed_pwd.setFocus()
 
     def _on_submit(self) -> None:
+        """两次新密码一致后请求重置，校验失败时保留表单并在原处显示错误。"""
         pwd = self.ed_pwd.text()
         if pwd != self.ed_cfm.text():
             self.lbl_err.setText("两次输入的新密码不一致")
@@ -531,6 +543,7 @@ class UserManageDialog(QDialog):
     """管理员用户管理对话框。"""
 
     def __init__(self, db: EmsDatabase, current_user: User, parent=None):
+        """绑定发起操作的管理员身份，新增、修改、重置和删除都以该身份记录审计日志。"""
         super().__init__(parent)
         self.db = db
         self.current_user = current_user
@@ -601,6 +614,7 @@ class UserManageDialog(QDialog):
         self._reload()
 
     def _reload(self, select_username: str = "") -> None:
+        """重新读取账号列表，优先按用户名恢复选中项，避免增删后行号指向其他账号。"""
         if not select_username and 0 <= self.table.currentRow() < len(self._users):
             select_username = self._users[self.table.currentRow()].username
         self._users = self.db.list_users()
@@ -635,6 +649,8 @@ class UserManageDialog(QDialog):
             self.table.selectRow(target_row)
 
     def _selected_user(self) -> Optional[User]:
+        """按当前表格行取用户对象，没有有效选中项时提示并返回 None。"""
+        # 这里依赖表格顺序与 _users 一致。若启用表头排序，需改为按用户名查找。
         row = self.table.currentRow()
         if 0 <= row < len(self._users):
             return self._users[row]
@@ -642,6 +658,7 @@ class UserManageDialog(QDialog):
         return None
 
     def _on_add(self) -> None:
+        """创建成功后记录账号和角色，并选中新建账号。"""
         dlg = _UserEditDialog(
             self.db, self.current_user.username, user=None, parent=self
         )
@@ -660,6 +677,7 @@ class UserManageDialog(QDialog):
         self._reload(select_username=v["username"])
 
     def _on_edit(self) -> None:
+        """用选中用户填充编辑表单，保存后重新加载账号列表。"""
         target = self._selected_user()
         if target is None:
             return
@@ -683,6 +701,7 @@ class UserManageDialog(QDialog):
         self._reload(select_username=target.username)
 
     def _on_reset_pwd(self) -> None:
+        """要求管理员确认目标账号的新密码，审计记录仅包含操作者和目标账号。"""
         target = self._selected_user()
         if target is None:
             return
@@ -703,6 +722,7 @@ class UserManageDialog(QDialog):
         )
 
     def _on_delete(self) -> None:
+        """确认后按用户名删除，数据库再次检查当前登录账号和最后一个启用的管理员。"""
         target = self._selected_user()
         if target is None:
             return
@@ -743,6 +763,7 @@ class AdminAuthDialog(QDialog):
         action_desc: str = "退出储能柜 EMS 监控系统",
         parent=None,
     ):
+        """列出可用管理员，请求为当前用户的退出操作单独授权。"""
         super().__init__(parent)
         self.db = db
         self.current_user = current_user
@@ -819,6 +840,7 @@ class AdminAuthDialog(QDialog):
         self.ed_pwd.setFocus()
 
     def _on_verify(self) -> None:
+        """验证成功后保存授权人，当前登录用户和管理员的最后登录时间均保持不变。"""
         admin_name = str(self.cb_admin.currentData() or "").strip()
         pwd = self.ed_pwd.text()
         admin_user, err = self.db.verify_admin_password(pwd, username=admin_name)
@@ -844,6 +866,7 @@ class AdminAuthDialog(QDialog):
             self.ed_pwd.setFocus()
             return
 
+        # 退出操作的发起者和授权者可能不同，审计记录分别保存两者的账号。
         self.authorized_by = admin_user
         self.db.add_operation_log(
             uname,

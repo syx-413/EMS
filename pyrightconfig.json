@@ -2,7 +2,7 @@
   "typeCheckingMode": "basic",
   "pythonVersion": "3.13",
   "exclude": [
-    "app/ui_ems_hmi.py",
+    "app/ui/ui_ems_hmi.py",
     "**/__pycache__"
   ]
 }

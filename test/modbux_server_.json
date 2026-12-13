@@ -1,0 +1,215 @@
+{
+  "version": 2,
+  "modbuxVersion": "2.3.1",
+  "name": "CMS RTU simulator",
+  "littleEndian": false,
+  "serverRegistersPerUnit": {
+    "1": {
+      "coils": {},
+      "discrete_inputs": {},
+      "input_registers": {},
+      "holding_registers": {
+        "42601": {
+          "value": 5,
+          "params": {
+            "address": 42601,
+            "registerType": "holding_registers",
+            "dataType": "int16",
+            "comment": "",
+            "value": 5
+          }
+        },
+        "42602": {
+          "value": 0,
+          "params": {
+            "address": 42602,
+            "registerType": "holding_registers",
+            "dataType": "int16",
+            "comment": "",
+            "value": 0
+          }
+        },
+        "42603": {
+          "value": 80,
+          "params": {
+            "address": 42603,
+            "registerType": "holding_registers",
+            "dataType": "int16",
+            "comment": "",
+            "value": 80
+          }
+        },
+        "42604": {
+          "value": 700,
+          "params": {
+            "address": 42604,
+            "registerType": "holding_registers",
+            "dataType": "int16",
+            "comment": "",
+            "value": 700
+          }
+        },
+        "42605": {
+          "value": 125,
+          "params": {
+            "address": 42605,
+            "registerType": "holding_registers",
+            "dataType": "int16",
+            "comment": "",
+            "value": 125
+          }
+        },
+        "42606": {
+          "value": 35,
+          "params": {
+            "address": 42606,
+            "registerType": "holding_registers",
+            "dataType": "int16",
+            "comment": "",
+            "value": 35
+          }
+        },
+        "42607": {
+          "value": 28,
+          "params": {
+            "address": 42607,
+            "registerType": "holding_registers",
+            "dataType": "int16",
+            "comment": "",
+            "value": 28
+          }
+        },
+        "42608": {
+          "value": 7,
+          "params": {
+            "address": 42608,
+            "registerType": "holding_registers",
+            "dataType": "int16",
+            "comment": "",
+            "value": 7
+          }
+        },
+        "42609": {
+          "value": 3000,
+          "params": {
+            "address": 42609,
+            "registerType": "holding_registers",
+            "dataType": "int16",
+            "comment": "",
+            "value": 3000
+          }
+        },
+        "42610": {
+          "value": 2950,
+          "params": {
+            "address": 42610,
+            "registerType": "holding_registers",
+            "dataType": "int16",
+            "comment": "",
+            "value": 2950
+          }
+        },
+        "42611": {
+          "value": 50,
+          "params": {
+            "address": 42611,
+            "registerType": "holding_registers",
+            "dataType": "int16",
+            "comment": "",
+            "value": 50
+          }
+        },
+        "42612": {
+          "value": 750,
+          "params": {
+            "address": 42612,
+            "registerType": "holding_registers",
+            "dataType": "int16",
+            "comment": "",
+            "value": 750
+          }
+        },
+        "42613": {
+          "value": 650,
+          "params": {
+            "address": 42613,
+            "registerType": "holding_registers",
+            "dataType": "int16",
+            "comment": "",
+            "value": 650
+          }
+        },
+        "42614": {
+          "value": 300,
+          "params": {
+            "address": 42614,
+            "registerType": "holding_registers",
+            "dataType": "int16",
+            "comment": "",
+            "value": 300
+          }
+        },
+        "42615": {
+          "value": 300,
+          "params": {
+            "address": 42615,
+            "registerType": "holding_registers",
+            "dataType": "int16",
+            "comment": "",
+            "value": 300
+          }
+        },
+        "42616": {
+          "value": 100,
+          "params": {
+            "address": 42616,
+            "registerType": "holding_registers",
+            "dataType": "int16",
+            "comment": "",
+            "value": 100
+          }
+        },
+        "42617": {
+          "value": 100,
+          "params": {
+            "address": 42617,
+            "registerType": "holding_registers",
+            "dataType": "int16",
+            "comment": "",
+            "value": 100
+          }
+        },
+        "42618": {
+          "value": 0,
+          "params": {
+            "address": 42618,
+            "registerType": "holding_registers",
+            "dataType": "int16",
+            "comment": "",
+            "value": 0
+          }
+        },
+        "42619": {
+          "value": 0,
+          "params": {
+            "address": 42619,
+            "registerType": "holding_registers",
+            "dataType": "int16",
+            "comment": "",
+            "value": 0
+          }
+        },
+        "42620": {
+          "value": 1000,
+          "params": {
+            "address": 42620,
+            "registerType": "holding_registers",
+            "dataType": "int16",
+            "comment": "",
+            "value": 1000
+          }
+        }
+      }
+    }
+  }
+}

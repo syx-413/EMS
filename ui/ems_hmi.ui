@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ui version="4.0">
+ <comment>基础布局来自 ui/ems_hmi.ui。修改布局后运行 build_ui.sh 或 build_ui.bat 重新生成 Python 文件。
+setupUi 创建控件，retranslateUi 更新可翻译文字。请保留 app/ui/hmi.py 引用的 objectName。
+日志页、PCS 只读监测面板和账号弹窗由运行时代码组装，请勿手工编辑生成文件。</comment>
  <class>MainWindow</class>
  <widget class="QMainWindow" name="MainWindow">
   <property name="windowTitle">
@@ -1899,14 +1902,6 @@ CRC16 低字节在前
                <row/>
                <row/>
                <row/>
-               <row/>
-               <row/>
-               <row/>
-               <row/>
-               <row/>
-               <row/>
-               <row/>
-               <row/>
                <column>
                 <property name="text">
                  <string>BIT</string>
@@ -1914,7 +1909,22 @@ CRC16 低字节在前
                </column>
                <column>
                 <property name="text">
-                 <string>预警状态定义</string>
+                 <string>预警定义</string>
+                </property>
+               </column>
+               <column>
+                <property name="text">
+                 <string>状态</string>
+                </property>
+               </column>
+               <column>
+                <property name="text">
+                 <string>BIT</string>
+                </property>
+               </column>
+               <column>
+                <property name="text">
+                 <string>预警定义</string>
                 </property>
                </column>
                <column>
@@ -1985,14 +1995,6 @@ CRC16 低字节在前
                <row/>
                <row/>
                <row/>
-               <row/>
-               <row/>
-               <row/>
-               <row/>
-               <row/>
-               <row/>
-               <row/>
-               <row/>
                <column>
                 <property name="text">
                  <string>BIT</string>
@@ -2000,7 +2002,22 @@ CRC16 低字节在前
                </column>
                <column>
                 <property name="text">
-                 <string>报警状态定义</string>
+                 <string>报警定义</string>
+                </property>
+               </column>
+               <column>
+                <property name="text">
+                 <string>状态</string>
+                </property>
+               </column>
+               <column>
+                <property name="text">
+                 <string>BIT</string>
+                </property>
+               </column>
+               <column>
+                <property name="text">
+                 <string>报警定义</string>
                 </property>
                </column>
                <column>
@@ -3195,17 +3212,17 @@ CRC16 低字节在前
   <customwidget>
    <class>Led</class>
    <extends>QWidget</extends>
-   <header>app.hmi_widgets</header>
+   <header>app.ui.hmi_widgets</header>
   </customwidget>
   <customwidget>
    <class>DualTrendChart</class>
    <extends>QWidget</extends>
-   <header>app.hmi_widgets</header>
+   <header>app.ui.hmi_widgets</header>
   </customwidget>
   <customwidget>
    <class>WiringDiagram</class>
    <extends>QWidget</extends>
-   <header>app.hmi_widgets</header>
+   <header>app.ui.hmi_widgets</header>
   </customwidget>
  </customwidgets>
  <resources/>

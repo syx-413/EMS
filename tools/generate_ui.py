@@ -1,12 +1,10 @@
 # -*- coding: utf-8 -*-
 """生成 ui/ems_hmi.ui —— 供 Qt Designer 可视化编辑的主界面文件。
 
-本脚本用结构化描述精确复刻原 hmi.py 的 7 页布局。生成后：
-  - 用 Qt Designer 打开 ui/ems_hmi.ui 即可拖拽修改任意控件
-  - hmi.py 通过 QUiLoader 在运行时加载，改完 .ui 重启程序即生效
-  - Led / DualTrendChart 为提升控件，header 指向 app.hmi_widgets
-
-运行： python tools/generate_ui.py
+执行或导入本脚本都会重写基础布局，可能覆盖在 Qt Designer 中所做的修改。
+仅在要从这里的七页定义重建布局时运行 python tools/generate_ui.py。
+直接编辑 .ui 后，运行 build_ui.sh 或 build_ui.bat 生成主窗口导入的 Python 模块。
+Led、DualTrendChart 和 WiringDiagram 的实现位于 app.ui.hmi_widgets。
 """
 
 import xml.etree.ElementTree as ET
@@ -15,12 +13,14 @@ from xml.dom import minidom
 
 OUT = Path(__file__).resolve().parent.parent / "ui" / "ems_hmi.ui"
 
+# 这里只列出固定的七个页面。日志管理页及其导航按钮由主窗口在运行时添加。
 PAGE_NAMES = ["总览", "PCS", "BMS", "CMS", "液冷消防", "通讯/IO状态", "充放电策略"]
 _spacer_seq = [0]
 
 
 # ---------------- XML 辅助 ----------------
 def prop(parent, name, vtype, value, stdset=False):
+    """写入一个带类型的属性，传入 stdset=True 时生成 stdset="0"，让 Qt 通过属性名赋值。"""
     e = ET.SubElement(parent, "property", {"name": name})
     if stdset:
         e.set("stdset", "0")
@@ -33,12 +33,14 @@ def prop(parent, name, vtype, value, stdset=False):
 
 
 def widget(parent, cls, name, text=None, objname_style=None, extra=None):
+    """构建具名控件，可传入 extra 回调补充控件特有的 XML 属性。"""
+    # 控件名还用于 hmi.py 的事件绑定和主题选择器，改名须同步更新引用。
     w = ET.SubElement(parent, "widget", {"class": cls, "name": name})
     if text is not None:
         prop(w, "text", "string", text)
     if objname_style:
         w.set("class", cls)  # noqa
-        # 用 styleSheet 承载角色样式（QSS 中 #objectName 选择器）
+        # 这段旧样式代码未启用，目前依靠实际 objectName 匹配 QSS 选择器。
         prop(
             w, "styleSheet", "string", "QLabel { background:transparent; }"
         ) if False else None
@@ -48,10 +50,12 @@ def widget(parent, cls, name, text=None, objname_style=None, extra=None):
 
 
 def style(w, sheet):
+    """为当前控件写入局部样式表，注意与运行时全局主题的优先级。"""
     prop(w, "styleSheet", "string", sheet)
 
 
 def fixedsize(w, width=None, height=None):
+    """将指定维度的最小值和最大值设为相同尺寸，未指定的维度交给布局。"""
     if width is not None:
         prop(w, "minimumWidth", "number", width)
         prop(w, "maximumWidth", "number", width)
@@ -61,6 +65,7 @@ def fixedsize(w, width=None, height=None):
 
 
 def expand(w, horizontal=True, vertical=True):
+    """分别设置水平和垂直的伸缩策略，允许控件占用剩余空间。"""
     sp = ET.SubElement(w, "property", {"name": "sizePolicy"})
     e = ET.SubElement(
         sp,
@@ -75,6 +80,7 @@ def expand(w, horizontal=True, vertical=True):
 
 
 def layout(parent, cls, name, margins=None, spacing=None):
+    """创建具名布局，按左、上、右、下的顺序写入四边留白。"""
     l = ET.SubElement(parent, "layout", {"class": cls, "name": name})
     if margins is not None:
         for k, v in zip(
@@ -87,10 +93,12 @@ def layout(parent, cls, name, margins=None, spacing=None):
 
 
 def item(parent):
+    """为布局中的控件、子布局或间隔项创建一层 item 包装。"""
     return ET.SubElement(parent, "item")
 
 
 def label(parent, name, text="", role=None, align=None, wrap=False):
+    """生成文字标签，可选居中或自动换行，样式角色由运行时代码处理。"""
     w = ET.SubElement(parent, "widget", {"class": "QLabel", "name": name})
     prop(w, "text", "string", text)
     if align == "center":
@@ -102,6 +110,7 @@ def label(parent, name, text="", role=None, align=None, wrap=False):
 
 
 def button(parent, name, text, checkable=False, checked=False, shortcut=None):
+    """生成按钮，分别指定是否可切换、初始选中状态和快捷键。"""
     w = ET.SubElement(parent, "widget", {"class": "QPushButton", "name": name})
     prop(w, "text", "string", text)
     if checkable:
@@ -114,6 +123,7 @@ def button(parent, name, text, checkable=False, checked=False, shortcut=None):
 
 
 def checkbox(parent, name, text, checked=False):
+    """生成复选框，初始勾选状态只影响加载布局时的默认值。"""
     w = ET.SubElement(parent, "widget", {"class": "QCheckBox", "name": name})
     prop(w, "text", "string", text)
     if checked:
@@ -122,6 +132,7 @@ def checkbox(parent, name, text, checked=False):
 
 
 def table(parent, name, headers, nrows, widths, stretch_col=None, editable=False):
+    """声明表头和初始行数，默认整行选择、禁止编辑，计划表可单独开启编辑。"""
     w = ET.SubElement(parent, "widget", {"class": "QTableWidget", "name": name})
     prop(w, "alternatingRowColors", "bool", True)
     prop(
@@ -136,6 +147,7 @@ def table(parent, name, headers, nrows, widths, stretch_col=None, editable=False
     prop(w, "verticalScrollBarPolicy", "enum", "Qt::ScrollBarAlwaysOff")
     prop(w, "horizontalScrollBarPolicy", "enum", "Qt::ScrollBarAlwaysOff")
     expand(w)
+    # 默认列宽只读取 widths[0]，因此 widths 不能为空。各列拉伸策略在运行时设置。
     ha = ET.SubElement(w, "attribute", {"name": "horizontalHeaderDefaultSectionSize"})
     ET.SubElement(ha, "number").text = str(widths[0])
     va = ET.SubElement(w, "attribute", {"name": "verticalHeaderVisible"})
@@ -144,6 +156,7 @@ def table(parent, name, headers, nrows, widths, stretch_col=None, editable=False
     ET.SubElement(va, "number").text = "22"
     for _ in range(nrows):
         ET.SubElement(w, "row")
+    # zip 会在较短序列结束时停止，表头与宽度列表长度必须相等，以免丢列。
     for txt, wd in zip(headers, widths):
         c = ET.SubElement(w, "column")
         p = ET.SubElement(c, "property", {"name": "text"})
@@ -154,6 +167,7 @@ def table(parent, name, headers, nrows, widths, stretch_col=None, editable=False
 
 
 def spinbox(parent, name, lo, hi, dec, val):
+    """将小数位数、上下界和初值写入数值框，单位应与相邻标签保持一致。"""
     w = ET.SubElement(parent, "widget", {"class": "QDoubleSpinBox", "name": name})
     prop(w, "decimals", "number", dec)
     prop(w, "minimum", "double", lo)
@@ -163,16 +177,19 @@ def spinbox(parent, name, lo, hi, dec, val):
 
 
 def group(parent, name, title):
+    """创建带标题的分组框，内部布局由调用方添加。"""
     w = ET.SubElement(parent, "widget", {"class": "QGroupBox", "name": name})
     prop(w, "title", "string", title)
     return w
 
 
 def frame(parent, name):
+    """创建具名 QFrame，供布局嵌套和样式表选择器定位。"""
     return ET.SubElement(parent, "widget", {"class": "QFrame", "name": name})
 
 
 def led(parent, name, text="", color="#46eb82", width=70):
+    """生成 Led 提升控件，属性名须与 hmi_widgets.Led 的 Qt 属性一致。"""
     w = ET.SubElement(parent, "widget", {"class": "Led", "name": name})
     prop(w, "ledText", "string", text, stdset=True)
     prop(w, "ledColor", "string", color, stdset=True)
@@ -181,12 +198,14 @@ def led(parent, name, text="", color="#46eb82", width=70):
 
 
 def chart(parent, name):
+    """生成可伸缩的双段趋势图，采样值在运行时由主窗口推送。"""
     w = ET.SubElement(parent, "widget", {"class": "DualTrendChart", "name": name})
     expand(w)
     return w
 
 
 def spacer(parent, vertical=True):
+    """为每个间隔项生成唯一名称，默认沿垂直方向伸展。"""
     _spacer_seq[0] += 1
     s = ET.SubElement(parent, "spacer", {"name": f"spacer_{_spacer_seq[0]}"})
     prop(s, "orientation", "enum", "Qt::Vertical" if vertical else "Qt::Horizontal")
@@ -199,6 +218,7 @@ def spacer(parent, vertical=True):
 
 
 def page(parent, name, title):
+    """创建带页标题的堆叠页面，返回页面和用于追加内容的垂直布局。"""
     w = ET.SubElement(parent, "widget", {"class": "QWidget", "name": name})
     vl = layout(w, "QVBoxLayout", f"{name}_vl", margins=(12, 10, 12, 10), spacing=6)
     h = label(item(vl), f"{name}_title", title, align="center")
@@ -208,6 +228,12 @@ def page(parent, name, title):
 
 # =================== 构建 .ui ===================
 ui = ET.Element("ui", {"version": "4.0"})
+# 将维护提示放到 Qt 表单的 comment 中，pyside6-uic 会自动把它带入生成文件的头部。
+ET.SubElement(ui, "comment").text = (
+    "基础布局来自 ui/ems_hmi.ui。修改布局后运行 build_ui.sh 或 build_ui.bat 重新生成 Python 文件。\n"
+    "setupUi 创建控件，retranslateUi 更新可翻译文字。请保留 app/ui/hmi.py 引用的 objectName。\n"
+    "日志页、PCS 只读监测面板和账号弹窗由运行时代码组装，请勿手工编辑生成文件。"
+)
 ET.SubElement(ui, "class").text = "MainWindow"
 
 mw = ET.SubElement(ui, "widget", {"class": "QMainWindow", "name": "MainWindow"})
@@ -219,7 +245,7 @@ for k, v in (("x", 0), ("y", 0), ("width", 1360), ("height", 860)):
 central = ET.SubElement(mw, "widget", {"class": "QWidget", "name": "centralwidget"})
 root = layout(central, "QVBoxLayout", "root", margins=(0, 0, 0, 0), spacing=0)
 
-# ---------------- header ----------------
+# ---------------- 顶部标题栏 ----------------
 hdr = frame(item(root), "header")
 prop(
     hdr,
@@ -231,7 +257,7 @@ fixedsize(hdr, height=58)
 hl = layout(hdr, "QHBoxLayout", "header_hl", margins=(16, 4, 12, 4), spacing=6)
 t = label(item(hl), "title", "储能柜EMS")
 s = label(item(hl), "subtitle", "台区储能 · 频率响应型")
-# nav buttons
+# 导航按钮顺序须与下方堆叠页面一致。
 nav_group = "navGroup"
 for i, name in enumerate(PAGE_NAMES):
     b = button(
@@ -245,7 +271,7 @@ for i, name in enumerate(PAGE_NAMES):
 spacer(item(hl), vertical=False)
 label(item(hl), "clock", "")
 
-# ---------------- stack ----------------
+# ---------------- 主页面堆栈 ----------------
 stack = ET.SubElement(
     item(root), "widget", {"class": "QStackedWidget", "name": "stack"}
 )
@@ -263,6 +289,7 @@ big.set("name", "ov_power")
 
 # 用 row/column 需要 item 带 row/col 属性；grid 辅助
 def gitem(gl, row, col, rowSpan=1, colSpan=1):
+    """在网格布局中按从 0 开始的行列坐标创建条目，可指定跨行或跨列。"""
     it = ET.SubElement(gl, "item", {"row": str(row), "column": str(col)})
     if rowSpan > 1:
         it.set("rowspan", str(rowSpan))
@@ -336,6 +363,7 @@ for i, (lab, key) in enumerate(_comm):
 chart(gitem(gr, 4, 0, colSpan=6), "trend_chart")
 
 # ========== 页 1 PCS ==========
+# 这里定义的是模拟操作区。连接只读串口时，主窗口切换到运行时创建的 PCS 监测面板。
 pg, vl = page(stack, "pagePCS", "PCS  /  设备信息")
 h = layout(item(vl), "QHBoxLayout", "pcs_h", spacing=10)
 g1 = group(item(h), "pcsRun", "运行数据")
@@ -436,9 +464,9 @@ l3 = layout(g3, "QVBoxLayout", "cmsWarn_vl", margins=(4, 4, 4, 4))
 table(
     item(l3),
     "cms_warn",
-    ["BIT", "预警状态定义", "状态"],
-    16,
-    [42, 165, 50],
+    ["BIT", "预警定义", "状态", "BIT", "预警定义", "状态"],
+    8,
+    [42, 300, 46, 42, 300, 46],
     stretch_col=1,
 )
 g4 = group(item(bottom), "cmsAlarmBox", "报警状态字 0xA67B（1=报警）")
@@ -446,9 +474,9 @@ l4 = layout(g4, "QVBoxLayout", "cmsAlarm_vl", margins=(4, 4, 4, 4))
 table(
     item(l4),
     "cms_alarm",
-    ["BIT", "报警状态定义", "状态"],
-    16,
-    [42, 165, 50],
+    ["BIT", "报警定义", "状态", "BIT", "报警定义", "状态"],
+    8,
+    [42, 300, 46, 42, 300, 46],
     stretch_col=1,
 )
 ctrl = layout(item(vl), "QHBoxLayout", "cms_ctrl")
@@ -518,6 +546,7 @@ g = group(item(vl), "stPlanBox", "充放电计划功率曲线设置")
 l = layout(g, "QVBoxLayout", "stPlan_vl", margins=(4, 4, 4, 4))
 table(
     item(l),
+    # 24 个小时分成三组，每组 8 行。改动行列顺序时同时检查主窗口的计划读写逻辑。
     "st_plan",
     ["时间", "值 (kW)", "时间", "值 (kW)", "时间", "值 (kW)"],
     8,
@@ -563,7 +592,7 @@ label(
 log = ET.SubElement(item(vl), "widget", {"class": "QTextEdit", "name": "log"})
 prop(log, "readOnly", "bool", True)
 
-# ---------------- footer ----------------
+# ---------------- 底部状态栏 ----------------
 ftr = frame(item(root), "footer")
 prop(
     ftr,
@@ -575,12 +604,13 @@ fixedsize(ftr, height=34)
 fl = layout(ftr, "QHBoxLayout", "footer_hl", margins=(16, 0, 12, 0))
 label(item(fl), "status", "系统就绪")
 
-# ---------------- customwidgets ----------------
+# ---------------- 自定义控件注册 ----------------
+# header 字段会成为生成文件中的 Python 导入路径，移动自绘控件后要同步修改。
 cws = ET.SubElement(ui, "customwidgets")
 for cls, base, header in [
-    ("Led", "QWidget", "app.hmi_widgets"),
-    ("DualTrendChart", "QWidget", "app.hmi_widgets"),
-    ("WiringDiagram", "QWidget", "app.hmi_widgets"),
+    ("Led", "QWidget", "app.ui.hmi_widgets"),
+    ("DualTrendChart", "QWidget", "app.ui.hmi_widgets"),
+    ("WiringDiagram", "QWidget", "app.ui.hmi_widgets"),
 ]:
     cw = ET.SubElement(cws, "customwidget")
     ET.SubElement(cw, "class").text = cls
@@ -593,6 +623,7 @@ ET.SubElement(ui, "connections")
 # ---------------- 输出（格式化） ----------------
 raw = ET.tostring(ui, encoding="utf-8")
 pretty = minidom.parseString(raw).toprettyxml(indent=" ", encoding="utf-8")
+# 脚本在这里直接覆盖基础布局。若已在 Designer 中改动，请先将改动合并回此脚本。
 with open(OUT, "wb") as f:
     f.write(pretty)
 print("已生成:", OUT.resolve())

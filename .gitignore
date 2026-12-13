@@ -6,11 +6,13 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
-
+*.md
+!/README-2026-12-13.md
 # 虚拟环境
 .venv/
 .venv-*/
 venv/
+.python-packages/
 
 # 打包产物
 build/

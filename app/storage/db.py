@@ -8,6 +8,9 @@
 from __future__ import annotations
 
 import csv
+import os
+import tempfile
+from contextlib import closing
 import hashlib
 import hmac
 import queue
@@ -17,7 +20,7 @@ import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable, Optional
+from typing import Iterable, Iterator, Optional
 
 ROLE_ADMIN = "admin"
 ROLE_OPERATOR = "operator"
@@ -36,11 +39,13 @@ LEVEL_WARN = "WARN"
 LEVEL_ALARM = "ALARM"
 LEVEL_ERROR = "ERROR"
 
+# 当前用户表没有逐条保存迭代次数。调整该值前要设计旧密码的验证与迁移方式。
 PBKDF2_ITERATIONS = 120_000
 
 
 def now_str(ts: float | None = None) -> str:
     """格式化本地时间为 YYYY-MM-DD HH:MM:SS。"""
+    # 时间筛选按文本比较，写入和查询必须使用同一时区及固定宽度的日期格式。
     return time.strftime(
         "%Y-%m-%d %H:%M:%S", time.localtime(ts if ts is not None else time.time())
     )
@@ -60,12 +65,14 @@ def hash_password(password: str, salt: str | None = None) -> tuple[str, str]:
 
 
 def verify_password(password: str, expected_hash: str, salt: str) -> bool:
+    """用已保存的盐重新计算密码哈希，通过 compare_digest 比较摘要。"""
     actual_hash, _ = hash_password(password, salt)
     return hmac.compare_digest(actual_hash, expected_hash)
 
 
 @dataclass
 class User:
+    """供登录会话和账号表格使用的用户信息，不携带密码哈希或盐。"""
     id: int
     username: str
     display_name: str
@@ -76,19 +83,23 @@ class User:
 
     @property
     def role_label(self) -> str:
+        """按角色键显示中文名称，未知角色保留原值方便定位旧配置。"""
         return ROLE_LABELS.get(self.role, self.role)
 
     @property
     def can_control(self) -> bool:
+        """只判断角色是否有操作权限。入口还需核对用户登录和启用状态。"""
         return self.role in (ROLE_ADMIN, ROLE_OPERATOR)
 
     @property
     def is_admin(self) -> bool:
+        """判断是否具有管理员角色，账号启用状态由认证或调用方核对。"""
         return self.role == ROLE_ADMIN
 
 
 @dataclass
 class SystemLog:
+    """设备状态与告警历史记录，id 表示数据库中的写入顺序。"""
     id: int
     ts: str
     level: str
@@ -98,6 +109,7 @@ class SystemLog:
 
 @dataclass
 class OperationLog:
+    """一次用户操作的审计记录，包括发起人、目标、操作内容及结果。"""
     id: int
     ts: str
     username: str
@@ -115,7 +127,7 @@ class EmsDatabase:
     默认启用异步批量写入（async_write=True）：
     - add_system_log / add_operation_log 仅将日志放入内存队列即返回，不阻塞 Qt 主线程；
     - 后台写入线程批量合并事务提交到 SQLite（WAL 模式）；
-    - 查询、统计、导出、清空与关闭前会自动 flush 队列，保证读取实时一致且退出零丢失。
+    - 查询前等待此前的写入。写入失败时保留首个错误，仍允许读取已提交的历史记录。
     """
 
     def __init__(
@@ -124,11 +136,16 @@ class EmsDatabase:
         async_write: bool = True,
         batch_size: int = 64,
     ):
+        """先建表并初始化账号，再按需启动日志写入线程。batch_size 是每批记录数上限。"""
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._async_write = bool(async_write)
         self._batch_size = max(1, int(batch_size))
         self._closed = False
+        # 入队与发送停止标记必须互斥。异步日志入队使用独立的锁，无需等待当前批次提交。
+        self._queue_lock = threading.Lock()
+        self._writer_error: Exception | None = None
+        # check_same_thread=False 仅允许跨线程使用连接。共享连接上的 SQL 操作仍由 _lock 串行保护。
         self._lock = threading.RLock()
         self._conn = sqlite3.connect(
             str(self.db_path),
@@ -152,20 +169,38 @@ class EmsDatabase:
 
     @property
     def async_write(self) -> bool:
+        """表示日志写入方式。账号和设置的修改始终在调用线程同步提交。"""
         return self._async_write
 
     @property
     def pending_writes(self) -> int:
+        """返回队列长度的近似值，包括控制标记，不包含已出队但尚未提交的记录。"""
         if self._write_queue is None:
             return 0
         return self._write_queue.qsize()
 
+    @property
+    def write_error(self) -> str:
+        """本次运行中首个写入错误，供主界面显示，不向故障队列重复写日志。"""
+        error = self._writer_error
+        return (str(error) or type(error).__name__) if error is not None else ""
+
+    def _enqueue_log(self, entry: tuple) -> bool:
+        """异步模式入队后返回 True。同步模式返回 False，由调用方直接执行写入。"""
+        with self._queue_lock:
+            if self._closed:
+                raise sqlite3.ProgrammingError("数据库已关闭")
+            if self._write_queue is None:
+                return False
+            self._write_queue.put(entry)
+            return True
+
     def _commit_batch(self, batch: list[tuple]) -> None:
+        """按日志类型分组，在同一事务中提交。任何一组失败时整个批次回滚。"""
         if not batch:
             return
-        with self._lock:
-            if self._closed:
-                return
+        # 关闭流程持有 _queue_lock 并等待写入线程退出，这里只能获取数据库锁。
+        with self._lock, self._conn:
             sys_rows = [item[1:] for item in batch if item[0] == "sys"]
             op_rows = [item[1:] for item in batch if item[0] == "op"]
             if sys_rows:
@@ -182,67 +217,61 @@ class EmsDatabase:
                     """,
                     op_rows,
                 )
-            self._conn.commit()
 
     def _writer_loop(self) -> None:
+        """阻塞等待首条记录，再合并队列中已到达的日志，遇到同步或停止标记就结束本批。"""
         assert self._write_queue is not None
         q = self._write_queue
         while True:
-            item = q.get()
             batch: list[tuple] = []
-            flush_events: list[threading.Event] = []
-            stop_events: list[threading.Event] = []
-
-            def _dispatch(entry: tuple) -> None:
-                kind = entry[0]
-                if kind == "flush":
-                    flush_events.append(entry[1])
-                elif kind == "stop":
-                    stop_events.append(entry[1])
-                else:
-                    batch.append(entry)
-
-            _dispatch(item)
-            # 顺带拉取队列中已就绪的记录，合并为单事务批量写入
-            while len(batch) < self._batch_size:
+            entry = q.get()
+            # flush / stop 是队列中的边界，先提交其前面的全部记录。
+            while entry[0] not in ("flush", "stop"):
+                batch.append(entry)
+                # 已达到上限时留待下一轮取新条目，以免提前取走尚未处理的同步标记。
+                if len(batch) >= self._batch_size:
+                    break
                 try:
-                    nxt = q.get_nowait()
+                    entry = q.get_nowait()
                 except queue.Empty:
                     break
-                _dispatch(nxt)
-                if stop_events:
-                    # 收到停止信号后尽量排空队列，避免丢失日志
-                    while True:
-                        try:
-                            rem = q.get_nowait()
-                        except queue.Empty:
-                            break
-                        _dispatch(rem)
-                    break
-
             try:
                 self._commit_batch(batch)
-            finally:
-                for ev in flush_events:
-                    ev.set()
-                for ev in stop_events:
-                    ev.set()
+            except Exception as exc:
+                # 保留首个错误，继续处理后续批次并唤醒等待者，避免误报刷盘成功。
+                if self._writer_error is None:
+                    self._writer_error = exc.with_traceback(None)
+            # 提交或回滚完成后才能唤醒等待者。写入失败时也要唤醒，由 flush 报告异常。
+            if entry[0] == "flush":
+                entry[1].set()
+            elif entry[0] == "stop":
+                return
 
-            if stop_events:
-                break
+    def _check_writer(self) -> None:
+        """将后台首个写入异常传回需要确认写入成功的调用方。"""
+        if self._writer_error is not None:
+            raise sqlite3.DatabaseError(f"日志写入失败：{self._writer_error}") from self._writer_error
 
-    def flush(self, timeout: float = 5.0) -> bool:
-        """等待后台异步队列中的日志全部落盘。"""
-        if not self._async_write or self._write_queue is None:
-            return True
-        if self._writer_thread is None or not self._writer_thread.is_alive():
-            return True
-        ev = threading.Event()
-        self._write_queue.put(("flush", ev))
+    def _wait_for_writes(self, timeout: float | None = None) -> bool:
+        """等待队列处理到本次标记。查询仍可读取已提交记录，检查写入错误请调用 flush。"""
+        with self._queue_lock:
+            if self._closed or self._write_queue is None:
+                return True
+            ev = threading.Event()
+            self._write_queue.put(("flush", ev))
+        # 先释放入队锁再等待，让其他线程可以继续提交日志。
         return ev.wait(timeout=timeout)
 
+    def flush(self, timeout: float | None = 5.0) -> bool:
+        """等待已入队的写入完成。超时返回 False，写入失败抛出数据库错误。"""
+        completed = self._wait_for_writes(timeout)
+        self._check_writer()
+        return completed
+
     def _init_schema(self) -> None:
+        """创建账号、设置和两类日志表及查询索引，保留已经存在的数据。"""
         with self._lock:
+            # WAL 允许独立读取连接在导出快照的同时继续接收日志写入。
             cur = self._conn.cursor()
             cur.execute("PRAGMA journal_mode=WAL;")
             cur.execute("PRAGMA synchronous=NORMAL;")
@@ -303,6 +332,7 @@ class EmsDatabase:
             row = self._conn.execute("SELECT COUNT(*) AS cnt FROM users").fetchone()
             if row["cnt"] > 0:
                 return
+            # 仅在用户表为空时初始化。部署后应由各账号修改初始密码，日志中不得记录密码。
             defaults = [
                 ("admin", "系统管理员", ROLE_ADMIN, "admin123"),
                 ("operator", "运维操作员", ROLE_OPERATOR, "123456"),
@@ -321,24 +351,22 @@ class EmsDatabase:
             self._conn.commit()
 
     def close(self) -> None:
-        if self._closed:
-            return
-        self._closed = True
-        if (
-            self._async_write
-            and self._write_queue is not None
-            and self._writer_thread is not None
-            and self._writer_thread.is_alive()
-        ):
-            ev = threading.Event()
-            self._write_queue.put(("stop", ev))
-            ev.wait(timeout=5.0)
-            self._writer_thread.join(timeout=2.0)
-        with self._lock:
-            self._conn.close()
+        """停止接受新日志，等待写入线程处理完已接收的记录后再关闭 SQLite 连接。"""
+        with self._queue_lock:
+            if self._closed:
+                return
+            self._closed = True
+            if self._write_queue is not None and self._writer_thread is not None:
+                # 停止标记排在此前接收的所有记录之后。等待线程时不要持有它提交批次所需的 _lock。
+                self._write_queue.put(("stop",))
+                self._writer_thread.join()
+            with self._lock:
+                self._conn.close()
+            self._check_writer()
 
     # ==================== 系统配置项（主题等持久化） ====================
     def get_setting(self, key: str, default: str = "") -> str:
+        """按键获取文本，缺失时返回调用方指定的默认值。"""
         with self._lock:
             row = self._conn.execute(
                 "SELECT value FROM settings WHERE key = ?", (key,)
@@ -346,20 +374,27 @@ class EmsDatabase:
             return row["value"] if row is not None else default
 
     def set_setting(self, key: str, value: str) -> None:
-        with self._lock:
-            self._conn.execute(
+        """通过批量设置的同一条写入路径保存单个键值。"""
+        self.set_settings({key: value})
+
+    def set_settings(self, settings: dict[str, str]) -> None:
+        """同一设备的配置要么整组提交，要么整组回滚。"""
+        updated_at = now_str()
+        # sqlite3 连接上下文负责提交或回滚，退出上下文不会关闭连接。
+        with self._lock, self._conn:
+            self._conn.executemany(
                 """
                 INSERT INTO settings (key, value, updated_at)
                 VALUES (?, ?, ?)
                 ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
                 """,
-                (key, str(value), now_str()),
+                [(key, str(value), updated_at) for key, value in settings.items()],
             )
-            self._conn.commit()
 
     # ==================== 用户管理与认证 ====================
     @staticmethod
     def _row_to_user(row: sqlite3.Row) -> User:
+        """只拷贝会话所需字段，避免在界面对象中携带认证凭据。"""
         return User(
             id=int(row["id"]),
             username=row["username"],
@@ -385,6 +420,7 @@ class EmsDatabase:
                 return None, "该账号已被禁用，请联系管理员"
             if not verify_password(password, row["password_hash"], row["salt"]):
                 return None, "用户名或密码错误"
+            # 认证成功后才更新登录时间。管理员二次授权走独立路径，不会更换当前会话。
             login_ts = now_str()
             self._conn.execute(
                 "UPDATE users SET last_login_at = ? WHERE id = ?",
@@ -425,11 +461,13 @@ class EmsDatabase:
             return None, "管理员密码错误"
 
     def list_users(self) -> list[User]:
+        """按创建顺序返回所有账号，包括已禁用账号，供管理界面维护。"""
         with self._lock:
             rows = self._conn.execute("SELECT * FROM users ORDER BY id ASC").fetchall()
             return [self._row_to_user(r) for r in rows]
 
     def get_user(self, username: str) -> Optional[User]:
+        """按唯一用户名查找账号，找不到时返回 None。此查询不校验密码。"""
         with self._lock:
             row = self._conn.execute(
                 "SELECT * FROM users WHERE username = ?", (username,)
@@ -437,6 +475,7 @@ class EmsDatabase:
             return self._row_to_user(row) if row else None
 
     def _active_admin_count(self, exclude_username: str | None = None) -> int:
+        """调用方持有数据库锁时，统计排除指定账号后仍可登录的管理员人数。"""
         if exclude_username:
             row = self._conn.execute(
                 "SELECT COUNT(*) AS cnt FROM users WHERE role = ? AND enabled = 1 AND username != ?",
@@ -457,6 +496,7 @@ class EmsDatabase:
         password: str,
         enabled: bool = True,
     ) -> tuple[bool, str]:
+        """校验账号、角色和初始密码后创建用户，返回成功标记及可显示的失败原因。"""
         uname = (username or "").strip()
         dname = (display_name or "").strip() or uname
         if not uname:
@@ -499,6 +539,7 @@ class EmsDatabase:
         enabled: bool,
         operator_username: str = "",
     ) -> tuple[bool, str]:
+        """修改显示名、角色和启用状态，保留用户名及原有密码凭据。"""
         dname = (display_name or "").strip() or username
         if role not in ALL_ROLES:
             return False, f"无效的角色：{role}"
@@ -524,6 +565,7 @@ class EmsDatabase:
             return True, ""
 
     def reset_password(self, username: str, new_password: str) -> tuple[bool, str]:
+        """管理员重置密码的存储操作。调用方负责授权，不要求输入目标账号的旧密码。"""
         if len(new_password or "") < 6:
             return False, "新密码长度至少 6 位"
         pwd_hash, salt = hash_password(new_password)
@@ -540,6 +582,7 @@ class EmsDatabase:
     def change_password(
         self, username: str, old_password: str, new_password: str
     ) -> tuple[bool, str]:
+        """用户自行修改密码时验证原密码，并为新密码生成独立的盐。"""
         if len(new_password or "") < 6:
             return False, "新密码长度至少 6 位"
         if old_password == new_password:
@@ -564,6 +607,7 @@ class EmsDatabase:
     def delete_user(
         self, username: str, operator_username: str = ""
     ) -> tuple[bool, str]:
+        """保留至少一个启用的管理员。调用方负责授权并传入当前用户名以防止自删。"""
         if username == operator_username:
             return False, "不能删除当前已登录的账号"
         with self._lock:
@@ -587,9 +631,9 @@ class EmsDatabase:
         source: str = "EMS",
         ts: str | None = None,
     ) -> int:
+        """写入系统或设备事件。异步入队成功返回 0，同步提交后返回数据库记录 ID。"""
         ts_val = ts or now_str()
-        if self._async_write and self._write_queue is not None and not self._closed:
-            self._write_queue.put(("sys", ts_val, level, source, str(message)))
+        if self._enqueue_log(("sys", ts_val, level, source, str(message))):
             return 0
         with self._lock:
             cur = self._conn.execute(
@@ -599,17 +643,16 @@ class EmsDatabase:
             self._conn.commit()
             return int(cur.lastrowid or 0)
 
-    def query_system_logs(
-        self,
+    @staticmethod
+    def _system_filter(
         start_ts: str = "",
         end_ts: str = "",
         level: str = "",
         source: str = "",
         keyword: str = "",
-        limit: int = 100,
-        offset: int = 0,
-    ) -> tuple[list[SystemLog], int]:
-        self.flush()
+    ) -> tuple[str, list[object]]:
+        """为日志查询和 CSV 导出共用筛选条件，时间区间包含起止两端。"""
+        # SQL 结构只由固定片段组成，用户输入通过占位符绑定。日期和关键字不直接拼进 SQL。
         where: list[str] = []
         params: list[object] = []
         if start_ts:
@@ -630,6 +673,21 @@ class EmsDatabase:
             params.extend([kw, kw])
 
         where_sql = (" WHERE " + " AND ".join(where)) if where else ""
+        return where_sql, params
+
+    def query_system_logs(
+        self,
+        start_ts: str = "",
+        end_ts: str = "",
+        level: str = "",
+        source: str = "",
+        keyword: str = "",
+        limit: int = 100,
+        offset: int = 0,
+    ) -> tuple[list[SystemLog], int]:
+        """按记录 ID 倒序返回当前页及筛选后的总数，offset 从 0 开始。"""
+        self._wait_for_writes()
+        where_sql, params = self._system_filter(start_ts, end_ts, level, source, keyword)
         with self._lock:
             total = int(
                 self._conn.execute(
@@ -654,10 +712,10 @@ class EmsDatabase:
             return items, total
 
     def clear_system_logs(self) -> int:
-        self.flush()
-        with self._lock:
+        """等待在先写入成功后清除全部系统日志，返回删除条数。调用前需由界面确认权限。"""
+        self.flush(timeout=None)
+        with self._lock, self._conn:
             cur = self._conn.execute("DELETE FROM system_logs")
-            self._conn.commit()
             return int(cur.rowcount)
 
     # ==================== 操作日志 ====================
@@ -672,6 +730,7 @@ class EmsDatabase:
         result: str = "成功",
         ts: str | None = None,
     ) -> int:
+        """记录操作发生时的账号和角色。异步模式返回 0，同步模式返回新记录 ID。"""
         ts_val = ts or now_str()
         row = (
             ts_val,
@@ -683,8 +742,7 @@ class EmsDatabase:
             detail,
             result,
         )
-        if self._async_write and self._write_queue is not None and not self._closed:
-            self._write_queue.put(("op", *row))
+        if self._enqueue_log(("op", *row)):
             return 0
         with self._lock:
             cur = self._conn.execute(
@@ -698,18 +756,16 @@ class EmsDatabase:
             self._conn.commit()
             return int(cur.lastrowid or 0)
 
-    def query_operation_logs(
-        self,
+    @staticmethod
+    def _operation_filter(
         start_ts: str = "",
         end_ts: str = "",
         username: str = "",
         module: str = "",
         result: str = "",
         keyword: str = "",
-        limit: int = 100,
-        offset: int = 0,
-    ) -> tuple[list[OperationLog], int]:
-        self.flush()
+    ) -> tuple[str, list[object]]:
+        """构建操作日志的参数化查询条件。关键词同时检索操作、对象、详情及用户名。"""
         where: list[str] = []
         params: list[object] = []
         if start_ts:
@@ -735,6 +791,22 @@ class EmsDatabase:
             params.extend([kw, kw, kw, kw])
 
         where_sql = (" WHERE " + " AND ".join(where)) if where else ""
+        return where_sql, params
+
+    def query_operation_logs(
+        self,
+        start_ts: str = "",
+        end_ts: str = "",
+        username: str = "",
+        module: str = "",
+        result: str = "",
+        keyword: str = "",
+        limit: int = 100,
+        offset: int = 0,
+    ) -> tuple[list[OperationLog], int]:
+        """读取一页操作审计记录，并返回相同筛选条件下的总条数。"""
+        self._wait_for_writes()
+        where_sql, params = self._operation_filter(start_ts, end_ts, username, module, result, keyword)
         with self._lock:
             total = int(
                 self._conn.execute(
@@ -763,14 +835,15 @@ class EmsDatabase:
             return items, total
 
     def clear_operation_logs(self) -> int:
-        self.flush()
-        with self._lock:
+        """清空全部操作日志，返回删除条数。清空操作本身由调用方在成功后另记一条。"""
+        self.flush(timeout=None)
+        with self._lock, self._conn:
             cur = self._conn.execute("DELETE FROM operation_logs")
-            self._conn.commit()
             return int(cur.rowcount)
 
     def list_distinct_op_users(self) -> list[str]:
-        self.flush()
+        """从历史审计记录生成用户筛选项，包含已删除账号留下的记录。"""
+        self._wait_for_writes()
         with self._lock:
             rows = self._conn.execute(
                 "SELECT DISTINCT username FROM operation_logs ORDER BY username ASC"
@@ -778,7 +851,8 @@ class EmsDatabase:
             return [r["username"] for r in rows]
 
     def list_distinct_op_modules(self) -> list[str]:
-        self.flush()
+        """从已保存的操作日志提取模块名称，用于填充筛选框。"""
+        self._wait_for_writes()
         with self._lock:
             rows = self._conn.execute(
                 "SELECT DISTINCT module FROM operation_logs ORDER BY module ASC"
@@ -786,7 +860,8 @@ class EmsDatabase:
             return [r["module"] for r in rows]
 
     def list_distinct_sys_sources(self) -> list[str]:
-        self.flush()
+        """返回出现过的日志来源，便于按设备或系统模块查询。"""
+        self._wait_for_writes()
         with self._lock:
             rows = self._conn.execute(
                 "SELECT DISTINCT source FROM system_logs ORDER BY source ASC"
@@ -795,7 +870,8 @@ class EmsDatabase:
 
     # ==================== 统计与导出 ====================
     def get_stats(self) -> dict[str, int]:
-        self.flush()
+        """获取已提交的两类日志数、用户数和主数据库文件大小，大小不含 WAL 等附属文件。"""
+        self._wait_for_writes()
         with self._lock:
             sys_cnt = int(
                 self._conn.execute(
@@ -820,6 +896,21 @@ class EmsDatabase:
             "db_size_bytes": size_bytes,
         }
 
+    def _export_rows(self, sql: str, params: list[object]) -> Iterator[sqlite3.Row]:
+        """单条查询提供一致的导出快照，不受 UI 分页或并发新增日志影响。"""
+        if not self.flush():
+            raise TimeoutError("等待日志写入超时")
+        # 每个 :memory: 连接都有独立数据，所以内存库必须在原连接上读取。
+        if str(self.db_path) == ":memory:":
+            with self._lock:
+                yield from self._conn.execute(sql, params)
+            return
+        # 文件库使用独立的只读连接。迭代大量记录时不会长期占用界面所用连接的锁。
+        uri = self.db_path.resolve().as_uri() + "?mode=ro"
+        with closing(sqlite3.connect(uri, uri=True, timeout=10)) as reader:
+            reader.row_factory = sqlite3.Row
+            yield from reader.execute(sql, params)
+
     def export_operation_logs_csv(
         self,
         filepath: str | Path,
@@ -830,31 +921,18 @@ class EmsDatabase:
         result: str = "",
         keyword: str = "",
     ) -> int:
-        rows, _ = self.query_operation_logs(
-            start_ts=start_ts,
-            end_ts=end_ts,
-            username=username,
-            module=module,
-            result=result,
-            keyword=keyword,
-            limit=100_000,
-            offset=0,
+        """逐行导出全部匹配的操作日志，角色名称使用和界面相同的中文映射。"""
+        where, params = self._operation_filter(start_ts, end_ts, username, module, result, keyword)
+        rows = self._export_rows(
+            "SELECT id, ts, username, role, module, action, target, detail, result "
+            f"FROM operation_logs{where} ORDER BY id DESC", params,
         )
         return self._write_csv(
             filepath,
             ["ID", "时间", "用户名", "角色", "模块", "操作", "对象", "详情", "结果"],
             (
-                [
-                    r.id,
-                    r.ts,
-                    r.username,
-                    ROLE_LABELS.get(r.role, r.role),
-                    r.module,
-                    r.action,
-                    r.target,
-                    r.detail,
-                    r.result,
-                ]
+                [r["id"], r["ts"], r["username"], ROLE_LABELS.get(r["role"], r["role"]),
+                 r["module"], r["action"], r["target"], r["detail"], r["result"]]
                 for r in rows
             ),
         )
@@ -868,32 +946,38 @@ class EmsDatabase:
         source: str = "",
         keyword: str = "",
     ) -> int:
-        rows, _ = self.query_system_logs(
-            start_ts=start_ts,
-            end_ts=end_ts,
-            level=level,
-            source=source,
-            keyword=keyword,
-            limit=100_000,
-            offset=0,
+        """导出符合条件的全部系统日志，记录顺序与界面一致，返回不含表头的条数。"""
+        where, params = self._system_filter(start_ts, end_ts, level, source, keyword)
+        rows = self._export_rows(
+            f"SELECT id, ts, level, source, message FROM system_logs{where} ORDER BY id DESC", params,
         )
         return self._write_csv(
-            filepath,
-            ["ID", "时间", "级别", "来源", "内容"],
-            ([r.id, r.ts, r.level, r.source, r.message] for r in rows),
+            filepath, ["ID", "时间", "级别", "来源", "内容"], (list(row) for row in rows),
         )
 
-    @staticmethod
     def _write_csv(
-        filepath: str | Path, headers: list[str], rows: Iterable[list[object]]
+        self, filepath: str | Path, headers: list[str], rows: Iterable[list[object]]
     ) -> int:
+        """消费行迭代器，写入带 UTF-8 签名的 CSV。写完并关闭临时文件后再替换目标。"""
         count = 0
         path = Path(filepath)
+        # 先解析符号链接，防止误选运行库或 WAL、共享内存文件作为导出目标。
+        if path.resolve() in {Path(str(self.db_path.resolve()) + suffix) for suffix in ("", "-wal", "-shm")}:
+            raise ValueError("不能将日志导出到运行中的数据库文件")
         path.parent.mkdir(parents=True, exist_ok=True)
-        with open(path, "w", newline="", encoding="utf-8-sig") as f:
-            writer = csv.writer(f)
-            writer.writerow(headers)
-            for row in rows:
-                writer.writerow(row)
-                count += 1
+        # 仅在导出完整成功后替换目标，磁盘错误不会破坏上一次导出。
+        # 临时文件与目标保存在同一目录，避免 os.replace 跨文件系统失败。
+        tmp = tempfile.NamedTemporaryFile(
+            mode="w", dir=path.parent, newline="", encoding="utf-8-sig", delete=False,
+        )
+        try:
+            with tmp:
+                writer = csv.writer(tmp)
+                writer.writerow(headers)
+                for row in rows:
+                    writer.writerow(row)
+                    count += 1
+            os.replace(tmp.name, path)
+        finally:
+            Path(tmp.name).unlink(missing_ok=True)
         return count

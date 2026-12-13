@@ -3,6 +3,7 @@ requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
 
 [project]
+# 安装元数据声明支持的 Python 和依赖范围。固定版本的环境清单见 requirements.txt。
 name = "taiqu-ems-hmi"
 version = "0.1.0"
 description = "台区储能 EMS 监控 HMI（PySide6）"
@@ -15,11 +16,14 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# 模拟运行只需基本依赖。使用物理串口或伪终端测试时安装 hardware，做类型检查时安装 dev。
 hardware = ["pyserial>=3.5"]
 dev = ["basedpyright>=1.28"]
 
 [project.gui-scripts]
-ems-hmi = "app.hmi:main"
+# 安装后生成的桌面入口与仓库根目录的 main.py 共用同一启动流程。
+ems-hmi = "app.ui.hmi:main"
 
 [tool.setuptools.packages.find]
+# 自定义 Qt 控件和协议模块都在这两个包内。新增顶层运行包时同步更新发现范围。
 include = ["app*", "protocols*"]

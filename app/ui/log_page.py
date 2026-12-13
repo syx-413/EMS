@@ -3,10 +3,11 @@
 
 from __future__ import annotations
 
+import sqlite3
 from pathlib import Path
 from typing import Callable, Optional
 
-from PySide6.QtCore import QDateTime, Qt, QThread, Signal
+from PySide6.QtCore import QDateTime, Qt, QThread
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -28,7 +29,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .db import (
+from ..storage.db import (
     LEVEL_ALARM,
     LEVEL_ERROR,
     LEVEL_INFO,
@@ -43,10 +44,12 @@ PAGE_SIZES = (50, 100, 200)
 
 
 def _t():
+    """在渲染时获取当前主题，让切换主题后的新单元格使用新配色。"""
     return current_theme()
 
 
 def _format_size(num_bytes: int) -> str:
+    """按 1024 进位将数据库字节数显示为 B、KB 或 MB。"""
     if num_bytes < 1024:
         return f"{num_bytes} B"
     if num_bytes < 1024 * 1024:
@@ -55,22 +58,21 @@ def _format_size(num_bytes: int) -> str:
 
 
 class _AsyncExportThread(QThread):
-    """后台导出 CSV，"""
+    """在后台完成导出。UI 收到 QThread.finished 后才释放线程。"""
 
-    finished_ok = Signal(int, str)
-    failed = Signal(str)
-
-    def __init__(self, fn: Callable[[], int], path: str, parent=None):
+    def __init__(self, fn: Callable[[], int], parent=None):
+        """保存无参数的导出任务，约定其返回值为导出的记录数。"""
         super().__init__(parent)
         self._fn = fn
-        self._path = path
+        self.count = 0
+        self.error = ""
 
     def run(self) -> None:
+        """在线程内记录行数或错误信息，留给界面线程展示。"""
         try:
-            cnt = self._fn()
-            self.finished_ok.emit(cnt, self._path)
+            self.count = self._fn()
         except Exception as exc:
-            self.failed.emit(str(exc))
+            self.error = str(exc) or type(exc).__name__
 
 
 class LogManagePage(QWidget):
@@ -83,16 +85,20 @@ class LogManagePage(QWidget):
         default_export_dir: Path,
         parent=None,
     ):
+        """注入数据库、当前用户查询函数和导出目录，分别维护两类日志的页码。"""
         super().__init__(parent)
         self.db = db
         self._get_user = get_user
         self._export_dir = default_export_dir
 
+        # 数据库偏移量按从 0 开始的页码计算，展示给用户时再加 1。
         self._op_page = 0
         self._op_total = 0
         self._sys_page = 0
         self._sys_total = 0
+        # 保留每个工作线程的引用，关窗时还需等它们全部结束才能关闭数据库。
         self._export_workers: list[_AsyncExportThread] = []
+        self._closing = False
 
         self.setObjectName("pageLogs")
 
@@ -128,6 +134,7 @@ class LogManagePage(QWidget):
 
     # ==================== Tab 1: 操作日志 ====================
     def _build_op_tab(self) -> QWidget:
+        """构建操作审计的筛选栏、明细表格和翻页控件。"""
         tab = QWidget(self)
         vl = QVBoxLayout(tab)
         vl.setContentsMargins(10, 10, 10, 10)
@@ -240,6 +247,7 @@ class LogManagePage(QWidget):
 
     # ==================== Tab 2: 系统与告警日志 ====================
     def _build_sys_tab(self) -> QWidget:
+        """构建系统与告警日志共用的查询页，支持按级别、来源和时间筛选。"""
         tab = QWidget(self)
         vl = QVBoxLayout(tab)
         vl.setContentsMargins(10, 10, 10, 10)
@@ -345,11 +353,13 @@ class LogManagePage(QWidget):
 
     # ==================== 权限与刷新 ====================
     def apply_role(self, role: str) -> None:
+        """按当前角色显示清空按钮，执行清空时仍须复核管理员权限。"""
         is_admin = role == "admin"
         self.op_btn_clear.setVisible(is_admin)
         self.sys_btn_clear.setVisible(is_admin)
 
     def apply_theme(self) -> None:
+        """更新标题颜色并重建两张表中单独设置过前景色的单元格。"""
         th = _t()
         self.lbl_title.setStyleSheet(
             f"color:{th.accent};font-size:16px;font-weight:bold;"
@@ -359,6 +369,7 @@ class LogManagePage(QWidget):
         self._load_sys_logs()
 
     def refresh(self) -> None:
+        """同步筛选选项、两页查询结果和数据库状态。"""
         self._sync_filter_choices()
         self._load_op_logs()
         self._load_sys_logs()
@@ -373,7 +384,9 @@ class LogManagePage(QWidget):
         self.refresh()
 
     def _sync_filter_choices(self) -> None:
+        """从已入库的记录提取筛选项，尽量保留已有选择。"""
         def _refill(combo: QComboBox, items: list[str]) -> None:
+            """填充时暂时屏蔽信号，原选项消失后回到“全部”。"""
             cur = combo.currentText()
             combo.blockSignals(True)
             combo.clear()
@@ -389,7 +402,12 @@ class LogManagePage(QWidget):
         _refill(self.sys_source, self.db.list_distinct_sys_sources())
 
     def _refresh_stats(self) -> None:
+        """显示数据库占用和条数，写入有误时优先提示记录可能不完整。"""
         st = self.db.get_stats()
+        if self.db.write_error:
+            self.lbl_db_info.setStyleSheet(f"color:{_t().red};font-size:12px;")
+            self.lbl_db_info.setText(f"部分日志写入失败，当前仅展示已保存的记录。{self.db.write_error}")
+            return
         mode_txt = "异步批量写入" if self.db.async_write else "同步写入"
         self.lbl_db_info.setText(
             f"SQLite 数据库：{self.db.db_path}（{mode_txt}）  |  "
@@ -406,47 +424,69 @@ class LogManagePage(QWidget):
         path: str,
         fn: Callable[[], int],
     ) -> None:
+        """在后台执行导出与审计，任务结束后由界面线程恢复按钮。"""
+        if self._closing:
+            return
         btn.setEnabled(False)
         btn.setText("导出中...")
-        worker = _AsyncExportThread(fn, path, parent=self)
+        # 切换账号可能发生在文件写入期间。此处固定发起人，后台任务不可再读取登录控件。
+        user = self._get_user()
+
+        def export() -> int:
+            """以发起人的身份记录成功或失败，保留异常供线程入口统一处理。"""
+            try:
+                count = fn()
+            except Exception as exc:
+                if user:
+                    self.db.add_operation_log(
+                        user.username, user.role, "日志管理", action_name, Path(path).name,
+                        f"导出{kind_label}失败：{exc}", "失败",
+                    )
+                raise
+            if user:
+                self.db.add_operation_log(
+                    user.username, user.role, "日志管理", action_name, Path(path).name,
+                    f"导出 {count} 条{kind_label}至 {path}", "成功",
+                )
+            return count
+
+        worker = _AsyncExportThread(export, parent=self)
         self._export_workers.append(worker)
 
-        def _cleanup() -> None:
+        def completed() -> None:
+            """收到线程结束信号后释放对象，关窗或切换用户时不显示结果。"""
+            self._export_workers.remove(worker)
+            worker.deleteLater()
+            if self._closing:
+                return
             btn.setEnabled(True)
             btn.setText("导出 CSV")
-            if worker in self._export_workers:
-                self._export_workers.remove(worker)
-            worker.deleteLater()
-
-        def _on_ok(cnt: int, out_path: str) -> None:
-            _cleanup()
-            u = self._get_user()
-            if u:
-                self.db.add_operation_log(
-                    u.username,
-                    u.role,
-                    "日志管理",
-                    action_name,
-                    Path(out_path).name,
-                    f"导出 {cnt} 条{kind_label}至 {out_path}",
-                    "成功",
+            # 即使新用户有导出权限，也不向其展示前一位用户的文件路径。
+            if user != self._get_user():
+                return
+            if worker.error:
+                QMessageBox.warning(self, "导出失败", f"导出{kind_label}失败：\n{worker.error}")
+            else:
+                QMessageBox.information(
+                    self, "导出完成", f"已导出 {worker.count} 条{kind_label}至：\n{path}"
                 )
-            QMessageBox.information(
-                self, "导出完成", f"已导出 {cnt} 条{kind_label}至：\n{out_path}"
-            )
-            self.refresh()
+            if not self._closing:
+                self.refresh()
 
-        def _on_err(err: str) -> None:
-            _cleanup()
-            QMessageBox.warning(self, "导出失败", f"导出{kind_label}失败：\n{err}")
-
-        worker.finished_ok.connect(_on_ok)
-        worker.failed.connect(_on_err)
+        worker.finished.connect(completed)
         worker.start()
+
+    def finish_exports(self) -> None:
+        """关闭窗口前等候导出和对应审计日志完成，不再打开完成弹窗。"""
+        self._closing = True
+        for worker in tuple(self._export_workers):
+            worker.wait()
 
     # ==================== 操作日志查询/导出/清理 ====================
     def _op_filters(self) -> dict[str, str]:
+        """将操作页控件转为查询与导出共用的条件，空字符串表示不限。"""
         return {
+            # 时间字符串须与数据库中的时间戳格式一致，便于按先后顺序比较。
             "start_ts": self.op_start.dateTime().toString("yyyy-MM-dd HH:mm:ss")
             if self.op_use_time.isChecked()
             else "",
@@ -466,11 +506,13 @@ class LogManagePage(QWidget):
         }
 
     def _op_search(self) -> None:
+        """从第一页应用新条件，同时更新数据库统计。"""
         self._op_page = 0
         self._load_op_logs()
         self._refresh_stats()
 
     def _op_reset(self) -> None:
+        """清除操作筛选并关闭时间限制，保留可再次勾选的默认日期。"""
         self.op_use_time.setChecked(False)
         self.op_start.setDateTime(QDateTime.currentDateTime().addDays(-7))
         self.op_end.setDateTime(QDateTime.currentDateTime().addSecs(3600))
@@ -481,12 +523,14 @@ class LogManagePage(QWidget):
         self._op_search()
 
     def _op_turn(self, delta: int) -> None:
+        """按页偏移并限制在上次查询得到的有效页码内。"""
         size = int(self.op_size.currentData() or 100)
         max_page = max(0, (self._op_total - 1) // size)
         self._op_page = max(0, min(max_page, self._op_page + delta))
         self._load_op_logs()
 
     def _load_op_logs(self) -> None:
+        """读取并渲染一页操作记录，按模块和执行结果着色。"""
         size = int(self.op_size.currentData() or 100)
         f = self._op_filters()
         rows, total = self.db.query_operation_logs(
@@ -494,8 +538,10 @@ class LogManagePage(QWidget):
         )
         self._op_total = total
         pages = max(1, (total + size - 1) // size)
+        # 清空记录或改变分页大小后，旧页码可能越界，需按新的末页偏移量重新查一次。
         if self._op_page >= pages:
             self._op_page = pages - 1
+            rows, _ = self.db.query_operation_logs(**f, limit=size, offset=self._op_page * size)
         self.op_lbl_page.setText(
             f"共 {total} 条记录  |  第 {self._op_page + 1} / {pages} 页"
         )
@@ -515,6 +561,7 @@ class LogManagePage(QWidget):
                 item.detail,
                 item.result,
             ]
+            # 调整表头时同步修改 vals 和下面的列索引，否则会给错误的列着色。
             for c_idx, txt in enumerate(vals):
                 cell = QTableWidgetItem(txt)
                 if c_idx == 8:
@@ -529,12 +576,14 @@ class LogManagePage(QWidget):
                 self.op_table.setItem(r_idx, c_idx, cell)
 
     def _op_export(self) -> None:
+        """导出符合条件的全部操作记录，翻页参数只用于界面查询。"""
         default_name = str(self._export_dir / "ems_operation_logs.csv")
         path, _ = QFileDialog.getSaveFileName(
             self, "导出操作日志为 CSV", default_name, "CSV 文件 (*.csv)"
         )
         if not path:
             return
+        # 先在主线程取值，后台任务只使用普通字典，不跨线程访问 Qt 控件。
         filters = self._op_filters()
         self._start_async_export(
             self.op_btn_export,
@@ -545,6 +594,7 @@ class LogManagePage(QWidget):
         )
 
     def _op_clear(self) -> None:
+        """管理员确认后清空整张操作日志表，当前筛选条件不限制删除范围。"""
         u = self._get_user()
         if not u or not u.is_admin:
             QMessageBox.warning(self, "权限不足", "仅管理员可清空数据库日志。")
@@ -558,7 +608,11 @@ class LogManagePage(QWidget):
         )
         if ans != QMessageBox.StandardButton.Yes:
             return
-        removed = self.db.clear_operation_logs()
+        try:
+            removed = self.db.clear_operation_logs()
+        except sqlite3.Error as exc:
+            QMessageBox.warning(self, "清空操作日志失败", str(exc))
+            return
         # 保留本次清空操作本身的审计记录
         self.db.add_operation_log(
             u.username,
@@ -573,6 +627,7 @@ class LogManagePage(QWidget):
 
     # ==================== 系统日志查询/导出/清理 ====================
     def _sys_filters(self) -> dict[str, str]:
+        """提取系统日志筛选条件，只有勾选时间范围时才传递起止时间。"""
         return {
             "start_ts": self.sys_start.dateTime().toString("yyyy-MM-dd HH:mm:ss")
             if self.sys_use_time.isChecked()
@@ -590,11 +645,13 @@ class LogManagePage(QWidget):
         }
 
     def _sys_search(self) -> None:
+        """更改系统查询条件后回到第一页并刷新统计。"""
         self._sys_page = 0
         self._load_sys_logs()
         self._refresh_stats()
 
     def _sys_reset(self) -> None:
+        """取消时间、级别、来源和关键字限制，重新加载系统日志。"""
         self.sys_use_time.setChecked(False)
         self.sys_start.setDateTime(QDateTime.currentDateTime().addDays(-7))
         self.sys_end.setDateTime(QDateTime.currentDateTime().addSecs(3600))
@@ -604,12 +661,14 @@ class LogManagePage(QWidget):
         self._sys_search()
 
     def _sys_turn(self, delta: int) -> None:
+        """约束系统日志的目标页码，空结果也保留第 1 页。"""
         size = int(self.sys_size.currentData() or 100)
         max_page = max(0, (self._sys_total - 1) // size)
         self._sys_page = max(0, min(max_page, self._sys_page + delta))
         self._load_sys_logs()
 
     def _load_sys_logs(self) -> None:
+        """显示当前页并突出告警与错误信息，未知级别沿用正文颜色。"""
         size = int(self.sys_size.currentData() or 100)
         f = self._sys_filters()
         rows, total = self.db.query_system_logs(
@@ -617,8 +676,10 @@ class LogManagePage(QWidget):
         )
         self._sys_total = total
         pages = max(1, (total + size - 1) // size)
+        # 记录总数可能已减少，沿用原偏移量会把仍有记录的末页显示为空。
         if self._sys_page >= pages:
             self._sys_page = pages - 1
+            rows, _ = self.db.query_system_logs(**f, limit=size, offset=self._sys_page * size)
         self.sys_lbl_page.setText(
             f"共 {total} 条记录  |  第 {self._sys_page + 1} / {pages} 页"
         )
@@ -646,6 +707,7 @@ class LogManagePage(QWidget):
                 self.sys_table.setItem(r_idx, c_idx, cell)
 
     def _sys_export(self) -> None:
+        """在界面线程读取筛选条件，后台导出所有匹配的系统与告警记录。"""
         default_name = str(self._export_dir / "ems_system_logs.csv")
         path, _ = QFileDialog.getSaveFileName(
             self, "导出系统日志为 CSV", default_name, "CSV 文件 (*.csv)"
@@ -662,6 +724,7 @@ class LogManagePage(QWidget):
         )
 
     def _sys_clear(self) -> None:
+        """复核管理员身份并确认全表清空，随后在操作日志中留下记录。"""
         u = self._get_user()
         if not u or not u.is_admin:
             QMessageBox.warning(self, "权限不足", "仅管理员可清空数据库日志。")
@@ -675,7 +738,11 @@ class LogManagePage(QWidget):
         )
         if ans != QMessageBox.StandardButton.Yes:
             return
-        removed = self.db.clear_system_logs()
+        try:
+            removed = self.db.clear_system_logs()
+        except sqlite3.Error as exc:
+            QMessageBox.warning(self, "清空系统日志失败", str(exc))
+            return
         self.db.add_operation_log(
             u.username,
             u.role,
