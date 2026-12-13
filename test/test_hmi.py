@@ -224,6 +224,25 @@ class HmiTests(unittest.TestCase):
         replacement.settings_page.bms_sim.click()
         self.assertFalse(replacement.w["bmsRun"].isHidden())
 
+    def test_serial_actions(self):
+        w = self.window
+        w._goto(8)
+        p = w.settings_page
+        for name, box in (("CMS", p.cms_box), ("BMS", p.bms_box), ("PCS", p.pcs_box)):
+            self.assertEqual([b.text() for b in box.findChildren(QPushButton)],
+                             ["恢复默认", "测试连接", "断开连接", f"保存 {name} 配置"])
+        self.assertFalse(p.bms_test_btn.isEnabled())
+        self.assertFalse(p.bms_disconnect_btn.isEnabled())
+        p.bms_port_combo.setCurrentText("COM7")
+        p.bms_defaults_btn.click()
+        self.assertEqual(p.bms_port_combo.currentText(), "")
+        port = w.cms_config.port
+        p.port_combo.setCurrentText("COM8")
+        p.disconnect_btn.click()
+        self.assertFalse(w.cms_config.collecting)
+        self.assertEqual(w.cms_config.port, port)
+        self.assertFalse(p.collecting_check.isChecked())
+
     def test_settings_simulation_drafts_use_existing_conflict_checks(self):
         w = self.window
         p = w.settings_page

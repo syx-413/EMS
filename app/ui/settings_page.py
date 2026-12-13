@@ -37,6 +37,16 @@ def _actions(*buttons: QPushButton) -> QHBoxLayout:
     return row
 
 
+def _serial_actions(form: QFormLayout, device: str) -> tuple[QPushButton, QPushButton, QPushButton, QPushButton]:
+    defaults = QPushButton("恢复默认")
+    test = QPushButton("测试连接")
+    disconnect = QPushButton("断开连接")
+    save = QPushButton(f"保存 {device} 配置")
+    save.setObjectName("btnPrimary")
+    form.addRow(_actions(defaults, test, disconnect, save))
+    return defaults, test, disconnect, save
+
+
 def _hint(text: str) -> QLabel:
     label = QLabel(text)
     label.setTextFormat(Qt.TextFormat.PlainText)
@@ -83,6 +93,7 @@ class SettingsPage(QWidget):
     test_requested = Signal(object)
     pcs_apply_requested = Signal(object)
     pcs_test_requested = Signal(object)
+    cms_disconnect_requested = Signal()
     pcs_disconnect_requested = Signal()
     bms_apply_requested = Signal(object)
     theme_requested = Signal(str)
@@ -172,14 +183,11 @@ class SettingsPage(QWidget):
         cms.addRow("协议参数", QLabel("Modbus RTU  /  8N1  /  从站 1  /  03H"))
         self.timeout_spin, self.interval_spin = _timing(cms)
         self.simulate_check = QCheckBox("使用模拟数据源（无需真实 CMS）")
-        self.collecting_check = QCheckBox("保存配置后立即启动 CMS 采集")
+        self.collecting_check = QCheckBox("启用 CMS 通信采集")
         cms.addRow("数据源", self.simulate_check)
         cms.addRow("采集状态", self.collecting_check)
-        self.defaults_btn = QPushButton("恢复默认")
-        self.test_btn = QPushButton("测试连接")
-        self.save_btn = QPushButton("保存并应用")
-        self.save_btn.setObjectName("btnPrimary")
-        cms.addRow(_actions(self.defaults_btn, self.test_btn, self.save_btn))
+        self.defaults_btn, self.test_btn, self.disconnect_btn, self.save_btn = _serial_actions(cms, "CMS")
+        self.disconnect_btn.clicked.connect(self.cms_disconnect_requested.emit)
         self.defaults_btn.clicked.connect(self._on_defaults)
         self.test_btn.clicked.connect(self._on_test)
         self.save_btn.clicked.connect(self._on_save)
@@ -190,10 +198,13 @@ class SettingsPage(QWidget):
         bms.addRow("波特率", self.bms_baud_combo)
         self.bms_timeout_spin, self.bms_interval_spin = _timing(bms)
         bms.addRow(_hint("BMS 通信协议尚未接入。此处仅保存串口参数，不占用串口，也不会启动采集。"))
-        self.bms_save_btn = QPushButton("保存 BMS 预设")
-        self.bms_save_btn.setObjectName("btnPrimary")
+        (self.bms_defaults_btn, self.bms_test_btn, self.bms_disconnect_btn,
+         self.bms_save_btn) = _serial_actions(bms, "BMS")
+        for button in (self.bms_test_btn, self.bms_disconnect_btn):
+            button.setEnabled(False)
+            button.setToolTip("BMS 通信协议尚未接入")
+        self.bms_defaults_btn.clicked.connect(self._on_bms_defaults)
         self.bms_save_btn.clicked.connect(self._on_bms_save)
-        bms.addRow(_actions(self.bms_save_btn))
 
         pcs = _form(self.pcs_box)
         pcs.addRow("串口", self.pcs_port_combo)
@@ -202,17 +213,12 @@ class SettingsPage(QWidget):
         self.pcs_collecting_check = QCheckBox("启用 PCS 通信采集")
         pcs.addRow("采集状态", self.pcs_collecting_check)
         pcs.addRow(_hint("采集开启时，PCS 页只显示串口读数。停采后切回本地仿真。"))
-        self.pcs_defaults_btn = QPushButton("恢复默认")
-        self.pcs_test_btn = QPushButton("测试连接")
-        self.pcs_disconnect_btn = QPushButton("断开连接")
-        self.pcs_save_btn = QPushButton("保存 PCS 配置")
-        self.pcs_save_btn.setObjectName("btnPrimary")
+        (self.pcs_defaults_btn, self.pcs_test_btn, self.pcs_disconnect_btn,
+         self.pcs_save_btn) = _serial_actions(pcs, "PCS")
         self.pcs_defaults_btn.clicked.connect(self._on_pcs_defaults)
         self.pcs_test_btn.clicked.connect(self._on_pcs_test)
         self.pcs_disconnect_btn.clicked.connect(self.pcs_disconnect_requested.emit)
         self.pcs_save_btn.clicked.connect(self._on_pcs_save)
-        pcs.addRow(_actions(self.pcs_defaults_btn, self.pcs_test_btn,
-                             self.pcs_disconnect_btn, self.pcs_save_btn))
 
         ports = QGroupBox("可用串口")
         listing = QVBoxLayout(ports)
@@ -497,18 +503,24 @@ class SettingsPage(QWidget):
     def _on_defaults(self) -> None:
         """把默认值填入 CMS 表单，不立即写回数据库。"""
         self._pin_config(CmsConfig())
-        self.show_status("已恢复默认值；点击「保存并应用」后生效。", "warn")
+        self.show_status("已恢复默认值；点击「保存 CMS 配置」后生效。", "warn")
+
+    def _pin_bms_config(self, bms: BmsConfig) -> None:
+        self.bms_port_combo.setCurrentText(bms.port)
+        self.bms_baud_combo.setCurrentText(str(bms.baudrate) if bms.baudrate else "")
+        self.bms_timeout_spin.setValue(bms.timeout_s)
+        self.bms_interval_spin.setValue(bms.interval_ms)
+
+    def _on_bms_defaults(self) -> None:
+        self._pin_bms_config(BmsConfig())
+        self.show_status("已恢复 BMS 默认值，请填写串口和波特率后点击「保存 BMS 配置」。", "warn")
 
     def refresh(self) -> None:
         """离开系统配置再返回时，按当前生效的配置刷新。"""
         self.theme_combo.setCurrentIndex(self.theme_combo.findData(current_theme().key))
         self._pin_config(self._get_config())
         self._pin_pcs_config(self._get_pcs_config())
-        bms = self._get_bms_config()
-        self.bms_port_combo.setCurrentText(bms.port)
-        self.bms_baud_combo.setCurrentText(str(bms.baudrate) if bms.baudrate else "")
-        self.bms_timeout_spin.setValue(bms.timeout_s)
-        self.bms_interval_spin.setValue(bms.interval_ms)
+        self._pin_bms_config(self._get_bms_config())
         self._refresh_ports()
         self._source_summary()
         self.update_device_summary()

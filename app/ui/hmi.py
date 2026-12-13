@@ -439,6 +439,7 @@ class HmiWindow(QMainWindow):
         self.settings_page.test_requested.connect(self._on_cms_test_requested)
         self.settings_page.pcs_apply_requested.connect(self._on_pcs_settings_applied)
         self.settings_page.pcs_test_requested.connect(self._on_pcs_test_requested)
+        self.settings_page.cms_disconnect_requested.connect(self._on_cms_disconnect_requested)
         self.settings_page.pcs_disconnect_requested.connect(self._on_pcs_disconnect_requested)
 
         nav8 = QPushButton("系统配置", self.w["header"])
@@ -1225,6 +1226,16 @@ class HmiWindow(QMainWindow):
         self.core.log(f"PCS 配置已更新：{detail}", source="PCS")
         self._log_op("系统配置", "保存PCS通信配置", "PCS", detail)
         self.settings_page.show_status(f"PCS 配置已保存：{detail}。", "ok")
+
+    def _on_cms_disconnect_requested(self) -> None:
+        if not self._require_admin("断开CMS连接", "CMS"):
+            return
+        if not self._commit_cms_config(replace(self.cms_config, collecting=False)):
+            return
+        self.settings_page.collecting_check.setChecked(False)
+        self.core.log("CMS 停止采集请求已提交", source="CMS")
+        self._log_op("系统配置", "断开CMS连接", "CMS", "已请求停止采集")
+        self.settings_page.show_status("已请求停止 CMS 采集。配置已保留，重新启用采集并保存即可连接。", "ok")
 
     def _on_pcs_disconnect_requested(self) -> None:
         """只关闭 PCS 采集，保留端口和时间参数，实际端口由后台线程释放。"""
