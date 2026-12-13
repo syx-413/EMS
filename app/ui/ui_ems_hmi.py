@@ -21,10 +21,10 @@ from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QCursor,
     QPalette, QPixmap, QRadialGradient, QTransform)
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QDoubleSpinBox,
     QFrame, QGridLayout, QGroupBox, QHBoxLayout,
-    QHeaderView, QLabel, QLineEdit, QMainWindow,
-    QProgressBar, QPushButton, QRadioButton, QSizePolicy,
-    QSlider, QSpacerItem, QStackedWidget, QTableWidget,
-    QTableWidgetItem, QTextEdit, QVBoxLayout, QWidget)
+    QHeaderView, QLabel, QMainWindow, QProgressBar,
+    QPushButton, QRadioButton, QSizePolicy, QSlider,
+    QSpacerItem, QStackedWidget, QTableWidget, QTableWidgetItem,
+    QTextEdit, QVBoxLayout, QWidget)
 
 from app.ui.hmi_widgets import (DualTrendChart, Led, WiringDiagram)
 
@@ -1003,40 +1003,16 @@ class Ui_MainWindow(object):
 
         self.cms_ctrl = QHBoxLayout()
         self.cms_ctrl.setObjectName(u"cms_ctrl")
-        self.cms_sim = QCheckBox(self.pageCMS)
-        self.cms_sim.setObjectName(u"cms_sim")
-        self.cms_sim.setChecked(True)
+        self.cms_source = QLabel(self.pageCMS)
+        self.cms_source.setObjectName(u"cms_source")
 
-        self.cms_ctrl.addWidget(self.cms_sim)
-
-        self.lbl_cms_port = QLabel(self.pageCMS)
-        self.lbl_cms_port.setObjectName(u"lbl_cms_port")
-
-        self.cms_ctrl.addWidget(self.lbl_cms_port)
-
-        self.cms_port = QLineEdit(self.pageCMS)
-        self.cms_port.setObjectName(u"cms_port")
-        self.cms_port.setMinimumWidth(90)
-        self.cms_port.setMaximumWidth(90)
-        self.cms_port.setEnabled(False)
-
-        self.cms_ctrl.addWidget(self.cms_port)
-
-        self.cms_baud = QLabel(self.pageCMS)
-        self.cms_baud.setObjectName(u"cms_baud")
-
-        self.cms_ctrl.addWidget(self.cms_baud)
+        self.cms_ctrl.addWidget(self.cms_source)
 
         self.cms_btn = QPushButton(self.pageCMS)
         self.cms_btn.setObjectName(u"cms_btn")
         self.cms_btn.setEnabled(False)
 
         self.cms_ctrl.addWidget(self.cms_btn)
-
-        self.cms_config_btn = QPushButton(self.pageCMS)
-        self.cms_config_btn.setObjectName(u"cms_config_btn")
-
-        self.cms_ctrl.addWidget(self.cms_config_btn)
 
         self.cms_stat = QLabel(self.pageCMS)
         self.cms_stat.setObjectName(u"cms_stat")
@@ -1507,11 +1483,10 @@ class Ui_MainWindow(object):
         self.stSource_gl.setSpacing(6)
         self.stSource_gl.setObjectName(u"stSource_gl")
         self.stSource_gl.setContentsMargins(9, 9, 9, 9)
-        self.st_sim = QCheckBox(self.stSource)
-        self.st_sim.setObjectName(u"st_sim")
-        self.st_sim.setChecked(True)
+        self.st_source = QLabel(self.stSource)
+        self.st_source.setObjectName(u"st_source")
 
-        self.stSource_gl.addWidget(self.st_sim, 0, 0, 1, 1)
+        self.stSource_gl.addWidget(self.st_source, 0, 0, 1, 1)
 
         self.st_sweep = QCheckBox(self.stSource)
         self.st_sweep.setObjectName(u"st_sweep")
@@ -1778,15 +1753,8 @@ class Ui_MainWindow(object):
         ___qtablewidgetitem32.setText(QCoreApplication.translate("MainWindow", u"\u62a5\u8b66\u5b9a\u4e49", None))
         ___qtablewidgetitem33 = self.cms_alarm.horizontalHeaderItem(5)
         ___qtablewidgetitem33.setText(QCoreApplication.translate("MainWindow", u"\u72b6\u6001", None))
-        self.cms_sim.setText(QCoreApplication.translate("MainWindow", u"\u6a21\u62df\u6570\u636e\u6e90", None))
-        self.lbl_cms_port.setText(QCoreApplication.translate("MainWindow", u"\u4e32\u53e3:", None))
-        self.cms_port.setText(QCoreApplication.translate("MainWindow", u"COM3", None))
-        self.cms_baud.setText(QCoreApplication.translate("MainWindow", u"115200 8N1", None))
+        self.cms_source.setText(QCoreApplication.translate("MainWindow", u"\u6570\u636e\u6e90\uff1a\u6a21\u62df\u6570\u636e", None))
         self.cms_btn.setText(QCoreApplication.translate("MainWindow", u"\u5f00\u59cb\u91c7\u96c6", None))
-        self.cms_config_btn.setText(QCoreApplication.translate("MainWindow", u"\u4e32\u53e3\u914d\u7f6e", None))
-#if QT_CONFIG(tooltip)
-        self.cms_config_btn.setToolTip(QCoreApplication.translate("MainWindow", u"\u6253\u5f00 CMS \u4e32\u53e3\u914d\u7f6e\u7a97\u53e3", None))
-#endif // QT_CONFIG(tooltip)
         self.cms_stat.setText(QCoreApplication.translate("MainWindow", u"\u91c7\u96c6: \u6210\u529f 0 / \u5931\u8d25 0", None))
         self.pageCooling_title.setText(QCoreApplication.translate("MainWindow", u"\u6db2\u51b7\u6d88\u9632  /  \u6db2\u51b7\u673a\u7ec4\u4e0e\u6d88\u9632\u7cfb\u7edf", None))
         self.cool_alarm_level.setText(QCoreApplication.translate("MainWindow", u"\u62a5\u8b66\u7b49\u7ea7  0", None))
@@ -1857,7 +1825,7 @@ class Ui_MainWindow(object):
         self.st_btn_edit.setText(QCoreApplication.translate("MainWindow", u"\u53c2\u6570\u4fee\u6539", None))
         self.st_btn_save.setText(QCoreApplication.translate("MainWindow", u"\u53c2\u6570\u4fdd\u5b58", None))
         self.stSource.setTitle(QCoreApplication.translate("MainWindow", u"\u9891\u7387\u6e90\u4e0e\u8fd0\u884c\u63a7\u5236", None))
-        self.st_sim.setText(QCoreApplication.translate("MainWindow", u"\u6a21\u62df\u9891\u7387\u6e90", None))
+        self.st_source.setText(QCoreApplication.translate("MainWindow", u"\u9891\u7387\u6e90\uff1a\u6a21\u62df", None))
         self.st_sweep.setText(QCoreApplication.translate("MainWindow", u"\u81ea\u52a8\u626b\u9891\u6f14\u793a", None))
         self.st_csv.setText(QCoreApplication.translate("MainWindow", u"\u8bb0\u5f55 CSV", None))
         self.lbl_st_sim.setText(QCoreApplication.translate("MainWindow", u"\u6a21\u62df\u9891\u7387 (Hz)", None))

@@ -310,7 +310,7 @@ class SettingsPage(QWidget):
         local = QGroupBox("本地仿真 · 切换后立即生效")
         options = _form(local)
         options.addRow(self.bms_sim, _hint("关闭后 BMS 页暂停显示模拟读数。当前没有真实 BMS 数据源。"))
-        options.addRow(self.freq_sim, _hint("与充放电策略页同步。关闭后使用 50 Hz 占位值，总览仍为本地仿真。"))
+        options.addRow(self.freq_sim, _hint("关闭后使用 50 Hz 占位值，策略页暂停扫频和频率调节。总览仍为本地仿真。"))
         layout.addWidget(local)
         layout.addStretch()
         return page
@@ -342,7 +342,7 @@ class SettingsPage(QWidget):
         self.theme_combo.setMaximumWidth(360)
         for theme in list_themes():
             self.theme_combo.addItem(theme.name, theme.key)
-        form.addRow(_hint("应用后同步更新顶部主题菜单，下次启动继续使用所选主题。"))
+        form.addRow(_hint("应用后立即切换界面主题，下次启动继续使用所选主题。"))
         apply = QPushButton("应用主题")
         apply.setObjectName("btnPrimary")
         apply.clicked.connect(lambda: self.theme_requested.emit(self.theme_combo.currentData()))
@@ -355,10 +355,6 @@ class SettingsPage(QWidget):
         layout.addWidget(box)
         layout.addStretch()
         return page
-
-    def open_serial(self, box: QGroupBox) -> None:
-        self.section_buttons[0].click()
-        self.config_tabs.setCurrentWidget(box)
 
     def _update_port_state(self) -> None:
         self.port_combo.setEnabled(self._can_control and not self.simulate_check.isChecked())

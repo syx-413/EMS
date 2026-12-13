@@ -3,11 +3,11 @@ from __future__ import annotations
 
 import time
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QAbstractItemView, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView,
-    QLabel, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
+    QLabel, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
 from .theme import current_theme
@@ -58,8 +58,6 @@ def _reading(table: QTableWidget, row: int, col: int, address: int, data: PcsDat
 class PcsMonitor(QWidget):
     """展示主控和四个单元的全部 66 个输入寄存器。"""
 
-    settings_requested = Signal()
-
     def __init__(self, parent: QWidget):
         """建立主控数据、状态与故障字、单元数据和活动故障四个区域。"""
         super().__init__(parent)
@@ -77,12 +75,8 @@ class PcsMonitor(QWidget):
         self.connection.setTextFormat(Qt.TextFormat.PlainText)
         self.connection.setWordWrap(True)
         self.count = QLabel(self)
-        settings = QPushButton("串口配置", self)
-        settings.clicked.connect(self.settings_requested)
         toolbar.addWidget(self.connection, 1)
         toolbar.addWidget(self.count)
-        toolbar.addSpacing(12)
-        toolbar.addWidget(settings)
         root.addLayout(toolbar, 0, 0, 1, 2)
 
         def panel(title: str, row: int, column: int, table: QTableWidget) -> QVBoxLayout:

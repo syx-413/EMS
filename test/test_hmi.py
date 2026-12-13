@@ -18,7 +18,7 @@ os.environ["QT_QPA_PLATFORM"] = "offscreen"
 
 from PySide6.QtCore import QCoreApplication, QEvent, Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QDialog
+from PySide6.QtWidgets import QApplication, QDialog, QPushButton
 
 from app.alarms.alarm_popup import AlarmPopupDialog
 from app.communications.bms_config import BmsConfig
@@ -29,6 +29,7 @@ from app.communications.pcs_worker import PcsPollResult
 from app.core.ems_core import MODE_AUTO, STRATEGY_FREQ
 from app.storage.db import EmsDatabase, LEVEL_ALARM
 from app.ui.auth_ui import LoginDialog
+from app.ui.theme import current_theme
 from app.ui.hmi import HmiWindow, PLAN_HOUR_CELLS, STRATEGY_SETTING
 from protocols.cms_modbus import CmsData, REQUEST_FRAME
 from protocols.libmodbus import append_crc
@@ -145,7 +146,7 @@ class HmiTests(unittest.TestCase):
         self.assertEqual(w.w["io_comm"].item(0, 1).text(), "在线")
         self.assertEqual(w.w["io_comm"].item(9, 1).text(), "在线")
 
-    def test_settings_shortcut_device_links_and_alarm_log_navigation(self):
+    def test_settings_shortcut_and_alarm_log_navigation(self):
         w = self.window
         p = w.settings_page
         w.resize(1366, 768)
@@ -159,14 +160,30 @@ class HmiTests(unittest.TestCase):
         for index, page in enumerate((p.serial_page, p.account_page, p.source_page, p.theme_page)):
             p.section_buttons[index].click()
             self.assertIs(p.sections.currentWidget(), page)
-        w._open_pcs_settings()
-        self.assertIs(p.sections.currentWidget(), p.serial_page)
-        self.assertIs(p.config_tabs.currentWidget(), p.pcs_box)
-        w.w["cms_config_btn"].click()
-        self.assertIs(p.config_tabs.currentWidget(), p.cms_box)
         w._on_alarm_view_logs(LEVEL_ALARM)
         self.assertIs(w.w["stack"].currentWidget(), w.log_page)
         self.assertTrue(w.w["navBtn7"].isChecked())
+
+    def test_configuration_controls_only_appear_in_system_settings(self):
+        w = self.window
+        self.assertIsNone(w.findChild(QPushButton, "themeBtn"))
+        actions = {action.text() for action in w.user_menu.actions()}
+        self.assertFalse(actions.intersection({"用户管理", "修改密码", "切换用户"}))
+        self.assertIn("退出登录", actions)
+        for name in ("cms_config_btn", "cms_sim", "cms_port", "st_sim"):
+            self.assertNotIn(name, w.w)
+        for name in ("pageCMS", "pagePCS"):
+            buttons = w.w[name].findChildren(QPushButton)
+            self.assertNotIn("串口配置", [button.text() for button in buttons])
+        panel = w.settings_page
+        panel.simulate_check.setChecked(False)
+        panel.port_combo.setCurrentText("COM7")
+        panel.save_btn.click()
+        self.assertIn("COM7", w.w["cms_source"].text())
+        panel.port_combo.setCurrentText("COM8")
+        w.w["cms_btn"].click()
+        self.assertTrue(w.cms_config.collecting)
+        self.assertEqual(CmsConfig.load(self.db).port, "COM7")
 
     def test_bms_presets_and_local_simulation_survive_restart_without_opening_a_port(self):
         w = self.window
@@ -188,7 +205,10 @@ class HmiTests(unittest.TestCase):
         self.assertIn("不启动采集", p.status_label.text())
         p.bms_sim.click()
         p.freq_sim.click()
-        self.assertFalse(w.w["st_sim"].isChecked())
+        self.assertIn("50 Hz", w.w["st_source"].text())
+        self.assertFalse(w.w["st_sim_slider"].isEnabled())
+        self.assertFalse(w.w["st_sweep"].isEnabled())
+        self.assertFalse(w.w["st_sweep"].isChecked())
         replacement = self.make_window()
         self.assertEqual(replacement.bms_config, BmsConfig("COM8", 38400, 1.2, 800))
         self.assertFalse(replacement.pcs_config.collecting)
@@ -196,7 +216,10 @@ class HmiTests(unittest.TestCase):
         self.assertTrue(replacement.w["bmsRun"].isHidden())
         self.assertEqual(replacement.w["io_comm"].item(1, 1).text(), "停采")
         self.assertFalse(replacement.core.source_sim)
-        replacement.w["st_sim"].click()
+        replacement.settings_page.freq_sim.click()
+        self.assertTrue(replacement.w["st_sim_slider"].isEnabled())
+        self.assertTrue(replacement.w["st_sweep"].isEnabled())
+        self.assertIn("模拟", replacement.w["st_source"].text())
         self.assertTrue(replacement.settings_page.freq_sim.isChecked())
         replacement.settings_page.bms_sim.click()
         self.assertFalse(replacement.w["bmsRun"].isHidden())
@@ -254,7 +277,7 @@ class HmiTests(unittest.TestCase):
                 self.assertEqual(self.db.get_setting("bms.port"), "")
             dialog.return_value.exec.assert_called_once()
 
-    def test_settings_theme_and_header_stay_in_sync(self):
+    def test_theme_changes_only_apply_after_successful_save(self):
         w = self.window
         p = w.settings_page
         original = p.theme_combo.currentData()
@@ -262,12 +285,14 @@ class HmiTests(unittest.TestCase):
         p.theme_combo.setCurrentIndex(p.theme_combo.findData(other))
         p.theme_apply_btn.click()
         self.assertEqual(self.db.get_setting("theme"), other)
-        self.assertTrue(w.theme_actions[other].isChecked())
-        w.theme_actions[original].trigger()
+        self.assertEqual(current_theme().key, other)
+        p.theme_combo.setCurrentIndex(p.theme_combo.findData(original))
+        p.theme_apply_btn.click()
         self.assertEqual(p.theme_combo.currentData(), original)
         with patch.object(self.db, "set_setting", side_effect=sqlite3.OperationalError("写入失败")):
-            w.theme_actions[other].trigger()
-        self.assertTrue(w.theme_actions[original].isChecked())
+            p.theme_combo.setCurrentIndex(p.theme_combo.findData(other))
+            p.theme_apply_btn.click()
+        self.assertEqual(current_theme().key, original)
         self.assertEqual(p.theme_combo.currentData(), original)
         self.assertIn("主题保存失败", p.status_label.text())
 
@@ -337,7 +362,7 @@ class HmiTests(unittest.TestCase):
         self.assertTrue(w.w["pcsSet"].isHidden())
         update(None, "超时")
         update(None, "超时")
-        w._open_pcs_settings()
+        w.w["navBtn8"].click()
         self.assertIn("PCS · 超时", w.settings_page.status_label.text())
         popup = w.alarm_popup
         assert popup is not None
@@ -485,7 +510,7 @@ class HmiTests(unittest.TestCase):
         w = self.window
         w.current_user = self.db.get_user("viewer")
         w._apply_permissions()
-        for control in ("st_csv", "cms_btn", "cms_sim", "pcs_set", "st_btn_save"):
+        for control in ("st_csv", "cms_btn", "pcs_set", "st_btn_save", "st_sweep", "st_sim_slider"):
             self.assertFalse(w.w[control].isEnabled())
         w._on_csv(True)
         self.assertFalse((self.path / "ems_data.csv").exists())
@@ -494,13 +519,13 @@ class HmiTests(unittest.TestCase):
         w.current_user = self.db.get_user("operator")
         w._apply_permissions()
         self.assertTrue(w.w["cms_btn"].isEnabled())
-        self.assertFalse(w.w["cms_sim"].isEnabled())
+        self.assertFalse(w.settings_page.cms_sim.isEnabled())
         self.assertFalse(w.settings_page.pcs_test_btn.isEnabled())
         w._on_pcs_settings_applied(PcsConfig(port="COM_TEST", collecting=True))
         self.assertEqual(w.pcs_config, PcsConfig())
-        w._on_cms_sim(False)
+        w._on_cms_settings_applied(CmsConfig(simulate=False))
         self.assertTrue(w.cms_config.simulate)
-        self.assertTrue(w.w["cms_sim"].isChecked())
+        self.assertTrue(w.settings_page.cms_sim.isChecked())
 
     # 重复启停只写一次表头并保留旧数据，打开失败后要复位按钮、释放文件并提示。
     def test_csv_recording_resumes_and_handles_file_errors(self):
@@ -595,7 +620,7 @@ class HmiTests(unittest.TestCase):
             warning.assert_called_once()
             self.assertIn("模拟磁盘已满", warning.call_args.args[2])
 
-    # 交替创建、切换主题并销毁窗口，检查菜单选中状态及 Qt 对象生命周期。
+    # 交替创建、切换主题并销毁窗口，检查配置页选中状态及 Qt 对象生命周期。
     def test_repeated_theme_switches_and_window_destruction(self):
         for theme in ("light", "dark_blue", "light", "dark_blue"):
             w = self.make_window(auto_cleanup=False)
@@ -604,6 +629,6 @@ class HmiTests(unittest.TestCase):
                 self.app.processEvents()
                 w._apply_theme(theme, persist=False)
                 self.app.processEvents()
-                self.assertTrue(w.theme_actions[theme].isChecked())
+                self.assertEqual(w.settings_page.theme_combo.currentData(), theme)
             finally:
                 self.close_window(w)

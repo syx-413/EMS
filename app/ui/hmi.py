@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Optional
 
 from PySide6.QtCore import QSignalBlocker, Qt, QTimer
-from PySide6.QtGui import QAction, QActionGroup, QKeySequence, QShortcut
+from PySide6.QtGui import QAction, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QDialog, QMainWindow, QMenu, QMessageBox,
     QPushButton, QSizePolicy,
@@ -281,8 +281,6 @@ class HmiWindow(QMainWindow):
         self.w["ov_auto"].setChecked(self.core.mode == MODE_AUTO)
         self.w["ov_manual"].setChecked(self.core.mode == MODE_MANUAL)
         self.w["pcs_set"].setValue(self.core.manual_set_kw)
-        self.w["st_sim"].setChecked(self.core.source_sim)
-        self.w["st_sweep"].setChecked(self.core.auto_sweep)
         self.w["st_sim_slider"].setValue(round(self.core.sim_hz * 100))
         self.w["io_fault"].setChecked(self.core.comm_fault)
         self.w["st_btn_save"].setText("保存参数与计划")
@@ -398,7 +396,6 @@ class HmiWindow(QMainWindow):
         # 真实 PCS 为只读 04H 采集，模拟操作只在模拟页面显示。
         self.pcs_monitor = PcsMonitor(self.w["pagePCS"])
         self.w["pagePCS_vl"].insertWidget(1, self.pcs_monitor, 1)
-        self.pcs_monitor.settings_requested.connect(self._open_pcs_settings)
         self._sync_pcs_mode()
         for name, columns in (("pcs_table", (0, 1)), ("pcs_fault", (0, 2))):
             header = self.w[name].horizontalHeader()
@@ -449,29 +446,8 @@ class HmiWindow(QMainWindow):
         nav8.setCheckable(True)
         nav8.setShortcut("Ctrl+9")
         nav8.setToolTip("串口配置、用户管理、模拟数据与主题配置（Ctrl+9）")
-        nav8.setShortcut("Ctrl+9")
         hl.insertWidget(hl.indexOf(nav7) + 1, nav8)
         self.w["navBtn8"] = nav8
-
-        # 顶栏右侧主题切换按钮（用户菜单左侧）
-        self.theme_btn = QPushButton("", self.w["header"])
-        self.theme_btn.setObjectName("themeBtn")
-        self.theme_menu = QMenu(self)
-        self.theme_group = QActionGroup(self)
-        self.theme_group.setExclusive(True)
-        self.theme_actions: dict[str, QAction] = {}
-        for th in list_themes():
-            act = QAction(th.name, self)
-            act.setCheckable(True)
-            act.setData(th.key)
-            # 通过默认参数固定本次循环的主题键，避免所有菜单项都指向最后一个主题。
-            act.triggered.connect(lambda checked=False, k=th.key: self._apply_theme(k, persist=True))
-            self.theme_group.addAction(act)
-            self.theme_menu.addAction(act)
-            self.theme_actions[th.key] = act
-        self.theme_btn.setMenu(self.theme_menu)
-        idx_clock = hl.indexOf(self.w["clock"])
-        hl.insertWidget(idx_clock, self.theme_btn)
 
         # 顶栏右侧用户信息与账号操作菜单（时钟之前）
         self.user_btn = QPushButton("", self.w["header"])
@@ -479,17 +455,10 @@ class HmiWindow(QMainWindow):
         self.user_menu = QMenu(self)
         self.act_user_info = QAction("", self)
         self.act_user_info.setEnabled(False)
-        self.act_change_pwd = QAction("修改密码", self)
-        self.act_user_mgr = QAction("用户管理", self)
-        self.act_switch_user = QAction("切换用户", self)
         self.act_fullscreen = QAction("退出全屏 (F11)", self)
         self.act_logout = QAction("退出登录", self)
         self.act_exit = QAction("退出系统", self)
         self.user_menu.addAction(self.act_user_info)
-        self.user_menu.addSeparator()
-        self.user_menu.addAction(self.act_change_pwd)
-        self.user_menu.addAction(self.act_user_mgr)
-        self.user_menu.addAction(self.act_switch_user)
         self.user_menu.addSeparator()
         self.user_menu.addAction(self.act_fullscreen)
         self.user_menu.addAction(self.act_logout)
@@ -635,7 +604,6 @@ class HmiWindow(QMainWindow):
         for i, b in enumerate(self.nav_buttons):
             # 点击信号自带 checked，页面索引用另一个默认参数固定，避免循环结束后都跳到最后一页。
             b.clicked.connect(lambda checked=False, idx=i: self._goto(idx))
-        self.w["cms_config_btn"].clicked.connect(self._open_cms_settings)
 
         # 总览页三个开关按钮分别控制接线图中三类开关位
         for key, name in (("ov_pcs_sw", "PCS 接触器 KM"),
@@ -654,7 +622,6 @@ class HmiWindow(QMainWindow):
         self.w["pcs_btn_reset"].clicked.connect(self._cmd_clear_fault)
         self.w["pcs_set"].valueChanged.connect(self._on_manual_power)
 
-        self.w["cms_sim"].stateChanged.connect(self._on_cms_sim)
         self.w["cms_btn"].clicked.connect(self._on_cms_collect)
         self.w["io_fault"].stateChanged.connect(self._on_comm_fault)
 
@@ -666,7 +633,6 @@ class HmiWindow(QMainWindow):
             self.w[key].valueChanged.connect(self._on_param)
         self.w["st_btn_edit"].clicked.connect(self._cmd_param_edit)
         self.w["st_btn_save"].clicked.connect(self._cmd_param_save)
-        self.w["st_sim"].stateChanged.connect(self._on_sim)
         self.w["st_sweep"].stateChanged.connect(self._on_sweep)
         self.w["st_csv"].stateChanged.connect(self._on_csv)
         self.w["st_sim_slider"].valueChanged.connect(self._on_sim_slider)
@@ -675,9 +641,6 @@ class HmiWindow(QMainWindow):
         self.w["st_btn_clear"].clicked.connect(self._cmd_clear_log)
 
         # 用户账号菜单
-        self.act_change_pwd.triggered.connect(self._on_change_password)
-        self.act_user_mgr.triggered.connect(self._on_manage_users)
-        self.act_switch_user.triggered.connect(self._on_switch_user)
         self.act_fullscreen.triggered.connect(self._toggle_fullscreen)
         self.act_logout.triggered.connect(self._on_logout)
         self.act_exit.triggered.connect(self._on_exit)
@@ -693,23 +656,20 @@ class HmiWindow(QMainWindow):
         "io_fault",
         "st_strategy_freq", "st_strategy_plan",
         "st_soc_max", "st_soc_min", "st_pmax", "st_dead", "st_droop",
-        "st_btn_edit", "st_btn_save",
-        "st_sim", "st_sweep", "st_sim_slider", "st_btn_clear",
+        "st_btn_edit", "st_btn_save", "st_btn_clear",
     )
 
     def _apply_permissions(self) -> None:
         """登录身份变化时同步各页面、菜单和已创建对话框的操作权限。"""
         u = self.current_user
         can_ctrl = self._can_control()
-        is_admin = self._is_admin()
 
         for key in self.CONTROL_WIDGET_KEYS:
             w = self.w.get(key)
             if w is not None:
                 w.setEnabled(can_ctrl)
-        # CMS 启停允许操作员执行。切换来源、改端口及测试连接仍需管理员权限。
-        self.w["cms_sim"].setEnabled(is_admin)
         self._sync_cms_controls()
+        self._sync_frequency_source()
         self.settings_page.set_user(u)
         self.settings_page.set_local_sources(self.bms_simulate, self.core.source_sim)
 
@@ -719,8 +679,6 @@ class HmiWindow(QMainWindow):
             if can_ctrl else QAbstractItemView.EditTrigger.NoEditTriggers
         )
 
-        self.act_user_mgr.setVisible(is_admin)
-        self.act_change_pwd.setEnabled(u is not None)
         self.log_page.apply_role(u.role if u else ROLE_VIEWER)
         if self.alarm_popup is not None:
             self.alarm_popup.set_can_control(can_ctrl)
@@ -781,13 +739,12 @@ class HmiWindow(QMainWindow):
     def _apply_theme(self, theme_key: str, persist: bool = True) -> None:
         """应用全局样式并更新静态表格、告警和自绘控件。启动恢复时不重复写设置或日志。"""
         prev = current_theme()
-        if theme_key not in self.theme_actions:
+        if not any(theme.key == theme_key for theme in list_themes()):
             return
         if persist and prev.key != theme_key:
             try:
                 self.db.set_setting("theme", theme_key)
             except sqlite3.Error as exc:
-                self.theme_actions[prev.key].setChecked(True)
                 self.settings_page.apply_theme()
                 message = f"主题保存失败：{exc}"
                 self.settings_page.show_status(message, "error")
@@ -804,10 +761,6 @@ class HmiWindow(QMainWindow):
                 app.setStyleSheet(qss)
         else:
             self.setStyleSheet(qss)
-
-        self.theme_btn.setText(f"主题：{th.name}")
-        for k, act in self.theme_actions.items():
-            act.setChecked(k == th.key)
 
         # 刷新静态表格、计划高亮、告警角标与自定义绘图控件
         self._init_tables()
@@ -950,14 +903,6 @@ class HmiWindow(QMainWindow):
             ]
             if errors and self._probe_config is None:
                 self.settings_page.show_status("    ".join(errors), "error")
-
-    def _open_cms_settings(self) -> None:
-        self._goto(self.w["stack"].indexOf(self.settings_page))
-        self.settings_page.open_serial(self.settings_page.cms_box)
-
-    def _open_pcs_settings(self) -> None:
-        self._goto(self.w["stack"].indexOf(self.settings_page))
-        self.settings_page.open_serial(self.settings_page.pcs_box)
 
     def _sync_bms_mode(self) -> None:
         """没有 BMS 协议时，关闭模拟显示后不能把示例值当作设备读数。"""
@@ -1170,23 +1115,11 @@ class HmiWindow(QMainWindow):
         return {(row, kind): bool(run and given[kind])
                 for row in range(3) for kind in ("qs", "qf", "km")}
 
-    def _on_cms_sim(self, state):
-        """管理员可切换 CMS 采集源，保存失败时把复选框还原到上一次有效配置。"""
-        config = replace(self.cms_config, simulate=bool(state))
-        if not self._require_admin("切换数据源", "CMS") or not self._commit_cms_config(config):
-            self._sync_cms_controls()
-            return
-        source = "模拟数据源" if config.simulate else f"真实串口 {config.port}"
-        self.core.log(f"CMS 数据源切换为{source}", source="CMS")
-        self._log_op("CMS", "切换数据源", "CMS采集", f"切换为 {source}")
-
     def _on_cms_collect(self):
-        """切换 CMS 采集状态，操作员沿用已保存端口，管理员可在启动时应用端口输入。"""
+        """用系统配置中已生效的参数启停 CMS 采集。"""
         if not self._require_control("CMS", "启停CMS采集", "CMS采集"):
             return
         config = replace(self.cms_config, collecting=not self.cms_config.collecting)
-        if config.collecting and not config.simulate and self._is_admin():
-            config = replace(config, port=self.w["cms_port"].text().strip())
         if not self._commit_cms_config(config):
             self._sync_cms_controls()
             return
@@ -1196,15 +1129,13 @@ class HmiWindow(QMainWindow):
         self._log_op("CMS", action + "采集", "CMS采集", f"数据源：{source}")
 
     def _sync_cms_controls(self) -> None:
-        """按生效配置回填 CMS 快捷控件，并在采集期间锁定端口输入框。"""
+        """监测页只展示当前数据源，避免启停采集时意外改写端口。"""
         config = self.cms_config
-        with QSignalBlocker(self.w["cms_sim"]):
-            self.w["cms_sim"].setChecked(config.simulate)
-        self.w["cms_port"].setText(config.port)
-        self.w["cms_port"].setToolTip(config.port)
-        self.w["cms_port"].setEnabled(self._is_admin() and not config.simulate)
-        self.w["cms_port"].setReadOnly(config.collecting)
-        self.w["cms_baud"].setText(f"{config.baudrate} 8N1")
+        source = "模拟数据" if config.simulate else f"{config.port}  /  {config.baudrate} 8N1"
+        label = self.w["cms_source"]
+        label.setTextFormat(Qt.TextFormat.PlainText)
+        label.setToolTip(source)
+        label.setText("数据源：" + label.fontMetrics().elidedText(source, Qt.TextElideMode.ElideMiddle, 460))
         self.w["cms_btn"].setText("停止采集" if config.collecting else "开始采集")
 
     def _prepare_serial_config(self, config: CmsConfig | PcsConfig, *, test: bool = False) -> bool:
@@ -1467,7 +1398,7 @@ class HmiWindow(QMainWindow):
     def _on_sim(self, state):
         """选择模拟频率源或硬件占位接口。当前硬件接口固定返回 50 Hz。"""
         on = bool(state)
-        if self._require_control("充放电策略", "切换频率源", "频率源"):
+        if self._require_control("系统配置", "切换频率源", "频率源"):
             try:
                 self.db.set_setting("ems.source_sim", "1" if on else "0")
             except sqlite3.Error as exc:
@@ -1478,19 +1409,25 @@ class HmiWindow(QMainWindow):
                 self.core.source_sim = on
                 desc = "模拟频率源" if on else "硬件采集（占位接口返回 50Hz）"
                 self.core.log(f"频率源：{desc}")
-                self._log_op("充放电策略", "切换频率源", "频率源", f"切换为 {desc}")
+                self._log_op("系统配置", "切换频率源", "频率源", f"切换为 {desc}")
                 self.settings_page.show_status(f"频率源已保存：{desc}", "ok")
-        with QSignalBlocker(self.w["st_sim"]):
-            self.w["st_sim"].setChecked(self.core.source_sim)
+        self._sync_frequency_source()
         self.settings_page.set_local_sources(self.bms_simulate, self.core.source_sim)
+
+    def _sync_frequency_source(self) -> None:
+        simulated = self.core.source_sim
+        self.w["st_source"].setText("频率源：模拟" if simulated else "频率源：50 Hz 占位")
+        editable = simulated and self._can_control()
+        with QSignalBlocker(self.w["st_sweep"]):
+            self.w["st_sweep"].setChecked(simulated and self.core.auto_sweep)
+        self.w["st_sweep"].setEnabled(editable)
+        self.w["st_sim_slider"].setEnabled(editable)
 
     def _on_sweep(self, state):
         """切换模拟扫频演示，界面开关与核心状态保持一致。"""
         on = bool(state)
-        if not self._require_control("充放电策略", "切换自动扫频", "自动扫频"):
-            self.w["st_sweep"].blockSignals(True)
-            self.w["st_sweep"].setChecked(self.core.auto_sweep)
-            self.w["st_sweep"].blockSignals(False)
+        if not self.core.source_sim or not self._require_control("充放电策略", "切换自动扫频", "自动扫频"):
+            self._sync_frequency_source()
             return
         self.core.auto_sweep = on
         self.core.log("自动扫频演示开启" if on else "自动扫频演示关闭")
@@ -1502,7 +1439,7 @@ class HmiWindow(QMainWindow):
 
     def _on_sim_slider(self, value):
         """滑块每格代表 0.01 Hz，手动调节会关闭自动扫频以保留输入值。"""
-        if not self._can_control():
+        if not self.core.source_sim or not self._can_control():
             return
         self.core.sim_hz = value / 100.0
         if self.core.auto_sweep:
@@ -1876,7 +1813,7 @@ class HmiWindow(QMainWindow):
         set_cell(t, 1, 1, "on" if c.run else "off", _t().green if c.run else _t().muted)
 
         # 滑块按 0.01 Hz 取整，程序更新时阻断信号，防止把自动扫频误记成手动调整。
-        self.w["st_sim_val"].setText(f"{c.sim_hz:.3f} Hz")
+        self.w["st_sim_val"].setText(f"{c.sim_hz:.3f} Hz" if c.source_sim else "—")
         if c.auto_sweep:
             self.w["st_sim_slider"].blockSignals(True)
             self.w["st_sim_slider"].setValue(int(c.sim_hz * 100))

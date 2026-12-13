@@ -2035,42 +2035,9 @@ CRC16 低字节在前
         <item>
          <layout class="QHBoxLayout" name="cms_ctrl">
           <item>
-           <widget class="QCheckBox" name="cms_sim">
+           <widget class="QLabel" name="cms_source">
             <property name="text">
-             <string>模拟数据源</string>
-            </property>
-            <property name="checked">
-             <bool>true</bool>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QLabel" name="lbl_cms_port">
-            <property name="text">
-             <string>串口:</string>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QLineEdit" name="cms_port">
-            <property name="text">
-             <string>COM3</string>
-            </property>
-            <property name="minimumWidth">
-             <number>90</number>
-            </property>
-            <property name="maximumWidth">
-             <number>90</number>
-            </property>
-            <property name="enabled">
-             <bool>false</bool>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QLabel" name="cms_baud">
-            <property name="text">
-             <string>115200 8N1</string>
+             <string>数据源：模拟数据</string>
             </property>
            </widget>
           </item>
@@ -2081,16 +2048,6 @@ CRC16 低字节在前
             </property>
             <property name="enabled">
              <bool>false</bool>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QPushButton" name="cms_config_btn">
-            <property name="text">
-             <string>串口配置</string>
-            </property>
-            <property name="toolTip">
-             <string>打开 CMS 串口配置窗口</string>
             </property>
            </widget>
           </item>
@@ -3085,12 +3042,9 @@ CRC16 低字节在前
               <number>6</number>
              </property>
              <item row="0" column="0">
-              <widget class="QCheckBox" name="st_sim">
+              <widget class="QLabel" name="st_source">
                <property name="text">
-                <string>模拟频率源</string>
-               </property>
-               <property name="checked">
-                <bool>true</bool>
+                <string>频率源：模拟</string>
                </property>
               </widget>
              </item>
