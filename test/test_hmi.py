@@ -224,6 +224,20 @@ class HmiTests(unittest.TestCase):
         replacement.settings_page.bms_sim.click()
         self.assertFalse(replacement.w["bmsRun"].isHidden())
 
+    def test_pcs_baudrate(self):
+        w = self.window
+        w._goto(8)
+        p = w.settings_page
+        self.assertEqual(p.pcs_baud_combo.currentText(), "9600")
+        p.pcs_baud_combo.setCurrentText("19200")
+        p.pcs_save_btn.click()
+        self.assertEqual(w.pcs_config.baudrate, 19200)
+        self.assertEqual(PcsConfig.load(w.db).baudrate, 19200)
+        p.pcs_defaults_btn.click()
+        self.assertEqual(p.pcs_baud_combo.currentText(), "9600")
+        p.refresh()
+        self.assertEqual(p.pcs_baud_combo.currentText(), "19200")
+
     def test_serial_actions(self):
         w = self.window
         w._goto(8)

@@ -16,6 +16,7 @@ DEFAULT_PCS_PORT = "COM3"
 DEFAULT_PCS_TIMEOUT_S = 0.5
 DEFAULT_PCS_INTERVAL_MS = 500
 
+SETTING_BAUDRATE = "pcs.baudrate"
 SETTING_PORT = "pcs.port"
 SETTING_TIMEOUT = "pcs.timeout_s"
 SETTING_INTERVAL = "pcs.interval_ms"
@@ -23,7 +24,7 @@ SETTING_COLLECTING = "pcs.collecting"
 
 
 def _read_int(db: EmsDatabase, key: str, default: int) -> int:
-    """将轮询间隔恢复为整数毫秒，格式错误时回退到默认值。"""
+    """读取整数配置，格式错误时回退到默认值。"""
     try:
         return int(db.get_setting(key, str(default)))
     except (TypeError, ValueError):
@@ -45,7 +46,7 @@ def _read_bool(db: EmsDatabase, key: str, default: bool) -> bool:
 
 @dataclass(frozen=True)
 class PcsConfig:
-    """PCS 配置快照。串口格式、波特率和从站地址由协议点表确定。"""
+    """PCS 配置快照。串口格式和从站地址由协议点表确定。"""
 
     port: str = DEFAULT_PCS_PORT
     baudrate: int = BAUDRATE
@@ -60,7 +61,7 @@ class PcsConfig:
         """恢复端口和轮询参数。无效配置不启动 PCS 采集。"""
         config = cls(
             port=db.get_setting(SETTING_PORT, DEFAULT_PCS_PORT).strip() or DEFAULT_PCS_PORT,
-            baudrate=BAUDRATE,
+            baudrate=_read_int(db, SETTING_BAUDRATE, BAUDRATE),
             timeout_s=_read_float(db, SETTING_TIMEOUT, DEFAULT_PCS_TIMEOUT_S),
             interval_ms=_read_int(db, SETTING_INTERVAL, DEFAULT_PCS_INTERVAL_MS),
             slave_id=SLAVE_ID,
@@ -74,6 +75,7 @@ class PcsConfig:
         """只持久化可编辑字段，保存动作本身不打开串口。"""
         db.set_settings({
             SETTING_PORT: self.port,
+            SETTING_BAUDRATE: str(self.baudrate),
             SETTING_TIMEOUT: str(self.timeout_s),
             SETTING_INTERVAL: str(self.interval_ms),
             SETTING_COLLECTING: "1" if self.collecting else "0",
@@ -87,8 +89,10 @@ class PcsConfig:
             return "PCS 串口超时必须在 0.1–10 秒之间。"
         if not 100 <= self.interval_ms <= 60000:
             return "PCS 轮询周期必须在 100–60000 毫秒之间。"
-        if self.baudrate != BAUDRATE or self.slave_id != SLAVE_ID:
-            return f"PCS 通讯参数固定为 {BAUDRATE} bps、从站 ID {SLAVE_ID}。"
+        if not 300 <= self.baudrate <= 4_000_000:
+            return "PCS 波特率必须在 300 至 4000000 之间。"
+        if self.slave_id != SLAVE_ID:
+            return f"PCS 从站 ID 固定为 {SLAVE_ID}。"
         return ""
 
 
