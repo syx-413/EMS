@@ -78,7 +78,8 @@ class HmiTests(unittest.TestCase):
     # 按退出流程关闭窗口，并在下一用例开始前处理 Qt 的延迟删除事件。
     def close_window(self, window):
         window._exit_authorized = True
-        window.close()
+        with patch("app.ui.hmi.QMessageBox.question", return_value=QMessageBox.StandardButton.Discard):
+            window.close()
         self.app.processEvents()
         window.deleteLater()
         QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
@@ -543,6 +544,254 @@ class HmiTests(unittest.TestCase):
         self.assertEqual(lamp.reading(view.canvas.sources, {})[1:], ("—", None))
         self.assertEqual(lamp.reading({}, {})[1], "绑定失效")
 
+    def test_dashboard_binding_search_free_bits_and_dirty_state(self):
+        from app.ui.dashboard import BindingDialog, Tile
+
+        w = self.window
+        w.show()
+        w._goto(8)
+        page = w.settings_page.point_page
+        page.edit_mode.click()
+        w._goto(1)
+        view = w.point_views["PCS"]
+
+        dialog = BindingDialog(view.canvas, Tile("3x", 1))
+        dialog.search.setText("输入频率")
+        self.assertGreaterEqual(dialog.find_point(("3x", 10)), 0)
+        self.assertLess(dialog.point.count(), len(view.canvas.sources) + 1)
+        dialog.search.clear()
+        dialog.point.setCurrentIndex(dialog.find_point(("3x", 1)))
+        dialog.mode.setCurrentIndex(3)
+        dialog.title.setText("自定位")
+        dialog.color.setCurrentIndex(dialog.color.findData("yellow"))
+        dialog.apply()
+        self.assertEqual(dialog.tile.bit, 2)
+        self.assertEqual(dialog.tile.color, "yellow")
+        self.assertEqual(dialog.tile.reading(view.canvas.sources, {("3x", 1): 4}), ("自定位", "1", True))
+        self.assertEqual(dialog.tile.reading(view.canvas.sources, {("3x", 1): 0}), ("自定位", "0", False))
+
+        designer = view.designer
+        view.canvas.tiles = [dialog.tile]
+        view.canvas.current = 0
+        view.canvas.sync_mask()
+        view.canvas.setFocus()
+        QTest.keyClick(view.canvas, Qt.Key.Key_Right)
+        self.assertEqual(view.canvas.tiles[0].x, 11)
+        self.assertTrue(designer.dirty)
+        self.assertTrue(designer.save_button.isEnabled())
+
+    def test_layout_outline_row_edit_and_panel_geometry(self):
+        from app.ui.layout_tools import PanelDialog
+
+        w = self.window
+        w.resize(1366, 768)
+        w.show()
+        w._goto(1)
+        designer = w.point_views["PCS"].designer
+        designer.enter_button.click()
+        self.app.processEvents()
+        self.assertLessEqual(w.width(), 1366)
+        table = designer.tables["pcs_table"]
+        viewport = table.viewport()
+        pos = QPoint(12, table.rowViewportPosition(1) + 5)
+        QTest.mouseClick(viewport, Qt.MouseButton.LeftButton, pos=pos)
+        w._refresh()
+        self.assertEqual(designer.outlines[viewport].selected, 1)
+
+        def change_title():
+            dialog = QApplication.activeModalWidget()
+            dialog.title.setText("双击修改")
+            dialog.apply()
+
+        QTimer.singleShot(0, change_title)
+        QTest.mouseDClick(viewport, Qt.MouseButton.LeftButton, pos=pos)
+        self.assertEqual(designer.bindings["pcs_table/1"].title, "双击修改")
+        panel = designer.panels["pcsRun"]
+
+        def change_panel():
+            dialog = QApplication.activeModalWidget()
+            if isinstance(dialog, PanelDialog):
+                dialog.fields[2].setValue(310)
+            dialog.accept()
+
+        QTimer.singleShot(0, change_panel)
+        QTest.mouseDClick(panel, Qt.MouseButton.LeftButton, pos=QPoint(10, 8))
+        self.assertIn("pcsRun", designer.rects)
+        self.assertIsNone(designer.outlines[viewport].selected)
+        self.assertEqual(designer.outlines[panel].selected, 0)
+        designer.undo()
+        self.assertNotIn("pcsRun", designer.rects)
+        self.assertIn("pcs_table/1", designer.bindings)
+
+    def test_layout_floating_layer_copy_and_double_click(self):
+        from app.ui.dashboard import Tile
+
+        w = self.window
+        w.show()
+        w._goto(1)
+        view = w.point_views["PCS"]
+        designer = view.designer
+        designer.enter_button.click()
+        canvas = view.canvas
+        canvas.tiles = [Tile("3x", 1)]
+        canvas.sync_mask()
+        designer.mark_dirty()
+        designer.save()
+        designer.layer_button.click()
+        self.assertTrue(canvas.isHidden())
+        designer.arrange()
+        self.assertTrue(canvas.isHidden())
+        self.assertFalse(designer.dirty)
+        designer.layer_button.click()
+        self.assertTrue(canvas.isVisible())
+
+        def change_title():
+            dialog = QApplication.activeModalWidget()
+            dialog.title.setText("原始控件")
+            dialog.apply()
+
+        QTimer.singleShot(0, change_title)
+        QTest.mouseDClick(canvas, Qt.MouseButton.LeftButton,
+                          pos=canvas.bounds(canvas.tiles[0]).center().toPoint())
+        self.assertEqual(canvas.tiles[0].title, "原始控件")
+        designer.copy_tile(canvas.tiles[0])
+        self.assertNotEqual(canvas.tiles[0].widget_id, canvas.tiles[1].widget_id)
+        self.assertEqual(canvas.current, 1)
+        designer.undo()
+        self.assertEqual(len(canvas.tiles), 1)
+        designer.undo()
+        self.assertFalse(designer.dirty)
+        designer.layer_button.click()
+        designer.finish()
+        self.assertTrue(canvas.isVisible())
+        self.assertFalse(canvas.editing)
+
+    def test_layout_cancel_exit_and_failed_save_keep_session(self):
+        from app.ui.dashboard import Tile
+
+        w = self.window
+        w.show()
+        w._goto(1)
+        view = w.point_views["PCS"]
+        view.designer.enter_button.click()
+        view.canvas.tiles = [Tile("3x", 1)]
+        view.designer.mark_dirty()
+        page = w.settings_page.point_page
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Cancel) as ask:
+            page.edit_mode.click()
+            self.assertTrue(page.edit_mode.isChecked())
+            self.assertFalse(w.close())
+            w._on_logout()
+            with patch("app.ui.hmi.LoginDialog") as login:
+                login.return_value.exec.return_value = QDialog.DialogCode.Accepted
+                login.return_value.user = self.db.get_user("viewer")
+                w._on_switch_user()
+            self.assertEqual(ask.call_count, 4)
+            self.assertEqual(w.current_user, self.admin)
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Save), \
+                patch.object(QMessageBox, "warning") as warning, \
+                patch.object(self.db, "set_settings", side_effect=sqlite3.Error("写入失败")):
+            view.designer.finish()
+            warning.assert_called_once()
+        self.assertTrue(view.designer.dirty)
+        self.assertTrue(view.canvas.editing)
+        self.assertTrue(page.edit_mode.isChecked())
+        self.assertEqual(len(view.canvas.tiles), 1)
+
+    def test_layout_drag_is_one_step_and_shortcuts_follow_save(self):
+        from app.ui.dashboard import Tile
+
+        w = self.window
+        w.show()
+        w._goto(1)
+        view = w.point_views["PCS"]
+        view.designer.enter_button.click()
+        canvas = view.canvas
+        canvas.tiles = [Tile("3x", 1)]
+        canvas.sync_mask()
+        view.designer.mark_dirty()
+        view.designer.save()
+        self.app.processEvents()
+        start = canvas.bounds(canvas.tiles[0]).center().toPoint()
+        QTest.mousePress(canvas, Qt.MouseButton.LeftButton, pos=start)
+        for dx in (30, 60, 90):
+            QTest.mouseMove(canvas, start + QPoint(dx, 0))
+        QTest.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=start + QPoint(90, 0))
+        moved = canvas.tiles[0].x
+        self.assertGreater(moved, 10)
+        QTest.keyClick(canvas, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+        self.assertEqual(canvas.tiles[0].x, 10)
+        self.assertFalse(view.designer.dirty)
+        QTest.keyClick(canvas, Qt.Key.Key_Y, Qt.KeyboardModifier.ControlModifier)
+        self.assertEqual(canvas.tiles[0].x, moved)
+        self.assertTrue(view.designer.dirty)
+
+    def test_finish_edit_prompt_saves_layout(self):
+        from app.ui.dashboard import Tile
+
+        w = self.window
+        w.show()
+        w._goto(8)
+        page = w.settings_page.point_page
+        page.edit_mode.click()
+        w._goto(1)
+        view = w.point_views["PCS"]
+        view.canvas.tiles = [Tile("3x", 1, title="保存测试")]
+        view.canvas.sync_mask()
+        view.designer.mark_dirty()
+
+        with patch("app.ui.hmi.QMessageBox.question", return_value=QMessageBox.StandardButton.Save) as question:
+            next(button for button in view.designer.buttons if button.text() == "完成编辑").click()
+        question.assert_called_once()
+        self.assertFalse(page.edit_mode.isChecked())
+        self.assertEqual(view.canvas.tiles[0].title, "保存测试")
+
+    def test_custom_table_control_saves_and_reads(self):
+        from app.ui.dashboard import TableCell, TableDialog, Tile
+
+        w = self.window
+        w.show()
+        w._goto(8)
+        page = w.settings_page.point_page
+        page.edit_mode.click()
+        w._goto(1)
+        view = w.point_views["PCS"]
+        menu = view.designer.add_button.menu()
+        self.assertIsNotNone(menu)
+        self.assertIn("自定义表格", [action.text() for action in menu.actions()])
+
+        tile = Tile(
+            "3x", 1, x=20, y=20, width=420, height=200, kind="table", title="状态汇总",
+            columns=["设备", "运行状态"],
+            rows=[[
+                TableCell(text="PCS"),
+                TableCell(area="3x", address=1, bit=2, static=False, color="yellow"),
+            ]],
+        )
+        self.assertTrue(tile.valid())
+        dialog = TableDialog(view.canvas, tile)
+        dialog.title.setText("联锁状态")
+        dialog.headers.setText("设备,运行状态")
+        dialog.apply()
+        self.assertEqual(dialog.tile.kind, "table")
+        self.assertEqual(dialog.tile.columns, ["设备", "运行状态"])
+        self.assertEqual(dialog.tile.rows[0][1].reading(view.canvas.sources, {("3x", 1): 4}),
+                         ("1", True, "yellow"))
+
+        view.canvas.tiles = [dialog.tile]
+        view.canvas.sync_mask()
+        view.designer.mark_dirty()
+        view.designer.save()
+        view.designer.restore()
+        restored = view.canvas.tiles[0]
+        self.assertEqual(restored.kind, "table")
+        self.assertEqual(restored.title, "联锁状态")
+        self.assertEqual(restored.columns, ["设备", "运行状态"])
+        self.assertIsInstance(restored.rows[0][1], TableCell)
+        self.assertEqual(restored.rows[0][1].bit, 2)
+        view.canvas.resize(1000, 600)
+        self.assertFalse(view.canvas.grab().isNull())
+
     def test_original_bit_labels(self):
         from app.ui.point_view import BitEditor, PointEditor
         w = self.window
@@ -621,7 +870,8 @@ class HmiTests(unittest.TestCase):
         designer.reset()
         w._refresh()
         self.assertEqual(table.item(0, 0).text(), "输出A相电压")
-        w.settings_page.point_page.edit_mode.click()
+        with patch("app.ui.hmi.QMessageBox.question", return_value=QMessageBox.StandardButton.Discard):
+            w.settings_page.point_page.edit_mode.click()
         w._refresh()
         self.assertEqual(table.item(0, 0).text(), "测试频率")
         self.assertFalse(grip.isVisible())

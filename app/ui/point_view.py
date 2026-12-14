@@ -337,16 +337,17 @@ class PointSettings(QWidget):
         self.table.setColumnWidth(2, 230)
         layout.addWidget(self.table, 1)
         layout.addWidget(QLabel("设备页右键测量行修改绑定，拖动面板右上角移动、右下角缩放。关闭编辑前请保存布局。"))
-        self.edit_mode.toggled.connect(self._toggle_editing)
-        self._toggle_editing(False)
+        self.show_editing(False)
         self.device.currentTextChanged.connect(self.refresh)
         self.refresh()
 
     def set_admin(self, admin: bool):
         self.edit_mode.setChecked(False)
         self.edit_mode.setEnabled(admin)
+        for view in self.views.values():
+            view.designer.enter_button.setVisible(admin and not self.edit_mode.isChecked())
 
-    def _toggle_editing(self, enabled):
+    def show_editing(self, enabled):
         allowed = enabled and self.edit_mode.isEnabled()
         self.design.setEnabled(allowed)
         self.edit.setEnabled(allowed)

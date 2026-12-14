@@ -1,0 +1,61 @@
+"""点位解析与显示规则。缺少实时采样和无效绑定是两种不同状态。"""
+from dataclasses import dataclass, replace
+
+
+@dataclass(frozen=True)
+class PresentationSpec:
+    title: str = ""
+    unit: str = ""
+    scale: float | None = None
+    color: str = ""
+    alarm: bool = False
+
+
+@dataclass(frozen=True)
+class BindingValue:
+    title: str
+    text: str
+    active: bool | None = None
+    error: str = ""
+
+    @property
+    def valid(self):
+        return not self.error
+
+
+@dataclass(frozen=True)
+class BindingSpec:
+    area: str
+    address: int
+    bit: int = -1
+
+    def error(self, sources):
+        source = sources.get((self.area, self.address))
+        if not source:
+            return "点位不存在"
+        if self.bit >= 0 and source[0].words != 1:
+            return "位绑定需要单寄存器"
+        return ""
+
+    def evaluate(self, sources, registers, display: PresentationSpec):
+        error = self.error(sources)
+        if error:
+            return BindingValue(display.title or f"{self.area} / {self.address}", "绑定失效", error=error)
+        point, rows = sources[self.area, self.address]
+        raw = point.raw_word(registers)
+        if self.bit < 0:
+            if display.scale is not None:
+                point = replace(point, scale=display.scale)
+            text = point.read(registers)
+            unit = display.unit or point.unit
+            if rows and raw is not None:
+                text = f"0x{raw:04X}"
+            elif text != "—" and unit and point.unit != "按位解析":
+                text += f" {unit}"
+            return BindingValue(display.title or point.name, text)
+        row = next((item for item in rows if item[0] == self.bit), None)
+        name, low, high = row[1:4] if row else ("", "0", "1")
+        active = None if raw is None else bool(raw & (1 << self.bit))
+        suffix = f" {name}" if name and name != "未定义" else ""
+        title = display.title or f"{point.name} · BIT{self.bit}{suffix}"
+        return BindingValue(title, "—" if active is None else high if active else low, active)

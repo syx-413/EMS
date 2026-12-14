@@ -32,6 +32,7 @@ from .ui_ems_hmi import Ui_MainWindow
 from .hmi_widgets import Led
 from .plan_chart import PlanChart
 from .device_layout import DeviceLayout
+from .layout_controller import LayoutController
 from .point_view import DevicePoints, PointEditor
 from ..core.point_table import BMS_FIELDS
 from .trend_chart import DEFAULT_SECONDS
@@ -533,6 +534,7 @@ class HmiWindow(QMainWindow):
             parent=self.w["stack"],
         )
         self.w["stack"].addWidget(self.settings_page)
+        self.layout_controller = LayoutController(self)
         for view in self.point_views.values():
             view.designer = DeviceLayout(self, view)
         self.settings_page.point_page.design.clicked.connect(self._design_dashboard)
@@ -824,6 +826,8 @@ class HmiWindow(QMainWindow):
             self._log_op("用户管理", "打开用户管理", "", "非管理员无权访问", result="拒绝")
             return
         self._flush_pending_operations()
+        if not self.layout_controller.request_exit():
+            return
         dlg = UserManageDialog(self.db, self.current_user, parent=self)
         dlg.exec()
         # 刷新当前用户资料（如管理员修改了自己的显示名或角色）
@@ -840,6 +844,8 @@ class HmiWindow(QMainWindow):
         prev = self.current_user
         dlg = LoginDialog(self.db, switch_mode=True, parent=self)
         if dlg.exec() == QDialog.DialogCode.Accepted and dlg.user is not None:
+            if not self.layout_controller.request_exit():
+                return
             if prev is not None and prev.username != dlg.user.username:
                 self.db.add_operation_log(
                     prev.username, prev.role, "认证", "切换登出", prev.username,
@@ -981,6 +987,8 @@ class HmiWindow(QMainWindow):
     def _on_logout(self) -> None:
         """注销时先撤销旧会话。若取消重新登录且退出未获授权，继续要求登录。"""
         # 先结算旧账号待写的变更，再隐藏主窗口并撤销权限。登录对话框运行时 Qt 仍会处理定时器。
+        if not self.layout_controller.request_exit():
+            return
         was_full = self.isFullScreen()
         previous = self.current_user
         self._flush_pending_operations()
@@ -1070,6 +1078,11 @@ class HmiWindow(QMainWindow):
                 return
             view.set_columns(columns)
             view.show_points(points)
+            config = self.layout_controller.session.snapshot(view.device)
+            issues = list(config.invalid_bindings(view.canvas.sources))
+            if issues:
+                QMessageBox.warning(self, "点表已保存", f"{view.device} 有 {len(issues)} 处绑定失效：\n"
+                                    + "\n".join(issues[:10]) + ("\n…" if len(issues) > 10 else ""))
             self._pcs_dirty = self._cms_dirty = True
             view.invalid = False
             view.toggle.setChecked(False)
@@ -2201,6 +2214,10 @@ class HmiWindow(QMainWindow):
                 return
             self._exit_authorized = True
 
+        if not self.layout_controller.request_exit():
+            self._exit_authorized = False
+            event.ignore()
+            return
         self.shutdown()
         super().closeEvent(event)
 
