@@ -724,6 +724,7 @@ def install_glass_backdrop(widget: QWidget) -> GlassBackdropFilter:
 
 def build_qss(t: Theme) -> str:
     """根据主题配色生成全局 QSS（统一覆盖主窗口、弹窗、表格、日志页与告警横幅）。"""
+    check_icon = Path(__file__).resolve().with_name("check.svg").as_posix()
     # 弹窗菜单（顶层系统窗口）保持高不透明度，避免部分桌面环境出现黑底
     menu_bg = (
         ("rgba(12, 34, 72, 242)" if t.is_dark else "rgba(250, 253, 255, 246)")
@@ -949,6 +950,18 @@ QTabBar::tab:hover {{ background: {t.btn_hover}; color: {t.btn_text}; }}
 QSlider::groove:horizontal {{ background: {t.panel_alt}; height: 6px; border-radius: 3px; }}
 QSlider::handle:horizontal {{ background: {t.accent}; width: 14px; margin:-4px 0; border-radius: 3px; }}
 QCheckBox, QRadioButton {{ color: {t.text}; spacing: 5px; background: transparent; }}
+QCheckBox::indicator {{
+    width: 16px; height: 16px; border: 1px solid {t.muted};
+    border-radius: 3px; background: {t.panel_alt};
+}}
+QCheckBox::indicator:checked {{
+    background: {t.primary_bg}; border-color: {t.primary_border};
+    image: url("{check_icon}");
+}}
+QCheckBox::indicator:disabled {{
+    background: {t.btn_disabled_bg}; border-color: {t.btn_disabled_text};
+}}
+QCheckBox::indicator:disabled:checked {{ background: #738096; }}
 QCheckBox:disabled, QRadioButton:disabled {{ color: {t.btn_disabled_text}; }}
 QTextEdit {{ background: {t.panel_alt}; color: {t.text}; border: 1px solid {t.border}; border-radius: {btn_radius}; }}
 QProgressBar {{ background: {t.panel_alt}; border: 1px solid {t.border}; border-radius: 5px; text-align: center; color: {t.text}; }}

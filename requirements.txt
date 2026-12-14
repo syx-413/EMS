@@ -2,6 +2,7 @@
 # 此清单固定了导出环境的依赖版本，含串口支持。可选依赖分组见 pyproject.toml。
 # 升级 Qt 时请核对 PySide6 各组件与 shiboken6 的版本是否匹配，并重新验证界面构建。
 pyserial==3.5
+pyqtgraph==0.14.0
 PySide6==6.12.1
 PySide6_Addons==6.12.1
 PySide6_Essentials==6.12.1

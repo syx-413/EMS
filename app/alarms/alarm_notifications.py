@@ -50,8 +50,8 @@ class AlarmNotificationCard(QFrame):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
 
         root = QVBoxLayout(self)
-        root.setContentsMargins(16, 12, 12, 12)
-        root.setSpacing(8)
+        root.setContentsMargins(14, 6, 10, 6)
+        root.setSpacing(3)
         header = QHBoxLayout()
         self.title_label = QLabel(self)
         self.title_label.setObjectName("notificationTitle")
@@ -69,7 +69,7 @@ class AlarmNotificationCard(QFrame):
         self.message_label.setWordWrap(True)
         # 消息可能包含设备名或驱动返回的特殊字符，始终按纯文本显示。
         self.message_label.setTextFormat(Qt.TextFormat.PlainText)
-        self.message_label.setMaximumHeight(68)
+        self.message_label.setMaximumHeight(76)
         root.addWidget(self.message_label)
 
         footer = QHBoxLayout()
@@ -191,7 +191,7 @@ class AlarmNotificationCard(QFrame):
             f"color:{theme.muted};padding:0;font-size:19px;}}"
             f"QPushButton#notificationClose:hover {{background:{theme.btn_hover};color:{theme.text};}}"
             f"QPushButton#notificationDetails {{background:{theme.btn_bg};border:1px solid {theme.btn_border};"
-            f"color:{theme.accent};padding:4px 9px;font-size:12px;}}"
+            f"color:{theme.accent};padding:2px 9px;font-size:12px;}}"
             f"QPushButton#notificationDetails:hover {{background:{theme.btn_hover};}}"
         )
 
@@ -365,7 +365,7 @@ class AlarmNotificationCenter(QObject):
         height = card.sizeHint().height()
         layout = card.layout()
         if layout is not None and layout.hasHeightForWidth():
-            height = max(height, layout.totalHeightForWidth(width))
+            height = layout.totalHeightForWidth(width)
         return height
 
     def _place(self, card: AlarmNotificationCard, rect: QRect, animate: bool) -> None:

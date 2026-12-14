@@ -9,7 +9,7 @@ WiringDiagram   系统主接线图：两路锂电池簇 + 一路超容汇入 0.4
 """
 from __future__ import annotations
 
-from collections import deque
+from .trend_chart import DualTrendChart as DualTrendChart
 
 from PySide6.QtCore import Qt, Property, QSize
 from PySide6.QtGui import QColor, QPainter, QPen, QFont
@@ -108,132 +108,6 @@ class Led(QWidget):
                        Qt.AlignmentFlag.AlignVCenter, self._text)
 
 
-class DualTrendChart(QWidget):
-    """合并趋势图：上段频率曲线、下段功率曲线，共用底部真实时间轴。
-
-    纯 QPainter 绘制，不依赖 QtCharts；每项数据记录 (时间戳, 频率, 功率)。
-    """
-
-    def __init__(self, parent=None):
-        """设置频率与功率各自的纵轴范围，最多缓存最近 240 个采样点。"""
-        super().__init__(parent)
-        self.freq_range = (49.4, 50.6)
-        self.power_range = (-100.0, 100.0)
-        # 这里限制的是点数。采样间隔改变时，横轴覆盖的实际时长也会改变。
-        self.data = deque(maxlen=240)
-        self.setMinimumHeight(180)
-
-    def push(self, freq: float, power: float) -> None:
-        """为同一次采集的频率（Hz）和有功功率（kW）记录一个本地时间戳。"""
-        import time as _time
-        self.data.append((_time.time(), float(freq), float(power)))
-        self.update()
-
-    def _draw_segment(self, p, top, bottom, left, right, idx, lo, hi, color, name, unit):
-        """按时间戳绘制一段曲线，索引 1 取频率，索引 2 取功率。"""
-        import time as _time
-        t = _get_theme() if _get_theme else None
-        grid_c = t.grid if t else C_GRID
-        line_c = t.border if t else C_LINE
-        muted_c = t.muted if t else C_MUTED
-        # 纵轴范围需满足 hi > lo，后面以此跨度把采样值映射到像素。
-        span = hi - lo
-        p.setPen(QPen(_qcolor(grid_c), 1, Qt.PenStyle.DotLine))
-        for i in range(5):
-            y = top + (bottom - top) * i / 4.0
-            p.drawLine(left, int(y), right, int(y))
-        p.setPen(QPen(_qcolor(line_c), 1))
-        p.drawRect(left, top, right - left, bottom - top)
-
-        f = QFont("Microsoft YaHei", 8)
-        p.setFont(f)
-        p.setPen(_qcolor(muted_c))
-        for val, yoff in ((hi, 0), ((hi + lo) / 2.0, (bottom - top) / 2.0), (lo, bottom - top)):
-            p.drawText(1, int(top + yoff - 7), left - 5, 14, Qt.AlignmentFlag.AlignRight, f"{val:g}")
-
-        p.setPen(QColor(color))
-        p.drawText(left + 5, top + 2, 200, 15, Qt.AlignmentFlag.AlignLeft,
-                   f"● {name}  {lo:g}~{hi:g} {unit}")
-        if not self.data:
-            return
-
-        t0, t1 = self.data[0][0], self.data[-1][0]
-        # 只有一个点或系统时钟回拨时，给横轴一个非零跨度，避免除以零。
-        if t1 <= t0:
-            t1 = t0 + 1.0
-        pts = []
-        for t, a, b in self.data:
-            v = a if idx == 1 else b
-            x = left + (right - left) * (t - t0) / (t1 - t0)
-            y = bottom - (v - lo) / span * (bottom - top)
-            # 越界时仅将绘图位置限制在边框内，右上方读数仍显示原始采样值。
-            y = max(top, min(bottom, y))
-            pts.append((int(x), int(y)))
-        p.setPen(QPen(QColor(color), 2))
-        for a, b in zip(pts, pts[1:]):
-            p.drawLine(a[0], a[1], b[0], b[1])
-        if pts:
-            last_v = self.data[-1][1] if idx == 1 else self.data[-1][2]
-            p.setPen(QColor(color))
-            p.drawText(right - 78, top + 2, 76, 14, Qt.AlignmentFlag.AlignRight,
-                       f"{last_v:.2f} {unit}")
-
-    def paintEvent(self, event):
-        """上下两段共用水平范围和时刻刻度，分别显示各自的量程和单位。"""
-        import time as _time
-        th = _get_theme() if _get_theme else None
-        chart_bg = th.chart_bg if th else "#061a44"
-        line_c = th.border if th else C_LINE
-        accent_c = th.accent if th else C_CYAN
-        green_c = th.green if th else C_GREEN
-        muted_c = th.muted if th else C_MUTED
-
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        r = self.rect()
-        p.fillRect(r, _qcolor(chart_bg))
-        p.setPen(QPen(_qcolor(line_c), 1))
-        p.drawRect(r.adjusted(0, 0, -1, -1))
-
-        f = QFont("Microsoft YaHei", 9)
-        p.setFont(f)
-        p.setPen(_qcolor(accent_c))
-        p.drawText(4, 3, r.width() - 8, 17, Qt.AlignmentFlag.AlignLeft, "运行趋势  /  频率 · 功率（双段）")
-
-        left, right = 46, r.width() - 10
-        top, axis_h, gap = 24, 22, 12
-        bottom = r.height() - axis_h
-        seg_h = (bottom - top - gap) / 2.0
-        f_top, f_bot = top, top + seg_h
-        p_top, p_bot = f_bot + gap, f_bot + gap + seg_h
-
-        flo, fhi = self.freq_range
-        plo, phi = self.power_range
-        self._draw_segment(p, f_top, f_bot, left, right, 1, flo, fhi, accent_c, "频率", "Hz")
-        self._draw_segment(p, p_top, p_bot, left, right, 2, plo, phi, green_c, "功率", "kW")
-
-        t_now = _time.time()
-        if self.data:
-            t1, t0 = self.data[-1][0], self.data[0][0]
-            if t1 <= t0:
-                t1 = t0 + 1.0
-        else:
-            t1, t0 = t_now, t_now - 24.0
-        p.setPen(QPen(_qcolor(line_c), 1))
-        p.drawLine(left, bottom, right, bottom)
-        p.setFont(QFont("Microsoft YaHei", 8))
-        p.setPen(_qcolor(muted_c))
-        for i in range(5):
-            x = left + (right - left) * i / 4.0
-            t = t0 + (t1 - t0) * i / 4.0
-            p.drawLine(int(x), bottom, int(x), bottom + 4)
-            label = _time.strftime("%H:%M:%S", _time.localtime(t))
-            if i == 0:
-                p.drawText(left - 6, bottom + 4, 68, 15, Qt.AlignmentFlag.AlignLeft, label)
-            elif i == 4:
-                p.drawText(right - 62, bottom + 4, 62, 15, Qt.AlignmentFlag.AlignRight, label)
-            else:
-                p.drawText(int(x) - 34, bottom + 4, 68, 15, Qt.AlignmentFlag.AlignHCenter, label)
 class WiringDiagram(QWidget):
     """系统主接线图（参考图配色：纯深蓝底无网格、红色线路、青蓝设备框、状态灯）。
 

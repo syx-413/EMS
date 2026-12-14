@@ -13,6 +13,7 @@ license = { text = "Proprietary" }
 authors = [{ name = "EMS Project" }]
 dependencies = [
     "PySide6>=6.8,<7",
+    "pyqtgraph>=0.14,<0.15",
 ]
 
 [project.optional-dependencies]

@@ -16,9 +16,10 @@ from unittest.mock import Mock, patch
 # 必须在创建 QApplication 前设置，否则无桌面的环境可能无法加载 Qt 平台插件。
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 
-from PySide6.QtCore import QCoreApplication, QEvent, Qt
+from PySide6.QtCore import QCoreApplication, QEvent, QPoint, QPointF, Qt, QTimer
+from PySide6.QtGui import QWheelEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QDialog, QPushButton
+from PySide6.QtWidgets import QApplication, QDialog, QMessageBox, QPushButton, QTableWidget
 
 from app.alarms.alarm_popup import AlarmPopupDialog
 from app.communications.bms_config import BmsConfig
@@ -170,6 +171,9 @@ class HmiTests(unittest.TestCase):
         actions = {action.text() for action in w.user_menu.actions()}
         self.assertFalse(actions.intersection({"用户管理", "修改密码", "切换用户"}))
         self.assertIn("退出登录", actions)
+        self.assertIn("退出系统", actions)
+        self.assertIsNone(self.window.findChild(QPushButton, "exitBtn"))
+        self.assertIs(self.window.w["clock"].parentWidget(), self.window.w["footer"])
         for name in ("cms_config_btn", "cms_sim", "cms_port", "st_sim"):
             self.assertNotIn(name, w.w)
         for name in ("pageCMS", "pagePCS"):
@@ -237,6 +241,119 @@ class HmiTests(unittest.TestCase):
         self.assertEqual(p.pcs_baud_combo.currentText(), "9600")
         p.refresh()
         self.assertEqual(p.pcs_baud_combo.currentText(), "19200")
+
+    def test_account_summary_clears_when_switching_to_viewer(self):
+        w = self.window
+        w._goto(8)
+        page = w.settings_page
+        page.section_buttons[1].click()
+        table = page.users_table
+        self.assertEqual(table.rowCount(), len(self.db.list_users()))
+        self.assertIn("当前登录", table.item(0, 0).text())
+        self.assertEqual(table.item(0, 3).text(), "已启用")
+        page.set_user(self.db.get_user("viewer"))
+        self.assertTrue(table.isHidden())
+        self.assertEqual(table.rowCount(), 0)
+
+    def test_trend_fixed_time_window(self):
+        w = self.window
+        w.show()
+        self.app.processEvents()
+        chart = w.w["trend_chart"]
+        chart.data.clear()
+        for timestamp in (1700000000, 1700000000.1, 1700000003, 1700000030):
+            with patch("app.ui.trend_chart.time.monotonic", return_value=timestamp):
+                chart.push(50, 0)
+            for plot in (chart.top, chart.bottom):
+                left, right = plot.getViewBox().viewRange()[0]
+                self.assertAlmostEqual(right, 0, delta=0.01)
+                self.assertAlmostEqual(right - left, 24, delta=0.01)
+
+    def test_trend_clock_across_midnight_and_pause(self):
+        chart = self.window.w["trend_chart"]
+        chart.set_window(600)
+        axis = chart.time_axis
+        midnight = time.mktime((2026, 12, 14, 0, 0, 0, 0, 0, -1))
+        with patch("app.ui.trend_chart.time.time", return_value=midnight):
+            chart.push(50, 0)
+        ticks = axis.tickValues(-600, 0, 1000)
+        self.assertEqual(axis.tickStrings([-600, 0], 1, 100), ["23:50:00", "00:00:00"])
+        chart.live.click()
+        with patch("app.ui.trend_chart.time.time", return_value=midnight + 5):
+            chart.push(50, 1)
+        self.assertEqual(axis.tickStrings([0], 1, 100), ["00:00:00"])
+        chart.live.click()
+        self.assertEqual(axis.tickStrings([0], 1, 100), ["00:00:05"])
+        self.assertEqual(axis.tickValues(-600, 0, 1000), ticks)
+
+    def test_trend_window_saved_and_restored(self):
+        w = self.window
+        w._goto(8)
+        page = w.settings_page
+        page.section_buttons[4].click()
+        page.trend_seconds.setValue(120)
+        page.trend_locked.setChecked(True)
+        page.trend_apply.click()
+        chart = w.w["trend_chart"]
+        self.assertEqual(chart.bottom.getViewBox().viewRange()[0], [-120, 0])
+        w.close()
+        restored = self.make_window()
+        self.assertEqual(restored.w["trend_chart"].window_seconds, 120)
+        self.assertTrue(restored.w["trend_chart"].locked)
+
+    def test_trend_pan_hold_and_resume(self):
+        w = self.window
+        w.show()
+        w.timer.stop()
+        self.app.processEvents()
+        chart = w.w["trend_chart"]
+        chart.data.clear()
+        with patch("app.ui.trend_chart.time.monotonic", side_effect=[1700000000 + i / 10 for i in range(301)]):
+            for i in range(301):
+                chart.push(50, i / 10)
+        self.app.processEvents()
+        self.assertEqual(len(chart.data), 301)
+        view = chart.top.getViewBox()
+        pos = chart.canvas.mapFromScene(view.sceneBoundingRect().center())
+        viewport = chart.canvas.viewport()
+        event = QWheelEvent(QPointF(pos), QPointF(viewport.mapToGlobal(pos)), QPoint(), QPoint(0, 120),
+                            Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier,
+                            Qt.ScrollPhase.ScrollUpdate, False)
+        QApplication.sendEvent(viewport, event)
+        self.app.processEvents()
+        self.assertTrue(chart.live.isChecked())
+        left, right = view.viewRange()[0]
+        self.assertAlmostEqual(right - left, 24)
+        self.assertAlmostEqual(right, -2.4)
+        self.assertAlmostEqual(chart.freq_curve.getData()[0][0], -30)
+        self.assertAlmostEqual(chart.bottom.getViewBox().viewRange()[0][0], left, delta=0.05)
+        chart.push(49.95, -17)
+        self.assertEqual(chart.power_curve.getData()[1][-1], 30)
+        chart.live.click()
+        left, right = view.viewRange()[0]
+        self.assertAlmostEqual(right - left, 24, delta=0.01)
+        self.assertEqual(chart.power_curve.getData()[1][-1], -17)
+        self.assertEqual(chart.freq_curve.getData()[1][-1], 49.95)
+        chart.set_window(24, locked=True)
+        QApplication.sendEvent(viewport, event)
+        self.assertFalse(chart.live.isEnabled())
+        self.assertFalse(chart.live.isChecked())
+        self.assertFalse(chart.canvas.isInteractive())
+        self.assertEqual(view.viewRange()[0], [-24, 0])
+
+    def test_footer_and_settings_communication_lights(self):
+        w = self.window
+        w._goto(8)
+        page = w.settings_page
+        for key in ("pcs", "bms", "cms", "io", "cool", "fire"):
+            self.assertIs(w.w[f"led_{key}"].parentWidget(), w.w["footer"])
+        for expected in ("模拟", "停采"):
+            w._refresh()
+            self.assertEqual(page.comm_labels["bms"].text(), expected)
+            for key, light in page.comm_lights.items():
+                self.assertEqual(light.on, w.w[f"led_{key}"].on)
+                self.assertEqual(light.toolTip(), w.w[f"led_{key}"].toolTip())
+            page.bms_sim.click()
 
     def test_serial_actions(self):
         w = self.window
@@ -330,6 +447,92 @@ class HmiTests(unittest.TestCase):
         self.assertIn("主题保存失败", p.status_label.text())
 
     # 核对每小时的标签与功率格配对，并检查小屏下最后一行仍完整可见。
+    def test_plan_chart_selects_and_tracks_table(self):
+        w = self.window
+        w.resize(1366, 768)
+        w.show()
+        w._goto(6)
+        self.app.processEvents()
+        chart = w.plan_chart
+        table = w.w["st_plan"]
+        for hour in (0, 8, 18, 23):
+            point = QPoint(int((hour + 0.5) * chart.width() / 24), chart.height() // 2)
+            QTest.mouseClick(chart, Qt.MouseButton.LeftButton, pos=point)
+            self.assertEqual((table.currentRow(), table.currentColumn()), PLAN_HOUR_CELLS[hour])
+            self.assertEqual(chart.selection, hour)
+        self.assertIn("23:00 – 00:00", w.hour_save.text())
+        QTest.mouseDClick(chart, Qt.MouseButton.LeftButton, pos=QPoint(1, 10))
+        editor = QApplication.focusWidget()
+        assert editor is not None
+        QTest.keyClicks(editor, "-12.5")
+        QTest.keyClick(editor, Qt.Key.Key_Return)
+        self.app.processEvents()
+        self.assertEqual(chart.values[0], -12.5)
+        table.setCurrentCell(2, 2)
+        self.assertEqual(chart.selection, 10)
+        w._apply_theme("light", persist=False)
+        self.assertEqual(chart.values[0], -12.5)
+
+    def test_save_strategy_choice_separately(self):
+        w = self.window
+        w._goto(6)
+        w.w["st_strategy_plan"].click()
+        w.w["st_soc_max"].setValue(88)
+        w.w["st_plan"].item(0, 1).setText("13")
+        def respond(text):
+            dialog = QApplication.activeModalWidget()
+            assert isinstance(dialog, QMessageBox)
+            next(b for b in dialog.buttons() if b.text() == text).click()
+
+        button = w.w["st_strategy_save"]
+        QTimer.singleShot(0, lambda: respond("取消"))
+        button.click()
+        self.assertFalse(self.db.get_setting("strategy.choice"))
+        self.assertIn("*", button.text())
+        QTimer.singleShot(0, lambda: respond("确认保存"))
+        button.click()
+        self.assertNotIn("*", button.text())
+        self.assertFalse(self.db.get_setting(STRATEGY_SETTING))
+        w.close()
+        restored = self.make_window()
+        self.assertTrue(restored.w["st_strategy_plan"].isChecked())
+        self.assertEqual(restored.core.soc_max_pct, 95)
+
+    def test_save_selected_hour_excludes_other_changes(self):
+        w = self.window
+        w._goto(6)
+        plan = w.w["st_plan"]
+        before = w.core.plan_kw.copy()
+        w.w["st_soc_max"].setValue(87)
+        plan.item(0, 1).setText("14")
+        plan.item(7, 5).setText("13")
+        plan.setCurrentCell(7, 4)
+        with patch.object(w, "_confirm_strategy_save", return_value=True):
+            w.hour_save.click()
+        self.assertIn("*", w.w["st_btn_save"].text())
+        w.close()
+        restored = self.make_window()
+        before[23] = 13
+        self.assertEqual(restored.core.plan_kw, before)
+        self.assertEqual(restored.core.soc_max_pct, 95)
+
+    def test_parameter_wheel_does_not_change_values(self):
+        w = self.window
+        w.show()
+        w._goto(6)
+        for name in ("st_soc_max", "st_soc_min", "st_pmax", "st_dead", "st_droop"):
+            spin = w.w[name]
+            spin.setFocus()
+            before = spin.value()
+            for delta in (120, -120):
+                event = QWheelEvent(QPointF(5, 5), QPointF(), QPoint(), QPoint(0, delta),
+                                    Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier,
+                                    Qt.ScrollPhase.ScrollUpdate, False)
+                QApplication.sendEvent(spin, event)
+                self.assertEqual(spin.value(), before)
+        QTest.keyClick(w.w["st_soc_max"], Qt.Key.Key_Up)
+        self.assertGreater(w.w["st_soc_max"].value(), 95)
+
     def test_plan_follows_time_and_all_rows_fit_at_1366x768(self):
         w = self.window
         w.resize(1366, 768)
@@ -358,6 +561,28 @@ class HmiTests(unittest.TestCase):
         w.w["st_dead"].setValue(0.053)
         w.w["pcs_set"].setValue(12)
         w.w["st_strategy_plan"].click()
+        changes = []
+
+        def review(accept=False):
+            dialog = QApplication.activeModalWidget()
+            assert isinstance(dialog, QDialog)
+            if accept:
+                dialog.accept()
+            else:
+                dialog.reject()
+            table = dialog.findChild(QTableWidget)
+            assert table is not None
+            for i in range(table.rowCount()):
+                changes.append(tuple(item.text() for j in range(3) if (item := table.item(i, j)) is not None))
+
+        QTimer.singleShot(0, review)
+        w.w["st_btn_save"].click()
+        self.assertIn(("SOC上限(%)", "95", "89.5"), changes)
+        self.assertIn(("23:00 – 00:00 (kW)", "-20", "-12.75"), changes)
+        self.assertFalse(self.db.get_setting(STRATEGY_SETTING))
+        self.assertIn("*", w.w["st_btn_save"].text())
+        changes.clear()
+        QTimer.singleShot(0, lambda: review(True))
         w.w["st_btn_save"].click()
         w.close()
         restored = self.make_window()
@@ -543,7 +768,7 @@ class HmiTests(unittest.TestCase):
         w = self.window
         w.current_user = self.db.get_user("viewer")
         w._apply_permissions()
-        for control in ("st_csv", "cms_btn", "pcs_set", "st_btn_save", "st_sweep", "st_sim_slider"):
+        for control in ("st_csv", "cms_btn", "pcs_set", "st_btn_save", "st_strategy_save", "st_sweep", "st_sim_slider"):
             self.assertFalse(w.w[control].isEnabled())
         w._on_csv(True)
         self.assertFalse((self.path / "ems_data.csv").exists())

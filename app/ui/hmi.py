@@ -19,15 +19,18 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import QSignalBlocker, Qt, QTimer
-from PySide6.QtGui import QAction, QKeySequence, QShortcut
+from PySide6.QtCore import QEvent, QObject, QPoint, QSignalBlocker, Qt, QTimer
+from PySide6.QtGui import QAction, QKeySequence, QPainter, QPalette, QPen, QShortcut
 from PySide6.QtWidgets import (
-    QAbstractItemView, QApplication, QDialog, QMainWindow, QMenu, QMessageBox,
-    QPushButton, QSizePolicy,
+    QAbstractItemView, QApplication, QButtonGroup, QDialog, QDialogButtonBox, QHeaderView, QLabel, QMainWindow, QMenu, QMessageBox,
+    QPushButton, QSizePolicy, QStyle, QStyledItemDelegate, QStyleOptionViewItem,
+    QTableWidget, QTableWidgetItem, QVBoxLayout,
 )
 
 from .ui_ems_hmi import Ui_MainWindow
 from .hmi_widgets import Led
+from .plan_chart import PlanChart
+from .trend_chart import DEFAULT_SECONDS
 from .theme import (
     build_qss, current_theme, install_glass_backdrop, list_themes,
     parse_qcolor, set_current_theme,
@@ -67,6 +70,7 @@ DB_PATH = DATA_DIR / "ems.db"
 # 每组自上而下连续 8 小时，索引为小时，值为（行号，功率列）。
 PLAN_HOUR_CELLS = [(hour % 8, 2 * (hour // 8) + 1) for hour in range(24)]
 STRATEGY_SETTING = "strategy.parameters"
+STRATEGY_CHOICE = "strategy.choice"
 # 左侧键名也用于 SQLite 的策略快照，右侧是 Designer 控件名。修改前要核对已有配置。
 PARAM_WIDGETS = {
     "soc_max_pct": "st_soc_max", "soc_min_pct": "st_soc_min",
@@ -118,6 +122,58 @@ def set_indicator(table, row, col, state: Optional[bool], label: str) -> None:
     item.setFont(QFont("Arial", 16, QFont.Weight.Bold))
     item.setToolTip(label)
     table.setItem(row, col, item)
+
+
+class ParameterWheelFilter(QObject):
+    """避免鼠标经过策略参数时误改数值。"""
+
+    def eventFilter(self, watched, event):
+        if event.type() == QEvent.Type.Wheel:
+            event.accept()
+            return True
+        return super().eventFilter(watched, event)
+
+
+class PlanDelegate(QStyledItemDelegate):
+    """分散对齐起止时间，并为可编辑功率画出输入框和笔形图标。"""
+
+    def paint(self, painter, option, index):
+        if index.column() % 2 == 0:
+            opt = QStyleOptionViewItem(option)
+            self.initStyleOption(opt, index)
+            start, _, end = opt.text.partition(" - ")
+            opt.text = ""
+            opt.widget.style().drawControl(QStyle.ControlElement.CE_ItemViewItem, opt, painter, opt.widget)
+            selected = opt.state & QStyle.StateFlag.State_Selected
+            role = QPalette.ColorRole.HighlightedText if selected else QPalette.ColorRole.Text
+            painter.save()
+            painter.setPen(opt.palette.color(role))
+            margin = min(18, opt.rect.width() // 12)
+            rect = opt.rect.adjusted(margin, 0, -margin, 0)
+            align = Qt.AlignmentFlag
+            painter.drawText(rect, align.AlignLeft | align.AlignVCenter, start)
+            painter.drawText(rect, align.AlignCenter, "–")
+            painter.drawText(rect, align.AlignRight | align.AlignVCenter, end)
+            painter.restore()
+            return
+        super().paint(painter, option, index)
+        if not option.widget.editTriggers():
+            return
+        theme = _t()
+        rect = option.rect.adjusted(5, 2, -6, -3)
+        hover = option.state & (QStyle.StateFlag.State_MouseOver | QStyle.StateFlag.State_HasFocus)
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(QPen(parse_qcolor(theme.accent if hover else theme.btn_border), 1))
+        painter.drawRoundedRect(rect, 3, 3)
+        painter.translate(rect.right() - 12, rect.center().y())
+        painter.rotate(-45)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(parse_qcolor(theme.accent))
+        painter.drawRect(-5, -2, 9, 4)
+        painter.drawRect(5, -2, 2, 4)
+        painter.drawConvexPolygon([QPoint(-8, 0), QPoint(-5, -2), QPoint(-5, 2)])
+        painter.restore()
 
 
 class HmiWindow(QMainWindow):
@@ -188,7 +244,13 @@ class HmiWindow(QMainWindow):
         # 测试或离线回放传入的控制核心已有初始状态，不能用用户的持久化参数覆盖。
         if core is None:
             self._load_saved_strategy()
+            choice = self.db.get_setting(STRATEGY_CHOICE)
+            self.core.strategy = STRATEGY_PLAN if choice == "plan" else STRATEGY_FREQ
+        self._saved_strategy = self.core.strategy
         self._param_snapshot = self._capture_params()
+        self._saved_params = self._param_snapshot.copy()
+        self._saved_plan = self.core.plan_kw.copy()
+        self._saved_controls = {key: getattr(self.core, key) for key in PARAM_WIDGETS}
         self._sync_strategy_inputs()
         self.w["cms_comm"].setWordWrap(True)
         self.w["cms_comm"].setTextFormat(Qt.TextFormat.PlainText)
@@ -367,7 +429,6 @@ class HmiWindow(QMainWindow):
             "io_comm": [220, 70], "io_di": [240, 70], "io_do": [250, 70],
             "st_plan": [170, 90, 170, 90, 170, 90],
         }
-        from PySide6.QtWidgets import QHeaderView
         for tname, cols in widths.items():
             t = self.w.get(tname)
             if t is None:
@@ -386,12 +447,43 @@ class HmiWindow(QMainWindow):
 
         plan = self.w["st_plan"]
         plan.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        plan.setItemDelegate(PlanDelegate(plan))
+        self._parameter_wheel_filter = ParameterWheelFilter(self)
+        for name in PARAM_WIDGETS.values():
+            self.w[name].installEventFilter(self._parameter_wheel_filter)
+        plan.setMouseTracking(True)
+        plan.verticalHeader().setMinimumSectionSize(19)
+        plan.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.w["stPlanBox"].layout().setContentsMargins(5, 13, 5, 5)
         plan.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         plan.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectItems)
-        self.w["pageStrategy_vl"].setStretchFactor(self.w["stPlanBox"], 3)
-        self.w["pageStrategy_vl"].setStretchFactor(self.w["log"], 1)
+        self.hour_save = QPushButton("保存所选时段")
+        self.hour_save.setToolTip("选择时间或功率单元格，仅保存对应小时的功率。")
+        self.hour_save.clicked.connect(self._save_selected_hour)
+        plan.currentCellChanged.connect(self._update_save_buttons)
+        self.strategy_group = QButtonGroup(self)
+        for key in ("st_strategy_freq", "st_strategy_plan"):
+            self.strategy_group.addButton(self.w[key])
+        self.w["stStrategy_vl"].addWidget(self.hour_save)
+        self.w["st_strategy_hint"].setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.w["lbl_st_strategy"].setWordWrap(True)
+        self.w["st_sim_val"].setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self.w["st_sweep"].setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Preferred)
+        for index, stretch in enumerate((3, 3, 4)):
+            self.w["st_bottom"].setStretch(index, stretch)
+        self.plan_chart = PlanChart()
+        self.plan_chart.selected.connect(self._select_plan_hour)
+        self.plan_chart.edit_requested.connect(lambda hour: self._select_plan_hour(hour, edit=True))
+        self.w["stPlan_vl"].insertWidget(0, self.plan_chart, 1)
+        self.w["stPlan_vl"].setStretch(1, 2)
+        self.w["stPlan_vl"].setSpacing(3)
+        self.w["stParams_gl"].setVerticalSpacing(2)
+        self.w["pageStrategy_vl"].setSpacing(3)
+        self.w["pageStrategy_vl"].setContentsMargins(12, 4, 12, 4)
+        plan.setMinimumHeight(8 * plan.verticalHeader().minimumSectionSize() + 38)
+        self.w["pageStrategy_vl"].setStretchFactor(self.w["stPlanBox"], 6)
+        self.w["pageStrategy_vl"].setStretchFactor(self.w["stLogs"], 2)
         self.w["log"].setMinimumHeight(42)
-        self.w["stPlanBox"].setTitle("24 小时计划 · 双击功率值编辑，负值充电 / 正值放电")
 
         # 真实 PCS 为只读 04H 采集，模拟操作只在模拟页面显示。
         self.pcs_monitor = PcsMonitor(self.w["pagePCS"])
@@ -422,6 +514,7 @@ class HmiWindow(QMainWindow):
         self.w["navBtn7"] = nav7
 
         self.settings_page = SettingsPage(
+            get_users=self.db.list_users,
             get_config=lambda: self.cms_config,
             get_pcs_config=lambda: self.pcs_config,
             get_bms_config=lambda: self.bms_config,
@@ -435,6 +528,15 @@ class HmiWindow(QMainWindow):
         self.settings_page.password_btn.clicked.connect(self._on_change_password)
         self.settings_page.switch_btn.clicked.connect(self._on_switch_user)
         self.settings_page.theme_requested.connect(self._apply_theme)
+        chart = self.w["trend_chart"]
+        try:
+            seconds = int(self.db.get_setting("trend.seconds", str(DEFAULT_SECONDS)))
+        except ValueError:
+            seconds = DEFAULT_SECONDS
+        chart.set_window(seconds, self.db.get_setting("trend.locked") == "1")
+        self.settings_page.trend_locked.setChecked(chart.locked)
+        self.settings_page.trend_seconds.setValue(chart.window_seconds)
+        self.settings_page.trend_apply.clicked.connect(self._save_trend_window)
         self.settings_page.apply_requested.connect(self._on_cms_settings_applied)
         self.settings_page.test_requested.connect(self._on_cms_test_requested)
         self.settings_page.pcs_apply_requested.connect(self._on_pcs_settings_applied)
@@ -446,11 +548,11 @@ class HmiWindow(QMainWindow):
         nav8.setObjectName("navBtn8")
         nav8.setCheckable(True)
         nav8.setShortcut("Ctrl+9")
-        nav8.setToolTip("串口配置、用户管理、模拟数据与主题配置（Ctrl+9）")
+        nav8.setToolTip("串口配置、用户管理、模拟数据、主题配置与运行趋势（Ctrl+9）")
         hl.insertWidget(hl.indexOf(nav7) + 1, nav8)
         self.w["navBtn8"] = nav8
 
-        # 顶栏右侧用户信息与账号操作菜单（时钟之前）
+        # 顶栏右侧用户信息与账号操作菜单
         self.user_btn = QPushButton("", self.w["header"])
         self.user_btn.setObjectName("userBtn")
         self.user_menu = QMenu(self)
@@ -465,14 +567,7 @@ class HmiWindow(QMainWindow):
         self.user_menu.addAction(self.act_logout)
         self.user_menu.addAction(self.act_exit)
         self.user_btn.setMenu(self.user_menu)
-        idx_clock = hl.indexOf(self.w["clock"])
-        hl.insertWidget(idx_clock, self.user_btn)
-
-        # 顶栏最右侧独立退出按钮（全屏无标题栏时方便直接退出）
-        self.exit_btn = QPushButton("退出", self.w["header"])
-        self.exit_btn.setObjectName("exitBtn")
-        self.exit_btn.setToolTip("退出储能柜 EMS 系统")
-        hl.addWidget(self.exit_btn)
+        hl.addWidget(self.user_btn)
 
         # F11 快捷键切换全屏/窗口
         self._sc_fullscreen = QShortcut(QKeySequence("F11"), self)
@@ -499,11 +594,13 @@ class HmiWindow(QMainWindow):
         self.alarm_btn.setObjectName("alarmBtn")
         self.alarm_btn.setFixedHeight(26)
         self.alarm_btn.clicked.connect(self.alarm_popup.open_dialog)
-        self.w["footer_hl"].addWidget(self.alarm_btn)
+        footer = self.w["footer_hl"]
+        footer.insertWidget(footer.indexOf(self.w["clock"]), self.alarm_btn)
+        footer.setStretch(0, 1)
         self._update_alarm_badge(0, False)
 
     def resizeEvent(self, event):
-        """窄屏时隐藏副标题，为导航、账号菜单和退出按钮留足空间。"""
+        """窄屏时隐藏副标题，为导航和账号菜单留足空间。"""
         super().resizeEvent(event)
         self.w["subtitle"].setVisible(self.width() >= 1550)
 
@@ -583,7 +680,6 @@ class HmiWindow(QMainWindow):
             set_cell(self.w["io_do"], i, 0, s); set_cell(self.w["io_do"], i, 1, "off", _t().muted)
 
         # 计划功率曲线：时间列只读、功率值列可双击编辑
-        from PySide6.QtWidgets import QTableWidgetItem
         t = self.w["st_plan"]
         # 重建表格也会触发 cellChanged，填充期间阻断信号，避免换主题时误记一批用户修改。
         t.blockSignals(True)
@@ -594,7 +690,7 @@ class HmiWindow(QMainWindow):
             it_time.setFlags(it_time.flags() & ~Qt.ItemFlag.ItemIsEditable)
             t.setItem(row, val_col - 1, it_time)
             it_val = QTableWidgetItem(_plan_text(self.core.plan_kw[hour]))
-            it_val.setTextAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
+            it_val.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             it_val.setFlags(it_val.flags() | Qt.ItemFlag.ItemIsEditable)
             t.setItem(row, val_col, it_val)
         t.blockSignals(False)
@@ -626,6 +722,7 @@ class HmiWindow(QMainWindow):
         self.w["cms_btn"].clicked.connect(self._on_cms_collect)
         self.w["io_fault"].stateChanged.connect(self._on_comm_fault)
 
+        self.w["st_strategy_save"].clicked.connect(self._save_strategy_choice)
         self.w["st_strategy_freq"].clicked.connect(lambda: self._set_strategy(STRATEGY_FREQ))
         self.w["st_strategy_plan"].clicked.connect(lambda: self._set_strategy(STRATEGY_PLAN))
         self.w["st_plan"].cellChanged.connect(self._on_plan_cell_changed)
@@ -645,7 +742,6 @@ class HmiWindow(QMainWindow):
         self.act_fullscreen.triggered.connect(self._toggle_fullscreen)
         self.act_logout.triggered.connect(self._on_logout)
         self.act_exit.triggered.connect(self._on_exit)
-        self.exit_btn.clicked.connect(self._on_exit)
 
     # 需控制权限的控件清单（viewer 只读角色下禁用）
     CONTROL_WIDGET_KEYS = (
@@ -655,7 +751,7 @@ class HmiWindow(QMainWindow):
         "pcs_btn_run", "pcs_btn_reset", "pcs_set",
         "cms_btn", "st_csv",
         "io_fault",
-        "st_strategy_freq", "st_strategy_plan",
+        "st_strategy_freq", "st_strategy_plan", "st_strategy_save",
         "st_soc_max", "st_soc_min", "st_pmax", "st_dead", "st_droop",
         "st_btn_edit", "st_btn_save", "st_btn_clear",
     )
@@ -675,11 +771,15 @@ class HmiWindow(QMainWindow):
         self.settings_page.set_local_sources(self.bms_simulate, self.core.source_sim)
 
         plan_tbl = self.w["st_plan"]
+        hint = "双击功率值编辑" if can_ctrl else "只读"
+        self.w["stPlanBox"].setTitle(f"24 小时计划功率（kW） · 负值充电 / 正值放电 · {hint}")
+        plan_tbl.setHorizontalHeaderLabels(["时间", "功率 (kW) · 双击编辑" if can_ctrl else "功率 (kW) · 只读"] * 3)
         plan_tbl.setEditTriggers(
             (QAbstractItemView.EditTrigger.DoubleClicked | QAbstractItemView.EditTrigger.EditKeyPressed)
             if can_ctrl else QAbstractItemView.EditTrigger.NoEditTriggers
         )
 
+        self._update_save_buttons()
         self.log_page.apply_role(u.role if u else ROLE_VIEWER)
         if self.alarm_popup is not None:
             self.alarm_popup.set_can_control(can_ctrl)
@@ -737,6 +837,17 @@ class HmiWindow(QMainWindow):
             if self.w["stack"].currentWidget() is self.log_page:
                 self.log_page.refresh()
 
+    def _save_trend_window(self):
+        seconds = self.settings_page.trend_seconds.value()
+        locked = self.settings_page.trend_locked.isChecked()
+        try:
+            self.db.set_settings({"trend.seconds": str(seconds), "trend.locked": "1" if locked else "0"})
+        except sqlite3.Error as exc:
+            self.settings_page.show_status(f"趋势时长保存失败：{exc}", "error")
+            return
+        self.w["trend_chart"].set_window(seconds, locked)
+        self.settings_page.show_status(f"总览运行趋势已设置为最近 {seconds} 秒。", "ok")
+
     def _apply_theme(self, theme_key: str, persist: bool = True) -> None:
         """应用全局样式并更新静态表格、告警和自绘控件。启动恢复时不重复写设置或日志。"""
         prev = current_theme()
@@ -776,7 +887,7 @@ class HmiWindow(QMainWindow):
         self.settings_page.apply_theme()
         self.w["centralwidget"].update()
         self.w["wiring_diagram"].update()
-        self.w["trend_chart"].update()
+        self.w["trend_chart"].apply_theme()
         for w in self.findChildren(Led):
             w.update()
 
@@ -897,6 +1008,8 @@ class HmiWindow(QMainWindow):
         if stack.currentWidget() is self.log_page:
             self.log_page.refresh()
         elif changed and stack.currentWidget() is self.settings_page:
+            self.settings_page.trend_seconds.setValue(self.w["trend_chart"].window_seconds)
+            self.settings_page.trend_locked.setChecked(self.w["trend_chart"].locked)
             self.settings_page.refresh()
             errors = [
                 f"{name} · {error}" for name, error in
@@ -1034,6 +1147,7 @@ class HmiWindow(QMainWindow):
             return
         prev = self.core.strategy
         self.core.strategy = strategy
+        self.w["st_strategy_save"].setText("保存策略 *" if strategy != self._saved_strategy else "保存策略")
         self.w["st_strategy_freq"].setChecked(strategy == STRATEGY_FREQ)
         self.w["st_strategy_plan"].setChecked(strategy == STRATEGY_PLAN)
         self.w["st_strategy_hint"].setText("当前策略：" + STRATEGY_NAME[strategy])
@@ -1042,6 +1156,33 @@ class HmiWindow(QMainWindow):
             "充放电策略", "切换控制策略", "运行策略",
             f"{STRATEGY_NAME[prev]} -> {STRATEGY_NAME[strategy]}",
         )
+
+    def _save_strategy_choice(self):
+        strategy = self.core.strategy
+        name = STRATEGY_NAME[strategy]
+        if not self._require_control("充放电策略", "保存策略", name):
+            return
+        dialog = QMessageBox(self)
+        dialog.setWindowTitle("确认保存策略")
+        dialog.setText(f"下次启动时使用「{name}」策略吗？")
+        dialog.setInformativeText("仅保存策略选择。未保存的参数和时段功率不会一起保存。")
+        confirm = dialog.addButton("确认保存", QMessageBox.ButtonRole.AcceptRole)
+        cancel = dialog.addButton("取消", QMessageBox.ButtonRole.RejectRole)
+        dialog.setDefaultButton(cancel)
+        dialog.exec()
+        dialog.deleteLater()
+        if dialog.clickedButton() != confirm:
+            return
+        try:
+            self.db.set_setting(STRATEGY_CHOICE, "plan" if strategy == STRATEGY_PLAN else "frequency")
+        except sqlite3.Error as exc:
+            self._log_op("充放电策略", "保存策略", name, str(exc), result="失败")
+            QMessageBox.warning(self, "保存失败", "策略未保存，请重试。")
+            return
+        self._saved_strategy = strategy
+        self.w["st_strategy_save"].setText("保存策略")
+        self.core.log(f"已保存策略：{name}，下次启动自动恢复")
+        self._log_op("充放电策略", "保存策略", name)
 
     def _on_plan_cell_changed(self, row, col):
         """按小时解析编辑后的功率值。无权限或输入无效时，恢复该时段原来的数值。"""
@@ -1068,7 +1209,7 @@ class HmiWindow(QMainWindow):
         if value == old:
             return
         self.core.plan_kw[hour] = value
-        self.w["st_btn_save"].setText("保存参数与计划 *")
+        self._update_save_buttons()
         self.core.log(f"{hour:02d}:00 时段计划功率设为 {_plan_text(value)} kW")
         self._log_op(
             "充放电策略", "修改计划功率",
@@ -1484,7 +1625,7 @@ class HmiWindow(QMainWindow):
             return
         for key, widget in PARAM_WIDGETS.items():
             setattr(self.core, key, self.w[widget].value())
-        self.w["st_btn_save"].setText("保存参数与计划 *")
+        self._update_save_buttons()
         self._param_log_timer.start()
 
     def _flush_param_log(self):
@@ -1504,25 +1645,115 @@ class HmiWindow(QMainWindow):
         self.core.log("参数修改立即生效，保存后下次启动恢复")
         self._log_op("充放电策略", "进入参数编辑", "SOC/下垂参数", "开始编辑控制参数")
 
+    def _select_plan_hour(self, hour: int, edit: bool = False):
+        table = self.w["st_plan"]
+        row, col = PLAN_HOUR_CELLS[hour]
+        table.setCurrentCell(row, col)
+        if edit and self._can_control():
+            table.editItem(table.item(row, col))
+
+    def _selected_hour(self) -> int | None:
+        table = self.w["st_plan"]
+        if table.currentRow() < 0 or table.currentColumn() < 0:
+            return None
+        return (table.currentColumn() // 2) * 8 + table.currentRow()
+
+    def _update_save_buttons(self):
+        hour = self._selected_hour()
+        self.plan_chart.set_plan(self.core.plan_kw, hour)
+        self.hour_save.setText("保存所选时段" if hour is None else
+                               f"保存所选时段  {hour:02d}:00 – {(hour + 1) % 24:02d}:00")
+        self.hour_save.setEnabled(self._can_control() and hour is not None)
+        dirty = self._saved_plan != self.core.plan_kw or self._saved_params != self._capture_params()
+        self.w["st_btn_save"].setText("保存参数与计划 *" if dirty else "保存参数与计划")
+
+    def _save_selected_hour(self):
+        hour = self._selected_hour()
+        if hour is not None:
+            self._save_strategy(hour)
+
+    def _confirm_strategy_save(self, params: dict[str, float], plan: list[float], selected: int | None) -> bool:
+        rows = [(name, self._saved_params[name], value) for name, value in params.items()
+                if value != self._saved_params[name]]
+        for hour, (old, new) in enumerate(zip(self._saved_plan, plan)):
+            if old != new or hour == selected:
+                rows.append((f"{hour:02d}:00 – {(hour + 1) % 24:02d}:00 (kW)", old, new))
+
+        dialog = QDialog(self)
+        dialog.setWindowTitle("确认保存所选时段" if selected is not None else "确认保存参数与计划")
+        dialog.setMinimumWidth(500)
+        layout = QVBoxLayout(dialog)
+        layout.setSpacing(12)
+        prompt = (f"共修改 {len(rows)} 项，请核对后保存。" if rows else
+                  "没有新的修改，仍要保存当前参数与 24 小时计划吗？")
+        if selected is not None:
+            prompt = "仅保存以下时段的功率，其他时段和控制参数的修改不会一起保存。"
+        layout.addWidget(QLabel(prompt))
+        if rows:
+            table = QTableWidget(len(rows), 3)
+            table.setHorizontalHeaderLabels(["参数 / 计划时段", "原值", "新值"])
+            table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+            table.verticalHeader().hide()
+            table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+            table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+            table.setFixedHeight(table.horizontalHeader().sizeHint().height()
+                                 + min(len(rows), 10) * table.rowHeight(0) + 6)
+            for row, (label, old, new) in enumerate(rows):
+                for col, text in enumerate((label, _plan_text(old), _plan_text(new))):
+                    item = QTableWidgetItem(text)
+                    item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                    table.setItem(row, col, item)
+            layout.addWidget(table)
+        layout.addWidget(QLabel("修改已在本次运行中生效。保存后下次启动会自动恢复，取消不会撤销修改。"))
+        buttons = QDialogButtonBox()
+        cancel = buttons.addButton("取消", QDialogButtonBox.ButtonRole.RejectRole)
+        save = buttons.addButton("确认保存", QDialogButtonBox.ButtonRole.AcceptRole)
+        save.setObjectName("btnPrimary")
+        cancel.setDefault(True)
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        accepted = dialog.exec() == QDialog.DialogCode.Accepted
+        dialog.deleteLater()
+        return accepted
+
     def _cmd_param_save(self):
-        """将仿真参数和 24 小时计划一次保存，失败时保留未保存标记。"""
-        if not self._require_control("充放电策略", "保存控制参数", "SOC/下垂参数"):
+        self._save_strategy(None)
+
+    def _save_strategy(self, hour: int | None):
+        """单时段保存以最近一次成功保存的配置为基础，避免写入其他草稿。"""
+        action = "保存控制参数" if hour is None else "保存时段功率"
+        target = "参数与计划" if hour is None else f"{hour:02d}:00 – {(hour + 1) % 24:02d}:00"
+        if not self._require_control("充放电策略", action, target):
             return
         self._flush_param_log()
-        snap = self._capture_params()
-        summary = "，".join(f"{k}={v}" for k, v in snap.items())
-        snapshot = {key: getattr(self.core, key) for key in PARAM_WIDGETS}
-        # 只保存可复用的参数和计划，避免在重启后自动恢复手动功率或上次运行模式。
-        snapshot["plan_kw"] = self.core.plan_kw
+        if hour is None:
+            snap = self._capture_params()
+            controls = {key: getattr(self.core, key) for key in PARAM_WIDGETS}
+            plan = self.core.plan_kw.copy()
+            summary = "，".join(f"{k}={v}" for k, v in snap.items())
+        else:
+            snap = self._saved_params
+            controls = self._saved_controls
+            plan = self._saved_plan.copy()
+            plan[hour] = self.core.plan_kw[hour]
+            summary = f"{_plan_text(self._saved_plan[hour])} → {_plan_text(plan[hour])} kW"
+        if not self._confirm_strategy_save(snap, plan, hour):
+            return
         try:
+            snapshot = {**controls, "plan_kw": plan}
             self.db.set_setting(STRATEGY_SETTING, json.dumps(snapshot, allow_nan=False))
         except (ValueError, sqlite3.Error) as exc:
-            self.core.log(f"保存参数与计划失败：{exc}", level=LEVEL_ERROR)
-            self._log_op("充放电策略", "保存控制参数", "参数与计划", str(exc), result="失败")
+            self.core.log(f"保存{target}失败：{exc}", level=LEVEL_ERROR)
+            self._log_op("充放电策略", action, target, str(exc), result="失败")
+            QMessageBox.warning(self, "保存失败", f"{target}未保存，请重试。")
             return
-        self.w["st_btn_save"].setText("保存参数与计划")
-        self.core.log("已保存控制参数和 24 小时计划，下次启动自动恢复")
-        self._log_op("充放电策略", "保存控制参数", "SOC/下垂参数", summary)
+        self._saved_params = snap
+        self._saved_controls = controls
+        self._saved_plan = plan
+        self._update_save_buttons()
+        self.core.log(f"已保存{target}，下次启动自动恢复")
+        self._log_op("充放电策略", action, target, summary)
 
     def _on_csv(self, state):
         """按追加模式记录仿真采样，仅在空文件中写表头。打开失败时恢复控件状态。"""
@@ -1739,22 +1970,19 @@ class HmiWindow(QMainWindow):
         # 串口模式下 CMS 和 PCS 各自使用采集结果。其他模拟状态灯跟随 EMS 的通信故障注入。
         comm_ok = not bool(c.alarm & ALARM_COMM_FAULT)
         pcs_comm_ok = self.pcs_data is not None
-        self.w["led_pcs"].set_on(pcs_comm_ok if self.pcs_config.collecting else comm_ok)
         if self.pcs_config.collecting:
             pcs_tip = (
                 f"PCS {self.pcs_config.port}: {self.pcs_stats}"
                 if pcs_comm_ok
                 else f"PCS {self.pcs_config.port}: {self.pcs_last_error or '等待响应'}"
             )
-            self.w["led_pcs"].setToolTip(pcs_tip)
         else:
-            self.w["led_pcs"].setToolTip("PCS Modbus 采集已关闭")
-        self.w["led_bms"].set_on(self.bms_simulate and comm_ok)
+            pcs_tip = "PCS 本地仿真，串口采集已关闭"
         cms_ok = self.cms_data is not None and (comm_ok or not self.cms_config.simulate)
-        self.w["led_cms"].set_on(cms_ok)
-        self.w["led_io"].set_on(comm_ok)
-        self.w["led_cool"].set_on(comm_ok)
-        self.w["led_fire"].set_on(comm_ok)
+        for key in ("io", "cool", "fire"):
+            light = self.w[f"led_{key}"]
+            light.set_on(comm_ok)
+            light.setToolTip(light.getLedText() + ("通信 · 模拟正常" if comm_ok else "通信 · 模拟异常"))
         self.w["wiring_diagram"].set_status(c.run and c.state != ST_FAULT, c.state, c.power_kw, c.soc_pct,
                                             volt, c.freq_hz, sw_states=sw_states)
 
@@ -1785,7 +2013,6 @@ class HmiWindow(QMainWindow):
 
         if self._cms_dirty:
             self._refresh_cms_display()
-            self.w["led_cms"].setToolTip(self.w["cms_comm"].text())
             self._cms_dirty = False
 
         # 液冷页只模拟功率变化对温度的影响。读数顺序与 _init_tables 中的运行数据行一致。
@@ -1800,12 +2027,12 @@ class HmiWindow(QMainWindow):
         t = self.w["io_comm"]
         for row in range(2, t.rowCount() - 1):
             set_cell(t, row, 1, "●", _t().green if comm_ok else _t().red)
-        for row, name, enabled, simulated, ok, error in (
-            (1, "led_bms", self.bms_simulate, True, comm_ok, ""),
-            (0, "led_pcs", True, not self.pcs_config.collecting,
-             pcs_comm_ok if self.pcs_config.collecting else comm_ok, self.pcs_last_error),
-            (t.rowCount() - 1, "led_cms", self.cms_config.collecting,
-             self.cms_config.simulate, cms_ok, self.cms_last_error),
+        for row, key, enabled, simulated, ok, error, detail in (
+            (1, "bms", self.bms_simulate, True, comm_ok, "", "BMS 通信协议尚未接入"),
+            (0, "pcs", True, not self.pcs_config.collecting,
+             pcs_comm_ok if self.pcs_config.collecting else comm_ok, self.pcs_last_error, pcs_tip),
+            (t.rowCount() - 1, "cms", self.cms_config.collecting,
+             self.cms_config.simulate, cms_ok, self.cms_last_error, self.w["cms_comm"].text()),
         ):
             if not enabled:
                 label, color = "停采", _t().muted
@@ -1818,7 +2045,12 @@ class HmiWindow(QMainWindow):
             else:
                 label, color = "等待", _t().muted
             set_cell(t, row, 1, label, color)
-            t.item(row, 1).setToolTip(self.w[name].toolTip())
+            tip = f"{key.upper()}通信 · {label}\n{detail}"
+            for light in (self.w[f"led_{key}"], self.settings_page.comm_lights[key]):
+                light.set_on(enabled and ok)
+                light.setToolTip(tip)
+            self.settings_page.comm_labels[key].setText(label)
+            t.item(row, 1).setToolTip(tip)
         t = self.w["io_do"]
         set_cell(t, 0, 1, "on" if c.run else "off", _t().green if c.run else _t().muted)
         set_cell(t, 1, 1, "on" if c.run else "off", _t().green if c.run else _t().muted)

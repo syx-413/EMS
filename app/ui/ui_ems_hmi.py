@@ -22,9 +22,9 @@ from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QCursor,
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QDoubleSpinBox,
     QFrame, QGridLayout, QGroupBox, QHBoxLayout,
     QHeaderView, QLabel, QMainWindow, QProgressBar,
-    QPushButton, QRadioButton, QSizePolicy, QSlider,
-    QSpacerItem, QStackedWidget, QTableWidget, QTableWidgetItem,
-    QTextEdit, QVBoxLayout, QWidget)
+    QPushButton, QSizePolicy, QSlider, QSpacerItem,
+    QStackedWidget, QTableWidget, QTableWidgetItem, QTextEdit,
+    QVBoxLayout, QWidget)
 
 from app.ui.hmi_widgets import (DualTrendChart, Led, WiringDiagram)
 
@@ -103,11 +103,6 @@ class Ui_MainWindow(object):
         self.spacer_1 = QSpacerItem(20, 40, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
 
         self.header_hl.addItem(self.spacer_1)
-
-        self.clock = QLabel(self.header)
-        self.clock.setObjectName(u"clock")
-
-        self.header_hl.addWidget(self.clock)
 
 
         self.root.addWidget(self.header)
@@ -295,174 +290,12 @@ class Ui_MainWindow(object):
 
         self.ovRight_gl.addWidget(self.wiring_diagram, 0, 0, 1, 6)
 
-        self.cell_led_pcs = QFrame(self.ovRight)
-        self.cell_led_pcs.setObjectName(u"cell_led_pcs")
-        self.hl_led_pcs = QHBoxLayout(self.cell_led_pcs)
-        self.hl_led_pcs.setSpacing(4)
-        self.hl_led_pcs.setObjectName(u"hl_led_pcs")
-        self.hl_led_pcs.setContentsMargins(0, 0, 0, 0)
-        self.lbl_led_pcs = QLabel(self.cell_led_pcs)
-        self.lbl_led_pcs.setObjectName(u"lbl_led_pcs")
-
-        self.hl_led_pcs.addWidget(self.lbl_led_pcs)
-
-        self.led_pcs = Led(self.cell_led_pcs)
-        self.led_pcs.setObjectName(u"led_pcs")
-        self.led_pcs.setMinimumWidth(22)
-        self.led_pcs.setMaximumWidth(22)
-        self.led_pcs.setMinimumHeight(22)
-        self.led_pcs.setMaximumHeight(22)
-
-        self.hl_led_pcs.addWidget(self.led_pcs)
-
-        self.spacer_2 = QSpacerItem(20, 40, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
-
-        self.hl_led_pcs.addItem(self.spacer_2)
-
-
-        self.ovRight_gl.addWidget(self.cell_led_pcs, 2, 0, 1, 1)
-
-        self.cell_led_bms = QFrame(self.ovRight)
-        self.cell_led_bms.setObjectName(u"cell_led_bms")
-        self.hl_led_bms = QHBoxLayout(self.cell_led_bms)
-        self.hl_led_bms.setSpacing(4)
-        self.hl_led_bms.setObjectName(u"hl_led_bms")
-        self.hl_led_bms.setContentsMargins(0, 0, 0, 0)
-        self.lbl_led_bms = QLabel(self.cell_led_bms)
-        self.lbl_led_bms.setObjectName(u"lbl_led_bms")
-
-        self.hl_led_bms.addWidget(self.lbl_led_bms)
-
-        self.led_bms = Led(self.cell_led_bms)
-        self.led_bms.setObjectName(u"led_bms")
-        self.led_bms.setMinimumWidth(22)
-        self.led_bms.setMaximumWidth(22)
-        self.led_bms.setMinimumHeight(22)
-        self.led_bms.setMaximumHeight(22)
-
-        self.hl_led_bms.addWidget(self.led_bms)
-
-        self.spacer_3 = QSpacerItem(20, 40, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
-
-        self.hl_led_bms.addItem(self.spacer_3)
-
-
-        self.ovRight_gl.addWidget(self.cell_led_bms, 2, 1, 1, 1)
-
-        self.cell_led_cms = QFrame(self.ovRight)
-        self.cell_led_cms.setObjectName(u"cell_led_cms")
-        self.hl_led_cms = QHBoxLayout(self.cell_led_cms)
-        self.hl_led_cms.setSpacing(4)
-        self.hl_led_cms.setObjectName(u"hl_led_cms")
-        self.hl_led_cms.setContentsMargins(0, 0, 0, 0)
-        self.lbl_led_cms = QLabel(self.cell_led_cms)
-        self.lbl_led_cms.setObjectName(u"lbl_led_cms")
-
-        self.hl_led_cms.addWidget(self.lbl_led_cms)
-
-        self.led_cms = Led(self.cell_led_cms)
-        self.led_cms.setObjectName(u"led_cms")
-        self.led_cms.setMinimumWidth(22)
-        self.led_cms.setMaximumWidth(22)
-        self.led_cms.setMinimumHeight(22)
-        self.led_cms.setMaximumHeight(22)
-
-        self.hl_led_cms.addWidget(self.led_cms)
-
-        self.spacer_4 = QSpacerItem(20, 40, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
-
-        self.hl_led_cms.addItem(self.spacer_4)
-
-
-        self.ovRight_gl.addWidget(self.cell_led_cms, 2, 2, 1, 1)
-
-        self.cell_led_io = QFrame(self.ovRight)
-        self.cell_led_io.setObjectName(u"cell_led_io")
-        self.hl_led_io = QHBoxLayout(self.cell_led_io)
-        self.hl_led_io.setSpacing(4)
-        self.hl_led_io.setObjectName(u"hl_led_io")
-        self.hl_led_io.setContentsMargins(0, 0, 0, 0)
-        self.lbl_led_io = QLabel(self.cell_led_io)
-        self.lbl_led_io.setObjectName(u"lbl_led_io")
-
-        self.hl_led_io.addWidget(self.lbl_led_io)
-
-        self.led_io = Led(self.cell_led_io)
-        self.led_io.setObjectName(u"led_io")
-        self.led_io.setMinimumWidth(22)
-        self.led_io.setMaximumWidth(22)
-        self.led_io.setMinimumHeight(22)
-        self.led_io.setMaximumHeight(22)
-
-        self.hl_led_io.addWidget(self.led_io)
-
-        self.spacer_5 = QSpacerItem(20, 40, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
-
-        self.hl_led_io.addItem(self.spacer_5)
-
-
-        self.ovRight_gl.addWidget(self.cell_led_io, 3, 0, 1, 1)
-
-        self.cell_led_cool = QFrame(self.ovRight)
-        self.cell_led_cool.setObjectName(u"cell_led_cool")
-        self.hl_led_cool = QHBoxLayout(self.cell_led_cool)
-        self.hl_led_cool.setSpacing(4)
-        self.hl_led_cool.setObjectName(u"hl_led_cool")
-        self.hl_led_cool.setContentsMargins(0, 0, 0, 0)
-        self.lbl_led_cool = QLabel(self.cell_led_cool)
-        self.lbl_led_cool.setObjectName(u"lbl_led_cool")
-
-        self.hl_led_cool.addWidget(self.lbl_led_cool)
-
-        self.led_cool = Led(self.cell_led_cool)
-        self.led_cool.setObjectName(u"led_cool")
-        self.led_cool.setMinimumWidth(22)
-        self.led_cool.setMaximumWidth(22)
-        self.led_cool.setMinimumHeight(22)
-        self.led_cool.setMaximumHeight(22)
-
-        self.hl_led_cool.addWidget(self.led_cool)
-
-        self.spacer_6 = QSpacerItem(20, 40, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
-
-        self.hl_led_cool.addItem(self.spacer_6)
-
-
-        self.ovRight_gl.addWidget(self.cell_led_cool, 3, 1, 1, 1)
-
-        self.cell_led_fire = QFrame(self.ovRight)
-        self.cell_led_fire.setObjectName(u"cell_led_fire")
-        self.hl_led_fire = QHBoxLayout(self.cell_led_fire)
-        self.hl_led_fire.setSpacing(4)
-        self.hl_led_fire.setObjectName(u"hl_led_fire")
-        self.hl_led_fire.setContentsMargins(0, 0, 0, 0)
-        self.lbl_led_fire = QLabel(self.cell_led_fire)
-        self.lbl_led_fire.setObjectName(u"lbl_led_fire")
-
-        self.hl_led_fire.addWidget(self.lbl_led_fire)
-
-        self.led_fire = Led(self.cell_led_fire)
-        self.led_fire.setObjectName(u"led_fire")
-        self.led_fire.setMinimumWidth(22)
-        self.led_fire.setMaximumWidth(22)
-        self.led_fire.setMinimumHeight(22)
-        self.led_fire.setMaximumHeight(22)
-
-        self.hl_led_fire.addWidget(self.led_fire)
-
-        self.spacer_7 = QSpacerItem(20, 40, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
-
-        self.hl_led_fire.addItem(self.spacer_7)
-
-
-        self.ovRight_gl.addWidget(self.cell_led_fire, 3, 2, 1, 1)
-
         self.trend_chart = DualTrendChart(self.ovRight)
         self.trend_chart.setObjectName(u"trend_chart")
         sizePolicy.setHeightForWidth(self.trend_chart.sizePolicy().hasHeightForWidth())
         self.trend_chart.setSizePolicy(sizePolicy)
 
-        self.ovRight_gl.addWidget(self.trend_chart, 4, 0, 1, 6)
+        self.ovRight_gl.addWidget(self.trend_chart, 1, 0, 1, 6)
 
 
         self.ov_body.addWidget(self.ovRight)
@@ -1019,9 +852,9 @@ class Ui_MainWindow(object):
 
         self.cms_ctrl.addWidget(self.cms_stat)
 
-        self.spacer_8 = QSpacerItem(20, 40, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+        self.spacer_2 = QSpacerItem(20, 40, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
 
-        self.cms_ctrl.addItem(self.spacer_8)
+        self.cms_ctrl.addItem(self.spacer_2)
 
 
         self.pageCMS_vl.addLayout(self.cms_ctrl)
@@ -1323,29 +1156,6 @@ class Ui_MainWindow(object):
 
         self.pageStrategy_vl.addWidget(self.pageStrategy_title)
 
-        self.stStrategyBox = QGroupBox(self.pageStrategy)
-        self.stStrategyBox.setObjectName(u"stStrategyBox")
-        self.stStrategy_hl = QHBoxLayout(self.stStrategyBox)
-        self.stStrategy_hl.setObjectName(u"stStrategy_hl")
-        self.st_strategy_freq = QRadioButton(self.stStrategyBox)
-        self.st_strategy_freq.setObjectName(u"st_strategy_freq")
-        self.st_strategy_freq.setChecked(True)
-
-        self.stStrategy_hl.addWidget(self.st_strategy_freq)
-
-        self.st_strategy_plan = QRadioButton(self.stStrategyBox)
-        self.st_strategy_plan.setObjectName(u"st_strategy_plan")
-
-        self.stStrategy_hl.addWidget(self.st_strategy_plan)
-
-        self.st_strategy_hint = QLabel(self.stStrategyBox)
-        self.st_strategy_hint.setObjectName(u"st_strategy_hint")
-
-        self.stStrategy_hl.addWidget(self.st_strategy_hint)
-
-
-        self.pageStrategy_vl.addWidget(self.stStrategyBox)
-
         self.stPlanBox = QGroupBox(self.pageStrategy)
         self.stPlanBox.setObjectName(u"stPlanBox")
         self.stPlan_vl = QVBoxLayout(self.stPlanBox)
@@ -1494,15 +1304,10 @@ class Ui_MainWindow(object):
 
         self.stSource_gl.addWidget(self.st_sweep, 0, 1, 1, 1)
 
-        self.st_csv = QCheckBox(self.stSource)
-        self.st_csv.setObjectName(u"st_csv")
-
-        self.stSource_gl.addWidget(self.st_csv, 0, 2, 1, 1)
-
         self.lbl_st_sim = QLabel(self.stSource)
         self.lbl_st_sim.setObjectName(u"lbl_st_sim")
 
-        self.stSource_gl.addWidget(self.lbl_st_sim, 1, 0, 1, 3)
+        self.stSource_gl.addWidget(self.lbl_st_sim, 1, 0, 1, 1)
 
         self.st_sim_slider = QSlider(self.stSource)
         self.st_sim_slider.setObjectName(u"st_sim_slider")
@@ -1511,34 +1316,80 @@ class Ui_MainWindow(object):
         self.st_sim_slider.setMaximum(5200)
         self.st_sim_slider.setValue(5000)
 
-        self.stSource_gl.addWidget(self.st_sim_slider, 2, 0, 1, 3)
+        self.stSource_gl.addWidget(self.st_sim_slider, 2, 0, 1, 2)
 
         self.st_sim_val = QLabel(self.stSource)
         self.st_sim_val.setObjectName(u"st_sim_val")
 
-        self.stSource_gl.addWidget(self.st_sim_val, 3, 0, 1, 1)
-
-        self.st_btn_clear = QPushButton(self.stSource)
-        self.st_btn_clear.setObjectName(u"st_btn_clear")
-
-        self.stSource_gl.addWidget(self.st_btn_clear, 3, 1, 1, 1)
+        self.stSource_gl.addWidget(self.st_sim_val, 1, 1, 1, 1)
 
         self.lbl_st_strategy = QLabel(self.stSource)
         self.lbl_st_strategy.setObjectName(u"lbl_st_strategy")
 
-        self.stSource_gl.addWidget(self.lbl_st_strategy, 4, 0, 1, 3)
+        self.stSource_gl.addWidget(self.lbl_st_strategy, 3, 0, 1, 2)
 
 
         self.st_bottom.addWidget(self.stSource)
 
+        self.stStrategyBox = QGroupBox(self.pageStrategy)
+        self.stStrategyBox.setObjectName(u"stStrategyBox")
+        self.stStrategy_vl = QVBoxLayout(self.stStrategyBox)
+        self.stStrategy_vl.setSpacing(6)
+        self.stStrategy_vl.setObjectName(u"stStrategy_vl")
+        self.stStrategy_vl.setContentsMargins(9, 9, 9, 9)
+        self.st_strategy_freq = QPushButton(self.stStrategyBox)
+        self.st_strategy_freq.setObjectName(u"st_strategy_freq")
+        self.st_strategy_freq.setCheckable(True)
+        self.st_strategy_freq.setChecked(True)
+
+        self.stStrategy_vl.addWidget(self.st_strategy_freq)
+
+        self.st_strategy_plan = QPushButton(self.stStrategyBox)
+        self.st_strategy_plan.setObjectName(u"st_strategy_plan")
+        self.st_strategy_plan.setCheckable(True)
+
+        self.stStrategy_vl.addWidget(self.st_strategy_plan)
+
+        self.st_strategy_hint = QLabel(self.stStrategyBox)
+        self.st_strategy_hint.setObjectName(u"st_strategy_hint")
+
+        self.stStrategy_vl.addWidget(self.st_strategy_hint)
+
+        self.st_strategy_save = QPushButton(self.stStrategyBox)
+        self.st_strategy_save.setObjectName(u"st_strategy_save")
+
+        self.stStrategy_vl.addWidget(self.st_strategy_save)
+
+
+        self.st_bottom.addWidget(self.stStrategyBox)
+
 
         self.pageStrategy_vl.addLayout(self.st_bottom)
 
-        self.log = QTextEdit(self.pageStrategy)
+        self.stLogs = QGroupBox(self.pageStrategy)
+        self.stLogs.setObjectName(u"stLogs")
+        self.stLogs_gl = QGridLayout(self.stLogs)
+        self.stLogs_gl.setSpacing(4)
+        self.stLogs_gl.setObjectName(u"stLogs_gl")
+        self.stLogs_gl.setContentsMargins(6, 10, 6, 5)
+        self.log = QTextEdit(self.stLogs)
         self.log.setObjectName(u"log")
         self.log.setReadOnly(True)
 
-        self.pageStrategy_vl.addWidget(self.log)
+        self.stLogs_gl.addWidget(self.log, 0, 0, 2, 1)
+
+        self.st_csv = QCheckBox(self.stLogs)
+        self.st_csv.setObjectName(u"st_csv")
+
+        self.stLogs_gl.addWidget(self.st_csv, 0, 1, 1, 1)
+
+        self.st_btn_clear = QPushButton(self.stLogs)
+        self.st_btn_clear.setObjectName(u"st_btn_clear")
+
+        self.stLogs_gl.addWidget(self.st_btn_clear, 1, 1, 1, 1)
+
+
+        self.pageStrategy_vl.addWidget(self.stLogs)
 
         self.stack.addWidget(self.pageStrategy)
 
@@ -1555,6 +1406,65 @@ class Ui_MainWindow(object):
         self.status.setObjectName(u"status")
 
         self.footer_hl.addWidget(self.status)
+
+        self.led_pcs = Led(self.footer)
+        self.led_pcs.setObjectName(u"led_pcs")
+        self.led_pcs.setMinimumWidth(56)
+        self.led_pcs.setMaximumWidth(56)
+        self.led_pcs.setMinimumHeight(22)
+        self.led_pcs.setMaximumHeight(22)
+
+        self.footer_hl.addWidget(self.led_pcs)
+
+        self.led_bms = Led(self.footer)
+        self.led_bms.setObjectName(u"led_bms")
+        self.led_bms.setMinimumWidth(56)
+        self.led_bms.setMaximumWidth(56)
+        self.led_bms.setMinimumHeight(22)
+        self.led_bms.setMaximumHeight(22)
+
+        self.footer_hl.addWidget(self.led_bms)
+
+        self.led_cms = Led(self.footer)
+        self.led_cms.setObjectName(u"led_cms")
+        self.led_cms.setMinimumWidth(56)
+        self.led_cms.setMaximumWidth(56)
+        self.led_cms.setMinimumHeight(22)
+        self.led_cms.setMaximumHeight(22)
+
+        self.footer_hl.addWidget(self.led_cms)
+
+        self.led_io = Led(self.footer)
+        self.led_io.setObjectName(u"led_io")
+        self.led_io.setMinimumWidth(56)
+        self.led_io.setMaximumWidth(56)
+        self.led_io.setMinimumHeight(22)
+        self.led_io.setMaximumHeight(22)
+
+        self.footer_hl.addWidget(self.led_io)
+
+        self.led_cool = Led(self.footer)
+        self.led_cool.setObjectName(u"led_cool")
+        self.led_cool.setMinimumWidth(56)
+        self.led_cool.setMaximumWidth(56)
+        self.led_cool.setMinimumHeight(22)
+        self.led_cool.setMaximumHeight(22)
+
+        self.footer_hl.addWidget(self.led_cool)
+
+        self.led_fire = Led(self.footer)
+        self.led_fire.setObjectName(u"led_fire")
+        self.led_fire.setMinimumWidth(56)
+        self.led_fire.setMaximumWidth(56)
+        self.led_fire.setMinimumHeight(22)
+        self.led_fire.setMaximumHeight(22)
+
+        self.footer_hl.addWidget(self.led_fire)
+
+        self.clock = QLabel(self.footer)
+        self.clock.setObjectName(u"clock")
+
+        self.footer_hl.addWidget(self.clock)
 
 
         self.root.addWidget(self.footer)
@@ -1599,7 +1509,6 @@ class Ui_MainWindow(object):
 #if QT_CONFIG(shortcut)
         self.navBtn6.setShortcut(QCoreApplication.translate("MainWindow", u"Ctrl+7", None))
 #endif // QT_CONFIG(shortcut)
-        self.clock.setText("")
         self.pageOverview_title.setText(QCoreApplication.translate("MainWindow", u"\u603b\u89c8  /  \u7cfb\u7edf\u4e3b\u63a5\u7ebf\u56fe", None))
         self.ovLeft.setTitle(QCoreApplication.translate("MainWindow", u"\u50a8\u80fd\u72b6\u6001", None))
         self.lbl_ov_power.setText(QCoreApplication.translate("MainWindow", u"\u5145\u653e\u7535\u529f\u7387\u8bbe\u7f6e", None))
@@ -1629,24 +1538,6 @@ class Ui_MainWindow(object):
         self.led_fault.setProperty(u"ledText", QCoreApplication.translate("MainWindow", u"\u6545\u969c", None))
         self.led_fault.setProperty(u"ledColor", QCoreApplication.translate("MainWindow", u"#ff5f5f", None))
         self.ovRight.setTitle(QCoreApplication.translate("MainWindow", u"\u7cfb\u7edf\u4e3b\u63a5\u7ebf\u56fe", None))
-        self.lbl_led_pcs.setText(QCoreApplication.translate("MainWindow", u"PCS\u901a\u4fe1", None))
-        self.led_pcs.setProperty(u"ledText", "")
-        self.led_pcs.setProperty(u"ledColor", QCoreApplication.translate("MainWindow", u"#46eb82", None))
-        self.lbl_led_bms.setText(QCoreApplication.translate("MainWindow", u"BMS\u901a\u4fe1", None))
-        self.led_bms.setProperty(u"ledText", "")
-        self.led_bms.setProperty(u"ledColor", QCoreApplication.translate("MainWindow", u"#46eb82", None))
-        self.lbl_led_cms.setText(QCoreApplication.translate("MainWindow", u"CMS\u901a\u4fe1", None))
-        self.led_cms.setProperty(u"ledText", "")
-        self.led_cms.setProperty(u"ledColor", QCoreApplication.translate("MainWindow", u"#46eb82", None))
-        self.lbl_led_io.setText(QCoreApplication.translate("MainWindow", u"IO\u901a\u4fe1", None))
-        self.led_io.setProperty(u"ledText", "")
-        self.led_io.setProperty(u"ledColor", QCoreApplication.translate("MainWindow", u"#46eb82", None))
-        self.lbl_led_cool.setText(QCoreApplication.translate("MainWindow", u"\u6db2\u51b7\u901a\u4fe1", None))
-        self.led_cool.setProperty(u"ledText", "")
-        self.led_cool.setProperty(u"ledColor", QCoreApplication.translate("MainWindow", u"#46eb82", None))
-        self.lbl_led_fire.setText(QCoreApplication.translate("MainWindow", u"\u6d88\u9632\u901a\u4fe1", None))
-        self.led_fire.setProperty(u"ledText", "")
-        self.led_fire.setProperty(u"ledColor", QCoreApplication.translate("MainWindow", u"#46eb82", None))
         self.pagePCS_title.setText(QCoreApplication.translate("MainWindow", u"PCS  /  \u8bbe\u5907\u4fe1\u606f", None))
         self.pcsRun.setTitle(QCoreApplication.translate("MainWindow", u"\u8fd0\u884c\u6570\u636e", None))
         ___qtablewidgetitem = self.pcs_table.horizontalHeaderItem(0)
@@ -1799,10 +1690,6 @@ class Ui_MainWindow(object):
         self.ioFaultBox.setTitle(QCoreApplication.translate("MainWindow", u"\u6545\u969c\u6ce8\u5165", None))
         self.io_fault.setText(QCoreApplication.translate("MainWindow", u"\u6a21\u62df\u901a\u4fe1\u6545\u969c\uff08\u6ce8\u5165\u540e\u7cfb\u7edf\u4fdd\u62a4\u505c\u673a\uff09", None))
         self.pageStrategy_title.setText(QCoreApplication.translate("MainWindow", u"\u5145\u653e\u7535\u7b56\u7565  /  \u7b56\u7565\u9009\u62e9\u4e0e\u8ba1\u5212\u529f\u7387\u66f2\u7ebf", None))
-        self.stStrategyBox.setTitle(QCoreApplication.translate("MainWindow", u"\u63a7\u5236\u7b56\u7565\u9009\u62e9", None))
-        self.st_strategy_freq.setText(QCoreApplication.translate("MainWindow", u"\u6839\u636e\u9891\u7387\u5145\u653e\u7535\uff08f>50Hz \u5145\u7535 / f<50Hz \u653e\u7535\uff09", None))
-        self.st_strategy_plan.setText(QCoreApplication.translate("MainWindow", u"\u8ba1\u5212\u5145\u653e\u7535\uff08\u6309\u4e0b\u65b9 24 \u5c0f\u65f6\u529f\u7387\u66f2\u7ebf\u8fd0\u884c\uff09", None))
-        self.st_strategy_hint.setText(QCoreApplication.translate("MainWindow", u"\u5f53\u524d\u7b56\u7565\uff1a\u9891\u7387\u54cd\u5e94", None))
         self.stPlanBox.setTitle(QCoreApplication.translate("MainWindow", u"\u5145\u653e\u7535\u8ba1\u5212\u529f\u7387\u66f2\u7ebf\u8bbe\u7f6e", None))
         ___qtablewidgetitem49 = self.st_plan.horizontalHeaderItem(0)
         ___qtablewidgetitem49.setText(QCoreApplication.translate("MainWindow", u"\u65f6\u95f4", None))
@@ -1827,12 +1714,31 @@ class Ui_MainWindow(object):
         self.stSource.setTitle(QCoreApplication.translate("MainWindow", u"\u9891\u7387\u6e90\u4e0e\u8fd0\u884c\u63a7\u5236", None))
         self.st_source.setText(QCoreApplication.translate("MainWindow", u"\u9891\u7387\u6e90\uff1a\u6a21\u62df", None))
         self.st_sweep.setText(QCoreApplication.translate("MainWindow", u"\u81ea\u52a8\u626b\u9891\u6f14\u793a", None))
-        self.st_csv.setText(QCoreApplication.translate("MainWindow", u"\u8bb0\u5f55 CSV", None))
         self.lbl_st_sim.setText(QCoreApplication.translate("MainWindow", u"\u6a21\u62df\u9891\u7387 (Hz)", None))
         self.st_sim_val.setText(QCoreApplication.translate("MainWindow", u"50.000 Hz", None))
-        self.st_btn_clear.setText(QCoreApplication.translate("MainWindow", u"\u6e05\u7a7a\u65e5\u5fd7", None))
         self.lbl_st_strategy.setText(QCoreApplication.translate("MainWindow", u"\u7b56\u7565\uff1af > 50Hz \u5145\u7535 | f < 50Hz \u653e\u7535 | \u6b7b\u533a \u00b10.05Hz", None))
+        self.stStrategyBox.setTitle(QCoreApplication.translate("MainWindow", u"\u63a7\u5236\u7b56\u7565\u9009\u62e9", None))
+        self.st_strategy_freq.setText(QCoreApplication.translate("MainWindow", u"\u6839\u636e\u9891\u7387\u5145\u653e\u7535\uff08f>50Hz \u5145\u7535 / f<50Hz \u653e\u7535\uff09", None))
+        self.st_strategy_plan.setText(QCoreApplication.translate("MainWindow", u"\u8ba1\u5212\u5145\u653e\u7535\uff08\u6309\u4e0a\u65b9 24 \u5c0f\u65f6\u529f\u7387\u66f2\u7ebf\u8fd0\u884c\uff09", None))
+        self.st_strategy_hint.setText(QCoreApplication.translate("MainWindow", u"\u5f53\u524d\u7b56\u7565\uff1a\u9891\u7387\u54cd\u5e94", None))
+        self.st_strategy_save.setText(QCoreApplication.translate("MainWindow", u"\u4fdd\u5b58\u7b56\u7565", None))
+        self.stLogs.setTitle(QCoreApplication.translate("MainWindow", u"\u8fd0\u884c\u65e5\u5fd7", None))
+        self.st_csv.setText(QCoreApplication.translate("MainWindow", u"\u8bb0\u5f55 CSV", None))
+        self.st_btn_clear.setText(QCoreApplication.translate("MainWindow", u"\u6e05\u7a7a\u65e5\u5fd7", None))
         self.footer.setStyleSheet(QCoreApplication.translate("MainWindow", u"QFrame#footer{background:#082252;border-top:1px solid #2d6bb0;}", None))
         self.status.setText(QCoreApplication.translate("MainWindow", u"\u7cfb\u7edf\u5c31\u7eea", None))
+        self.led_pcs.setProperty(u"ledText", QCoreApplication.translate("MainWindow", u"PCS", None))
+        self.led_pcs.setProperty(u"ledColor", QCoreApplication.translate("MainWindow", u"#46eb82", None))
+        self.led_bms.setProperty(u"ledText", QCoreApplication.translate("MainWindow", u"BMS", None))
+        self.led_bms.setProperty(u"ledColor", QCoreApplication.translate("MainWindow", u"#46eb82", None))
+        self.led_cms.setProperty(u"ledText", QCoreApplication.translate("MainWindow", u"CMS", None))
+        self.led_cms.setProperty(u"ledColor", QCoreApplication.translate("MainWindow", u"#46eb82", None))
+        self.led_io.setProperty(u"ledText", QCoreApplication.translate("MainWindow", u"IO", None))
+        self.led_io.setProperty(u"ledColor", QCoreApplication.translate("MainWindow", u"#46eb82", None))
+        self.led_cool.setProperty(u"ledText", QCoreApplication.translate("MainWindow", u"\u6db2\u51b7", None))
+        self.led_cool.setProperty(u"ledColor", QCoreApplication.translate("MainWindow", u"#46eb82", None))
+        self.led_fire.setProperty(u"ledText", QCoreApplication.translate("MainWindow", u"\u6d88\u9632", None))
+        self.led_fire.setProperty(u"ledColor", QCoreApplication.translate("MainWindow", u"#46eb82", None))
+        self.clock.setText("")
     # retranslateUi
 

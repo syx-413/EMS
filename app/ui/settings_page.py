@@ -16,6 +16,8 @@ from ..communications.bms_config import BmsConfig
 from ..communications.cms_config import CmsConfig, available_serial_ports
 from ..communications.pcs_config import PcsConfig
 from ..storage.db import User
+from .hmi_widgets import Led
+from .trend_chart import DEFAULT_SECONDS, MAX_SECONDS, MIN_SECONDS
 from .theme import current_theme, list_themes
 
 
@@ -115,12 +117,15 @@ class SettingsPage(QWidget):
 
     def __init__(
         self,
+        get_users: Callable[[], list[User]],
         get_config: Callable[[], CmsConfig],
         get_pcs_config: Callable[[], PcsConfig],
         get_bms_config: Callable[[], BmsConfig],
         parent=None,
     ):
         super().__init__(parent)
+        self._get_users = get_users
+        self._username = ""
         self._get_config = get_config
         self._get_pcs_config = get_pcs_config
         self._get_bms_config = get_bms_config
@@ -144,9 +149,11 @@ class SettingsPage(QWidget):
         self.account_page = self._account_page()
         self.source_page = self._source_page()
         self.theme_page = self._theme_page()
+        self.trend_page = self._trend_page()
         for name, page in (
             ("串口配置", self.serial_page), ("用户管理", self.account_page),
             ("模拟数据", self.source_page), ("主题配置", self.theme_page),
+            ("运行趋势", self.trend_page),
         ):
             button = QPushButton(name)
             button.setCheckable(True)
@@ -174,7 +181,9 @@ class SettingsPage(QWidget):
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(14)
         self.config_tabs = QTabWidget()
-        row.addWidget(self.config_tabs, 3)
+        settings = QVBoxLayout()
+        settings.addWidget(self.config_tabs, 1)
+        row.addLayout(settings, 3)
         self.cms_box = QGroupBox("CMS 通信参数")
         self.bms_box = QGroupBox("BMS 串口预设")
         self.pcs_box = QGroupBox("PCS 通信参数")
@@ -253,18 +262,28 @@ class SettingsPage(QWidget):
         self.refresh_ports_btn = QPushButton("刷新串口")
         self.refresh_ports_btn.clicked.connect(self._refresh_ports)
         listing.addWidget(self.refresh_ports_btn)
-        sidebar = QVBoxLayout()
-        sidebar.addWidget(ports, 1)
         active = QGroupBox("当前设备配置")
         overview = _form(active)
         self.cms_saved = _hint("")
         self.bms_saved = _hint("")
         self.pcs_saved = _hint("")
-        overview.addRow("CMS", self.cms_saved)
-        overview.addRow("BMS", self.bms_saved)
-        overview.addRow("PCS", self.pcs_saved)
-        sidebar.addWidget(active)
-        row.addLayout(sidebar, 2)
+        self.comm_lights: dict[str, Led] = {}
+        self.comm_labels: dict[str, QLabel] = {}
+        for key, summary in (("cms", self.cms_saved), ("bms", self.bms_saved), ("pcs", self.pcs_saved)):
+            light = Led()
+            light.setFixedSize(22, 22)
+            state = QLabel("等待")
+            state.setMinimumWidth(60)
+            line = QHBoxLayout()
+            line.setSpacing(4)
+            line.addWidget(light)
+            line.addWidget(state)
+            line.addWidget(summary, 1)
+            overview.addRow(key.upper(), line)
+            self.comm_lights[key] = light
+            self.comm_labels[key] = state
+        settings.addWidget(active)
+        row.addWidget(ports, 2)
         self.simulate_check.toggled.connect(self._update_port_state)
         self.config_tabs.currentChanged.connect(self._update_port_state)
         return page
@@ -284,14 +303,43 @@ class SettingsPage(QWidget):
         form.addRow(_actions(self.password_btn, self.switch_btn))
         layout.addWidget(account)
         management = QGroupBox("系统账号")
-        admin = _form(management)
-        admin.addRow(_hint("管理员可新增用户、编辑用户资料及权限、重置密码和删除用户。"))
+        accounts = QVBoxLayout(management)
+        accounts.setContentsMargins(18, 16, 18, 12)
+        toolbar = QHBoxLayout()
+        self.user_count = _hint("")
+        toolbar.addWidget(self.user_count, 1)
         self.manage_btn = QPushButton("用户管理")
         self.manage_btn.setObjectName("btnPrimary")
-        admin.addRow(_actions(self.manage_btn))
-        layout.addWidget(management)
-        layout.addStretch()
+        self.manage_btn.setToolTip("新增、编辑或删除账号，修改权限和重置密码")
+        toolbar.addWidget(self.manage_btn)
+        accounts.addLayout(toolbar)
+        self.users_table = QTableWidget(0, 4)
+        self.users_table.setHorizontalHeaderLabels(["用户名", "显示名称", "角色", "状态"])
+        self.users_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.users_table.verticalHeader().hide()
+        self.users_table.setAlternatingRowColors(True)
+        self.users_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.users_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        accounts.addWidget(self.users_table)
+        layout.addWidget(management, 1)
         return page
+
+    def _refresh_accounts(self):
+        users = self._get_users() if self._can_control else []
+        self.users_table.setRowCount(len(users))
+        self.users_table.setVisible(self._can_control)
+        if not self._can_control:
+            self.user_count.setText("仅管理员可查看和管理全部账号。")
+            return
+        enabled = sum(user.enabled for user in users)
+        self.user_count.setText(f"共 {len(users)} 个账号，已启用 {enabled} 个，已禁用 {len(users) - enabled} 个")
+        for row, user in enumerate(users):
+            name = user.username + ("（当前登录）" if user.username == self._username else "")
+            status = "已启用" if user.enabled else "已禁用"
+            for col, value in enumerate((name, user.display_name, user.role_label, status)):
+                item = QTableWidgetItem(value)
+                item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                self.users_table.setItem(row, col, item)
 
     def _source_page(self) -> QWidget:
         page = QWidget()
@@ -349,6 +397,30 @@ class SettingsPage(QWidget):
         self.cms_summary.setText(f"保存后使用{cms}，{action}。")
         self.pcs_summary.setText("保存后停止串口采集，切换到本地仿真。" if self.pcs_sim.isChecked()
                                  else f"保存后启动串口 {self.pcs_port_combo.currentText()} 只读采集。")
+
+    def _trend_page(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        box = QGroupBox("总览 · 运行趋势")
+        form = _form(box)
+        self.trend_seconds = QSpinBox()
+        self.trend_seconds.setRange(MIN_SECONDS, MAX_SECONDS)
+        self.trend_seconds.setSuffix(" 秒")
+        self.trend_seconds.setValue(DEFAULT_SECONDS)
+        self.trend_seconds.setMaximumWidth(220)
+        form.addRow("显示时长", self.trend_seconds)
+        form.addRow(_hint(f"可设置 {MIN_SECONDS}–{MAX_SECONDS} 秒，默认 {DEFAULT_SECONDS} 秒。频率和功率共用时间轴，按 24 小时制显示本地时间，右端为最新采样时刻。"))
+        self.trend_locked = QCheckBox("锁定图表操作")
+        form.addRow("操作限制", self.trend_locked)
+        form.addRow(_hint("锁定后保持实时跟随，禁用滚轮平移、拖动和暂停。"))
+        form.addRow(_hint("应用后恢复实时跟随。仅显示本次启动后采集的数据，未采集的区间留空。"))
+        self.trend_apply = QPushButton("保存并应用")
+        self.trend_apply.setObjectName("btnPrimary")
+        form.addRow(_actions(self.trend_apply))
+        layout.addWidget(box)
+        layout.addStretch()
+        return page
 
     def _theme_page(self) -> QWidget:
         page = QWidget()
@@ -532,6 +604,7 @@ class SettingsPage(QWidget):
     def refresh(self) -> None:
         """离开系统配置再返回时，按当前生效的配置刷新。"""
         self.theme_combo.setCurrentIndex(self.theme_combo.findData(current_theme().key))
+        self._refresh_accounts()
         self._pin_config(self._get_config())
         self._pin_pcs_config(self._get_pcs_config())
         self._pin_bms_config(self._get_bms_config())
@@ -543,6 +616,7 @@ class SettingsPage(QWidget):
                              if self._can_control else "当前账号只能查看串口参数。")
 
     def set_user(self, user: User | None) -> None:
+        self._username = user.username if user else ""
         active = bool(user and user.enabled)
         self._can_control = bool(active and user and user.is_admin)
         self.account_name.setText(f"{user.display_name}（{user.username}）" if user else "未登录")

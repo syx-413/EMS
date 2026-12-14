@@ -181,13 +181,6 @@ setupUi 创建控件，retranslateUi 更新可翻译文字。请保留 app/ui/hm
          </property>
         </spacer>
        </item>
-       <item>
-        <widget class="QLabel" name="clock">
-         <property name="text">
-          <string/>
-         </property>
-        </widget>
-       </item>
       </layout>
      </widget>
     </item>
@@ -528,385 +521,7 @@ setupUi 创建控件，retranslateUi 更新可翻译文字。请保留 app/ui/hm
                </property>
               </widget>
              </item>
-             <item row="2" column="0">
-              <widget class="QFrame" name="cell_led_pcs">
-               <layout class="QHBoxLayout" name="hl_led_pcs">
-                <property name="leftMargin">
-                 <number>0</number>
-                </property>
-                <property name="topMargin">
-                 <number>0</number>
-                </property>
-                <property name="rightMargin">
-                 <number>0</number>
-                </property>
-                <property name="bottomMargin">
-                 <number>0</number>
-                </property>
-                <property name="spacing">
-                 <number>4</number>
-                </property>
-                <item>
-                 <widget class="QLabel" name="lbl_led_pcs">
-                  <property name="text">
-                   <string>PCS通信</string>
-                  </property>
-                 </widget>
-                </item>
-                <item>
-                 <widget class="Led" name="led_pcs">
-                  <property name="ledText" stdset="0">
-                   <string/>
-                  </property>
-                  <property name="ledColor" stdset="0">
-                   <string>#46eb82</string>
-                  </property>
-                  <property name="minimumWidth">
-                   <number>22</number>
-                  </property>
-                  <property name="maximumWidth">
-                   <number>22</number>
-                  </property>
-                  <property name="minimumHeight">
-                   <number>22</number>
-                  </property>
-                  <property name="maximumHeight">
-                   <number>22</number>
-                  </property>
-                 </widget>
-                </item>
-                <item>
-                 <spacer name="spacer_2">
-                  <property name="orientation">
-                   <enum>Qt::Horizontal</enum>
-                  </property>
-                  <property name="sizeHint" stdset="0">
-                   <size>
-                    <width>20</width>
-                    <height>40</height>
-                   </size>
-                  </property>
-                 </spacer>
-                </item>
-               </layout>
-              </widget>
-             </item>
-             <item row="2" column="1">
-              <widget class="QFrame" name="cell_led_bms">
-               <layout class="QHBoxLayout" name="hl_led_bms">
-                <property name="leftMargin">
-                 <number>0</number>
-                </property>
-                <property name="topMargin">
-                 <number>0</number>
-                </property>
-                <property name="rightMargin">
-                 <number>0</number>
-                </property>
-                <property name="bottomMargin">
-                 <number>0</number>
-                </property>
-                <property name="spacing">
-                 <number>4</number>
-                </property>
-                <item>
-                 <widget class="QLabel" name="lbl_led_bms">
-                  <property name="text">
-                   <string>BMS通信</string>
-                  </property>
-                 </widget>
-                </item>
-                <item>
-                 <widget class="Led" name="led_bms">
-                  <property name="ledText" stdset="0">
-                   <string/>
-                  </property>
-                  <property name="ledColor" stdset="0">
-                   <string>#46eb82</string>
-                  </property>
-                  <property name="minimumWidth">
-                   <number>22</number>
-                  </property>
-                  <property name="maximumWidth">
-                   <number>22</number>
-                  </property>
-                  <property name="minimumHeight">
-                   <number>22</number>
-                  </property>
-                  <property name="maximumHeight">
-                   <number>22</number>
-                  </property>
-                 </widget>
-                </item>
-                <item>
-                 <spacer name="spacer_3">
-                  <property name="orientation">
-                   <enum>Qt::Horizontal</enum>
-                  </property>
-                  <property name="sizeHint" stdset="0">
-                   <size>
-                    <width>20</width>
-                    <height>40</height>
-                   </size>
-                  </property>
-                 </spacer>
-                </item>
-               </layout>
-              </widget>
-             </item>
-             <item row="2" column="2">
-              <widget class="QFrame" name="cell_led_cms">
-               <layout class="QHBoxLayout" name="hl_led_cms">
-                <property name="leftMargin">
-                 <number>0</number>
-                </property>
-                <property name="topMargin">
-                 <number>0</number>
-                </property>
-                <property name="rightMargin">
-                 <number>0</number>
-                </property>
-                <property name="bottomMargin">
-                 <number>0</number>
-                </property>
-                <property name="spacing">
-                 <number>4</number>
-                </property>
-                <item>
-                 <widget class="QLabel" name="lbl_led_cms">
-                  <property name="text">
-                   <string>CMS通信</string>
-                  </property>
-                 </widget>
-                </item>
-                <item>
-                 <widget class="Led" name="led_cms">
-                  <property name="ledText" stdset="0">
-                   <string/>
-                  </property>
-                  <property name="ledColor" stdset="0">
-                   <string>#46eb82</string>
-                  </property>
-                  <property name="minimumWidth">
-                   <number>22</number>
-                  </property>
-                  <property name="maximumWidth">
-                   <number>22</number>
-                  </property>
-                  <property name="minimumHeight">
-                   <number>22</number>
-                  </property>
-                  <property name="maximumHeight">
-                   <number>22</number>
-                  </property>
-                 </widget>
-                </item>
-                <item>
-                 <spacer name="spacer_4">
-                  <property name="orientation">
-                   <enum>Qt::Horizontal</enum>
-                  </property>
-                  <property name="sizeHint" stdset="0">
-                   <size>
-                    <width>20</width>
-                    <height>40</height>
-                   </size>
-                  </property>
-                 </spacer>
-                </item>
-               </layout>
-              </widget>
-             </item>
-             <item row="3" column="0">
-              <widget class="QFrame" name="cell_led_io">
-               <layout class="QHBoxLayout" name="hl_led_io">
-                <property name="leftMargin">
-                 <number>0</number>
-                </property>
-                <property name="topMargin">
-                 <number>0</number>
-                </property>
-                <property name="rightMargin">
-                 <number>0</number>
-                </property>
-                <property name="bottomMargin">
-                 <number>0</number>
-                </property>
-                <property name="spacing">
-                 <number>4</number>
-                </property>
-                <item>
-                 <widget class="QLabel" name="lbl_led_io">
-                  <property name="text">
-                   <string>IO通信</string>
-                  </property>
-                 </widget>
-                </item>
-                <item>
-                 <widget class="Led" name="led_io">
-                  <property name="ledText" stdset="0">
-                   <string/>
-                  </property>
-                  <property name="ledColor" stdset="0">
-                   <string>#46eb82</string>
-                  </property>
-                  <property name="minimumWidth">
-                   <number>22</number>
-                  </property>
-                  <property name="maximumWidth">
-                   <number>22</number>
-                  </property>
-                  <property name="minimumHeight">
-                   <number>22</number>
-                  </property>
-                  <property name="maximumHeight">
-                   <number>22</number>
-                  </property>
-                 </widget>
-                </item>
-                <item>
-                 <spacer name="spacer_5">
-                  <property name="orientation">
-                   <enum>Qt::Horizontal</enum>
-                  </property>
-                  <property name="sizeHint" stdset="0">
-                   <size>
-                    <width>20</width>
-                    <height>40</height>
-                   </size>
-                  </property>
-                 </spacer>
-                </item>
-               </layout>
-              </widget>
-             </item>
-             <item row="3" column="1">
-              <widget class="QFrame" name="cell_led_cool">
-               <layout class="QHBoxLayout" name="hl_led_cool">
-                <property name="leftMargin">
-                 <number>0</number>
-                </property>
-                <property name="topMargin">
-                 <number>0</number>
-                </property>
-                <property name="rightMargin">
-                 <number>0</number>
-                </property>
-                <property name="bottomMargin">
-                 <number>0</number>
-                </property>
-                <property name="spacing">
-                 <number>4</number>
-                </property>
-                <item>
-                 <widget class="QLabel" name="lbl_led_cool">
-                  <property name="text">
-                   <string>液冷通信</string>
-                  </property>
-                 </widget>
-                </item>
-                <item>
-                 <widget class="Led" name="led_cool">
-                  <property name="ledText" stdset="0">
-                   <string/>
-                  </property>
-                  <property name="ledColor" stdset="0">
-                   <string>#46eb82</string>
-                  </property>
-                  <property name="minimumWidth">
-                   <number>22</number>
-                  </property>
-                  <property name="maximumWidth">
-                   <number>22</number>
-                  </property>
-                  <property name="minimumHeight">
-                   <number>22</number>
-                  </property>
-                  <property name="maximumHeight">
-                   <number>22</number>
-                  </property>
-                 </widget>
-                </item>
-                <item>
-                 <spacer name="spacer_6">
-                  <property name="orientation">
-                   <enum>Qt::Horizontal</enum>
-                  </property>
-                  <property name="sizeHint" stdset="0">
-                   <size>
-                    <width>20</width>
-                    <height>40</height>
-                   </size>
-                  </property>
-                 </spacer>
-                </item>
-               </layout>
-              </widget>
-             </item>
-             <item row="3" column="2">
-              <widget class="QFrame" name="cell_led_fire">
-               <layout class="QHBoxLayout" name="hl_led_fire">
-                <property name="leftMargin">
-                 <number>0</number>
-                </property>
-                <property name="topMargin">
-                 <number>0</number>
-                </property>
-                <property name="rightMargin">
-                 <number>0</number>
-                </property>
-                <property name="bottomMargin">
-                 <number>0</number>
-                </property>
-                <property name="spacing">
-                 <number>4</number>
-                </property>
-                <item>
-                 <widget class="QLabel" name="lbl_led_fire">
-                  <property name="text">
-                   <string>消防通信</string>
-                  </property>
-                 </widget>
-                </item>
-                <item>
-                 <widget class="Led" name="led_fire">
-                  <property name="ledText" stdset="0">
-                   <string/>
-                  </property>
-                  <property name="ledColor" stdset="0">
-                   <string>#46eb82</string>
-                  </property>
-                  <property name="minimumWidth">
-                   <number>22</number>
-                  </property>
-                  <property name="maximumWidth">
-                   <number>22</number>
-                  </property>
-                  <property name="minimumHeight">
-                   <number>22</number>
-                  </property>
-                  <property name="maximumHeight">
-                   <number>22</number>
-                  </property>
-                 </widget>
-                </item>
-                <item>
-                 <spacer name="spacer_7">
-                  <property name="orientation">
-                   <enum>Qt::Horizontal</enum>
-                  </property>
-                  <property name="sizeHint" stdset="0">
-                   <size>
-                    <width>20</width>
-                    <height>40</height>
-                   </size>
-                  </property>
-                 </spacer>
-                </item>
-               </layout>
-              </widget>
-             </item>
-             <item row="4" column="0" colspan="6">
+             <item row="1" column="0" colspan="6">
               <widget class="DualTrendChart" name="trend_chart">
                <property name="sizePolicy">
                 <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
@@ -2059,7 +1674,7 @@ CRC16 低字节在前
            </widget>
           </item>
           <item>
-           <spacer name="spacer_8">
+           <spacer name="spacer_2">
             <property name="orientation">
              <enum>Qt::Horizontal</enum>
             </property>
@@ -2737,39 +2352,6 @@ CRC16 低字节在前
          </widget>
         </item>
         <item>
-         <widget class="QGroupBox" name="stStrategyBox">
-          <property name="title">
-           <string>控制策略选择</string>
-          </property>
-          <layout class="QHBoxLayout" name="stStrategy_hl">
-           <item>
-            <widget class="QRadioButton" name="st_strategy_freq">
-             <property name="text">
-              <string>根据频率充放电（f&gt;50Hz 充电 / f&lt;50Hz 放电）</string>
-             </property>
-             <property name="checked">
-              <bool>true</bool>
-             </property>
-            </widget>
-           </item>
-           <item>
-            <widget class="QRadioButton" name="st_strategy_plan">
-             <property name="text">
-              <string>计划充放电（按下方 24 小时功率曲线运行）</string>
-             </property>
-            </widget>
-           </item>
-           <item>
-            <widget class="QLabel" name="st_strategy_hint">
-             <property name="text">
-              <string>当前策略：频率响应</string>
-             </property>
-            </widget>
-           </item>
-          </layout>
-         </widget>
-        </item>
-        <item>
          <widget class="QGroupBox" name="stPlanBox">
           <property name="title">
            <string>充放电计划功率曲线设置</string>
@@ -3058,21 +2640,14 @@ CRC16 低字节在前
                </property>
               </widget>
              </item>
-             <item row="0" column="2">
-              <widget class="QCheckBox" name="st_csv">
-               <property name="text">
-                <string>记录 CSV</string>
-               </property>
-              </widget>
-             </item>
-             <item row="1" column="0" colspan="3">
+             <item row="1" column="0">
               <widget class="QLabel" name="lbl_st_sim">
                <property name="text">
                 <string>模拟频率 (Hz)</string>
                </property>
               </widget>
              </item>
-             <item row="2" column="0" colspan="3">
+             <item row="2" column="0" colspan="2">
               <widget class="QSlider" name="st_sim_slider">
                <property name="orientation">
                 <enum>Qt::Horizontal</enum>
@@ -3088,21 +2663,14 @@ CRC16 低字节在前
                </property>
               </widget>
              </item>
-             <item row="3" column="0">
+             <item row="1" column="1">
               <widget class="QLabel" name="st_sim_val">
                <property name="text">
                 <string>50.000 Hz</string>
                </property>
               </widget>
              </item>
-             <item row="3" column="1">
-              <widget class="QPushButton" name="st_btn_clear">
-               <property name="text">
-                <string>清空日志</string>
-               </property>
-              </widget>
-             </item>
-             <item row="4" column="0" colspan="3">
+             <item row="3" column="0" colspan="2">
               <widget class="QLabel" name="lbl_st_strategy">
                <property name="text">
                 <string>策略：f &gt; 50Hz 充电 | f &lt; 50Hz 放电 | 死区 ±0.05Hz</string>
@@ -3112,13 +2680,112 @@ CRC16 低字节在前
             </layout>
            </widget>
           </item>
+          <item>
+           <widget class="QGroupBox" name="stStrategyBox">
+            <property name="title">
+             <string>控制策略选择</string>
+            </property>
+            <layout class="QVBoxLayout" name="stStrategy_vl">
+             <property name="leftMargin">
+              <number>9</number>
+             </property>
+             <property name="topMargin">
+              <number>9</number>
+             </property>
+             <property name="rightMargin">
+              <number>9</number>
+             </property>
+             <property name="bottomMargin">
+              <number>9</number>
+             </property>
+             <property name="spacing">
+              <number>6</number>
+             </property>
+             <item>
+              <widget class="QPushButton" name="st_strategy_freq">
+               <property name="text">
+                <string>根据频率充放电（f&gt;50Hz 充电 / f&lt;50Hz 放电）</string>
+               </property>
+               <property name="checkable">
+                <bool>true</bool>
+               </property>
+               <property name="checked">
+                <bool>true</bool>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QPushButton" name="st_strategy_plan">
+               <property name="text">
+                <string>计划充放电（按上方 24 小时功率曲线运行）</string>
+               </property>
+               <property name="checkable">
+                <bool>true</bool>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QLabel" name="st_strategy_hint">
+               <property name="text">
+                <string>当前策略：频率响应</string>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QPushButton" name="st_strategy_save">
+               <property name="text">
+                <string>保存策略</string>
+               </property>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+          </item>
          </layout>
         </item>
         <item>
-         <widget class="QTextEdit" name="log">
-          <property name="readOnly">
-           <bool>true</bool>
+         <widget class="QGroupBox" name="stLogs">
+          <property name="title">
+           <string>运行日志</string>
           </property>
+          <layout class="QGridLayout" name="stLogs_gl">
+           <property name="leftMargin">
+            <number>6</number>
+           </property>
+           <property name="topMargin">
+            <number>10</number>
+           </property>
+           <property name="rightMargin">
+            <number>6</number>
+           </property>
+           <property name="bottomMargin">
+            <number>5</number>
+           </property>
+           <property name="spacing">
+            <number>4</number>
+           </property>
+           <item row="0" column="0" rowspan="2">
+            <widget class="QTextEdit" name="log">
+             <property name="readOnly">
+              <bool>true</bool>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="1">
+            <widget class="QCheckBox" name="st_csv">
+             <property name="text">
+              <string>记录 CSV</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="1">
+            <widget class="QPushButton" name="st_btn_clear">
+             <property name="text">
+              <string>清空日志</string>
+             </property>
+            </widget>
+           </item>
+          </layout>
          </widget>
         </item>
        </layout>
@@ -3153,6 +2820,145 @@ CRC16 低字节在前
         <widget class="QLabel" name="status">
          <property name="text">
           <string>系统就绪</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="Led" name="led_pcs">
+         <property name="ledText" stdset="0">
+          <string>PCS</string>
+         </property>
+         <property name="ledColor" stdset="0">
+          <string>#46eb82</string>
+         </property>
+         <property name="minimumWidth">
+          <number>56</number>
+         </property>
+         <property name="maximumWidth">
+          <number>56</number>
+         </property>
+         <property name="minimumHeight">
+          <number>22</number>
+         </property>
+         <property name="maximumHeight">
+          <number>22</number>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="Led" name="led_bms">
+         <property name="ledText" stdset="0">
+          <string>BMS</string>
+         </property>
+         <property name="ledColor" stdset="0">
+          <string>#46eb82</string>
+         </property>
+         <property name="minimumWidth">
+          <number>56</number>
+         </property>
+         <property name="maximumWidth">
+          <number>56</number>
+         </property>
+         <property name="minimumHeight">
+          <number>22</number>
+         </property>
+         <property name="maximumHeight">
+          <number>22</number>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="Led" name="led_cms">
+         <property name="ledText" stdset="0">
+          <string>CMS</string>
+         </property>
+         <property name="ledColor" stdset="0">
+          <string>#46eb82</string>
+         </property>
+         <property name="minimumWidth">
+          <number>56</number>
+         </property>
+         <property name="maximumWidth">
+          <number>56</number>
+         </property>
+         <property name="minimumHeight">
+          <number>22</number>
+         </property>
+         <property name="maximumHeight">
+          <number>22</number>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="Led" name="led_io">
+         <property name="ledText" stdset="0">
+          <string>IO</string>
+         </property>
+         <property name="ledColor" stdset="0">
+          <string>#46eb82</string>
+         </property>
+         <property name="minimumWidth">
+          <number>56</number>
+         </property>
+         <property name="maximumWidth">
+          <number>56</number>
+         </property>
+         <property name="minimumHeight">
+          <number>22</number>
+         </property>
+         <property name="maximumHeight">
+          <number>22</number>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="Led" name="led_cool">
+         <property name="ledText" stdset="0">
+          <string>液冷</string>
+         </property>
+         <property name="ledColor" stdset="0">
+          <string>#46eb82</string>
+         </property>
+         <property name="minimumWidth">
+          <number>56</number>
+         </property>
+         <property name="maximumWidth">
+          <number>56</number>
+         </property>
+         <property name="minimumHeight">
+          <number>22</number>
+         </property>
+         <property name="maximumHeight">
+          <number>22</number>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="Led" name="led_fire">
+         <property name="ledText" stdset="0">
+          <string>消防</string>
+         </property>
+         <property name="ledColor" stdset="0">
+          <string>#46eb82</string>
+         </property>
+         <property name="minimumWidth">
+          <number>56</number>
+         </property>
+         <property name="maximumWidth">
+          <number>56</number>
+         </property>
+         <property name="minimumHeight">
+          <number>22</number>
+         </property>
+         <property name="maximumHeight">
+          <number>22</number>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="clock">
+         <property name="text">
+          <string/>
          </property>
         </widget>
        </item>

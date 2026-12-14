@@ -269,7 +269,6 @@ for i, name in enumerate(PAGE_NAMES):
         shortcut=f"Ctrl+{i + 1}",
     )
 spacer(item(hl), vertical=False)
-label(item(hl), "clock", "")
 
 # ---------------- 主页面堆栈 ----------------
 stack = ET.SubElement(
@@ -341,26 +340,7 @@ wd = ET.SubElement(
     {"class": "WiringDiagram", "name": "wiring_diagram"},
 )
 expand(wd)
-# 接线图下方不再重复显示电网电压/频率/充放电功率等文字信息，
-# 这些数值已集成在接线图右侧数据框中；此处为 2 行 3 列布置的通信状态灯，
-# 每项占相邻两列（标签 + 指示灯）。
-_comm = [
-    ("PCS通信", "led_pcs"),
-    ("BMS通信", "led_bms"),
-    ("CMS通信", "led_cms"),
-    ("IO通信", "led_io"),
-    ("液冷通信", "led_cool"),
-    ("消防通信", "led_fire"),
-]
-for i, (lab, key) in enumerate(_comm):
-    r = 2 + i // 3
-    c = i % 3
-    cell = widget(gitem(gr, r, c), "QFrame", f"cell_{key}")
-    hl = layout(cell, "QHBoxLayout", f"hl_{key}", margins=(0, 0, 0, 0), spacing=4)
-    label(item(hl), f"lbl_{key}", lab)
-    led(item(hl), key, "", "#46eb82", width=22)
-    spacer(item(hl), vertical=False)
-chart(gitem(gr, 4, 0, colSpan=6), "trend_chart")
+chart(gitem(gr, 1, 0, colSpan=6), "trend_chart")
 
 # ========== 页 1 PCS ==========
 # 这里定义的是模拟操作区。连接只读串口时，主窗口切换到运行时创建的 PCS 监测面板。
@@ -522,18 +502,6 @@ checkbox(item(lb), "io_fault", "模拟通信故障（注入后系统保护停机
 
 # ========== 页 6 充放电策略 ==========
 pg, vl = page(stack, "pageStrategy", "充放电策略  /  策略选择与计划功率曲线")
-gs = group(item(vl), "stStrategyBox", "控制策略选择")
-ls = layout(gs, "QHBoxLayout", "stStrategy_hl")
-rb1 = ET.SubElement(
-    item(ls), "widget", {"class": "QRadioButton", "name": "st_strategy_freq"}
-)
-prop(rb1, "text", "string", "根据频率充放电（f>50Hz 充电 / f<50Hz 放电）")
-prop(rb1, "checked", "bool", True)
-rb2 = ET.SubElement(
-    item(ls), "widget", {"class": "QRadioButton", "name": "st_strategy_plan"}
-)
-prop(rb2, "text", "string", "计划充放电（按下方 24 小时功率曲线运行）")
-label(item(ls), "st_strategy_hint", "当前策略：频率响应")
 g = group(item(vl), "stPlanBox", "充放电计划功率曲线设置")
 l = layout(g, "QVBoxLayout", "stPlan_vl", margins=(4, 4, 4, 4))
 table(
@@ -565,23 +533,31 @@ gs = group(item(bottom), "stSource", "频率源与运行控制")
 ls = layout(gs, "QGridLayout", "stSource_gl", margins=(9, 9, 9, 9), spacing=6)
 label(gitem(ls, 0, 0), "st_source", "频率源：模拟")
 checkbox(gitem(ls, 0, 1), "st_sweep", "自动扫频演示", checked=True)
-checkbox(gitem(ls, 0, 2), "st_csv", "记录 CSV")
-label(gitem(ls, 1, 0, colSpan=3), "lbl_st_sim", "模拟频率 (Hz)")
+label(gitem(ls, 1, 0), "lbl_st_sim", "模拟频率 (Hz)")
 sl = ET.SubElement(
-    gitem(ls, 2, 0, colSpan=3), "widget", {"class": "QSlider", "name": "st_sim_slider"}
+    gitem(ls, 2, 0, colSpan=2), "widget", {"class": "QSlider", "name": "st_sim_slider"}
 )
 prop(sl, "orientation", "enum", "Qt::Horizontal")
 prop(sl, "minimum", "number", 4800)
 prop(sl, "maximum", "number", 5200)
 prop(sl, "value", "number", 5000)
-label(gitem(ls, 3, 0), "st_sim_val", "50.000 Hz")
-button(gitem(ls, 3, 1), "st_btn_clear", "清空日志")
+label(gitem(ls, 1, 1), "st_sim_val", "50.000 Hz")
 label(
-    gitem(ls, 4, 0, colSpan=3),
+    gitem(ls, 3, 0, colSpan=2),
     "lbl_st_strategy",
     "策略：f > 50Hz 充电 | f < 50Hz 放电 | 死区 ±0.05Hz",
 )
-log = ET.SubElement(item(vl), "widget", {"class": "QTextEdit", "name": "log"})
+gs = group(item(bottom), "stStrategyBox", "控制策略选择")
+ls = layout(gs, "QVBoxLayout", "stStrategy_vl", margins=(9, 9, 9, 9), spacing=6)
+button(item(ls), "st_strategy_freq", "根据频率充放电（f>50Hz 充电 / f<50Hz 放电）", checkable=True, checked=True)
+button(item(ls), "st_strategy_plan", "计划充放电（按上方 24 小时功率曲线运行）", checkable=True)
+label(item(ls), "st_strategy_hint", "当前策略：频率响应")
+button(item(ls), "st_strategy_save", "保存策略")
+logs = group(item(vl), "stLogs", "运行日志")
+log_grid = layout(logs, "QGridLayout", "stLogs_gl", margins=(6, 10, 6, 5), spacing=4)
+log = ET.SubElement(gitem(log_grid, 0, 0, rowSpan=2), "widget", {"class": "QTextEdit", "name": "log"})
+checkbox(gitem(log_grid, 0, 1), "st_csv", "记录 CSV")
+button(gitem(log_grid, 1, 1), "st_btn_clear", "清空日志")
 prop(log, "readOnly", "bool", True)
 
 # ---------------- 底部状态栏 ----------------
@@ -595,6 +571,10 @@ prop(
 fixedsize(ftr, height=34)
 fl = layout(ftr, "QHBoxLayout", "footer_hl", margins=(16, 0, 12, 0))
 label(item(fl), "status", "系统就绪")
+for key, title in (("pcs", "PCS"), ("bms", "BMS"), ("cms", "CMS"),
+                   ("io", "IO"), ("cool", "液冷"), ("fire", "消防")):
+    led(item(fl), f"led_{key}", title, width=56)
+label(item(fl), "clock", "")
 
 # ---------------- 自定义控件注册 ----------------
 # header 字段会成为生成文件中的 Python 导入路径，移动自绘控件后要同步修改。
