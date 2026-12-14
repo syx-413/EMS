@@ -17,6 +17,7 @@ from ..communications.cms_config import CmsConfig, available_serial_ports
 from ..communications.pcs_config import PcsConfig
 from ..storage.db import User
 from .hmi_widgets import Led
+from .point_view import PointSettings
 from .trend_chart import DEFAULT_SECONDS, MAX_SECONDS, MIN_SECONDS
 from .theme import current_theme, list_themes
 
@@ -117,6 +118,7 @@ class SettingsPage(QWidget):
 
     def __init__(
         self,
+        point_views,
         get_users: Callable[[], list[User]],
         get_config: Callable[[], CmsConfig],
         get_pcs_config: Callable[[], PcsConfig],
@@ -150,10 +152,11 @@ class SettingsPage(QWidget):
         self.source_page = self._source_page()
         self.theme_page = self._theme_page()
         self.trend_page = self._trend_page()
+        self.point_page = PointSettings(point_views)
         for name, page in (
             ("串口配置", self.serial_page), ("用户管理", self.account_page),
             ("模拟数据", self.source_page), ("主题配置", self.theme_page),
-            ("运行趋势", self.trend_page),
+            ("运行趋势", self.trend_page), ("点表配置", self.point_page),
         ):
             button = QPushButton(name)
             button.setCheckable(True)
@@ -163,6 +166,9 @@ class SettingsPage(QWidget):
             button.clicked.connect(lambda checked=False, target=page: self.sections.setCurrentWidget(target))
             self.section_buttons.append(button)
             menu.addWidget(button)
+        self.sections.currentChanged.connect(
+            lambda: self.status_label.setVisible(self.sections.currentWidget() is not self.point_page)
+        )
         self.section_buttons[0].setChecked(True)
         menu.addStretch()
         self.role_label = _hint("")
@@ -623,6 +629,7 @@ class SettingsPage(QWidget):
         self.account_role.setText(user.role_label if user else "—")
         self.role_label.setText(user.role_label if user else "未登录")
         self.manage_btn.setEnabled(self._can_control)
+        self.point_page.set_admin(self._can_control)
         self.password_btn.setEnabled(active)
         self.switch_btn.setEnabled(active)
         self.freq_sim.setEnabled(bool(active and user and user.can_control))

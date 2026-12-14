@@ -1,0 +1,4044 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>储能柜 EMS — 台区储能监控系统（UI 重构原型）</title>
+<style>
+  :root {
+    --bg-canvas: #060b14;
+    --bg-chrome: #0a1220;
+    --bg-card: #0f1a2c;
+    --bg-card-2: #142238;
+    --bg-input: #0b1526;
+    --bg-hover: #1a2d49;
+    --bg-active: rgba(56, 189, 248, 0.14);
+
+    --border: rgba(148, 179, 219, 0.15);
+    --border-strong: rgba(148, 179, 219, 0.28);
+    --border-accent: rgba(56, 189, 248, 0.55);
+
+    --text: #e6eef9;
+    --text-2: #a5b8d4;
+    --muted: #6980a0;
+
+    --accent: #38bdf8;
+    --accent-strong: #0ea5e9;
+    --accent-glow: rgba(56, 189, 248, 0.24);
+
+    --green: #10b981;
+    --green-soft: rgba(16, 185, 129, 0.14);
+    --green-border: rgba(16, 185, 129, 0.42);
+
+    --amber: #f59e0b;
+    --amber-soft: rgba(245, 158, 11, 0.14);
+    --amber-border: rgba(245, 158, 11, 0.45);
+
+    --red: #ef4444;
+    --red-soft: rgba(239, 68, 68, 0.15);
+    --red-border: rgba(239, 68, 68, 0.48);
+
+    --blue: #60a5fa;
+    --blue-soft: rgba(96, 165, 250, 0.15);
+
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 14px;
+    --shadow-card: 0 8px 24px rgba(2, 6, 15, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.72);
+
+    --font-sans: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Inter", system-ui, -apple-system, sans-serif;
+    --font-mono: "JetBrains Mono", "Cascadia Mono", "DIN Alternate", "SFMono-Regular", ui-monospace, monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    background:
+      radial-gradient(ellipse 90% 55% at 15% -10%, rgba(14, 165, 233, 0.11), transparent 60%),
+      radial-gradient(ellipse 70% 50% at 90% 110%, rgba(16, 185, 129, 0.07), transparent 60%),
+      var(--bg-canvas);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+
+  .mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Custom thin scrollbars */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: rgba(15, 26, 44, 0.4); }
+  ::-webkit-scrollbar-thumb { background: rgba(148, 179, 219, 0.24); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(148, 179, 219, 0.42); }
+
+  /* ==================== App Shell ==================== */
+  .app-shell {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    width: 100vw;
+  }
+
+  /* Header */
+  .topbar {
+    height: 54px;
+    flex-shrink: 0;
+    background: linear-gradient(180deg, #0d1729 0%, #09111f 100%);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 14px;
+    gap: 12px;
+    position: relative;
+    z-index: 30;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-right: 12px;
+    border-right: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .brand-icon {
+    width: 32px; height: 32px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(16, 185, 129, 0.16));
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    display: grid; place-items: center;
+    box-shadow: 0 0 16px rgba(56, 189, 248, 0.2);
+  }
+  .brand-title {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    color: #f1f7ff;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .brand-sub {
+    font-size: 10.5px;
+    color: var(--muted);
+    letter-spacing: 0.3px;
+  }
+
+  .nav-tabs {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: 1;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .nav-tabs::-webkit-scrollbar { display: none; }
+  .nav-btn {
+    position: relative;
+    height: 34px;
+    padding: 0 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-2);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    transition: all 0.16s ease;
+    font-family: inherit;
+  }
+  .nav-btn:hover {
+    background: rgba(148, 179, 219, 0.08);
+    color: var(--text);
+  }
+  .nav-btn.active {
+    background: linear-gradient(180deg, rgba(56, 189, 248, 0.2), rgba(14, 165, 233, 0.1));
+    border-color: rgba(56, 189, 248, 0.48);
+    color: #ffffff;
+    font-weight: 600;
+    box-shadow: 0 0 16px rgba(56, 189, 248, 0.14);
+  }
+  .nav-btn.active::after {
+    content: "";
+    position: absolute;
+    left: 10px; right: 10px; bottom: -10px;
+    height: 2px;
+    background: var(--accent);
+    border-radius: 2px;
+    box-shadow: 0 0 8px var(--accent);
+  }
+  .nav-key {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--muted);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(148, 179, 219, 0.14);
+    padding: 0 4px;
+    border-radius: 3px;
+    line-height: 15px;
+  }
+  .nav-btn.active .nav-key {
+    color: var(--accent);
+    border-color: rgba(56, 189, 248, 0.4);
+    background: rgba(56, 189, 248, 0.12);
+  }
+
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .pill-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    color: var(--text-2);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    font-family: inherit;
+  }
+  .pill-badge:hover { border-color: var(--border-strong); background: var(--bg-card-2); color: var(--text); }
+  .pill-badge.alarm-ok { border-color: var(--green-border); color: var(--green); background: rgba(16, 185, 129, 0.08); }
+  .pill-badge.alarm-warn { border-color: var(--amber-border); color: var(--amber); background: var(--amber-soft); }
+  .pill-badge.alarm-crit {
+    border-color: var(--red-border);
+    color: #fecaca;
+    background: rgba(239, 68, 68, 0.24);
+    animation: pulse-danger 1.6s infinite;
+  }
+  @keyframes pulse-danger {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45); }
+    50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+  }
+
+  .user-wrap { position: relative; }
+  .user-btn {
+    height: 32px;
+    padding: 0 11px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    color: var(--text);
+    font-size: 12.5px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.15s;
+  }
+  .user-btn:hover { border-color: var(--border-accent); background: var(--bg-card-2); }
+  .user-avatar {
+    width: 20px; height: 20px; border-radius: 50%;
+    background: linear-gradient(135deg, #0ea5e9, #10b981);
+    display: grid; place-items: center;
+    font-size: 11px; font-weight: 700; color: #04101f;
+  }
+  .role-chip {
+    font-size: 10.5px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: rgba(56, 189, 248, 0.15);
+    color: var(--accent);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+  }
+  .role-chip.readonly { background: rgba(148, 163, 184, 0.15); color: var(--text-2); border-color: rgba(148, 163, 184, 0.3); }
+
+  .dropdown-menu {
+    position: absolute;
+    right: 0; top: 38px;
+    width: 230px;
+    background: #0e192d;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-modal);
+    padding: 6px;
+    display: none;
+    z-index: 90;
+  }
+  .dropdown-menu.open { display: block; }
+  .dd-header {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 4px;
+  }
+  .dd-item {
+    width: 100%;
+    border: none;
+    background: transparent;
+    color: var(--text-2);
+    text-align: left;
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-size: 12.5px;
+    display: flex; align-items: center; justify-content: space-between;
+    font-family: inherit;
+  }
+  .dd-item:hover { background: var(--bg-hover); color: #fff; }
+  .dd-item.danger { color: #fca5a5; }
+  .dd-item.danger:hover { background: rgba(239, 68, 68, 0.18); color: #fff; }
+  .dd-sep { height: 1px; background: var(--border); margin: 4px 0; }
+
+  /* ==================== Workspace & Pages ==================== */
+  .main-stage {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+    overflow: hidden;
+  }
+  .page {
+    display: none;
+    height: 100%;
+    width: 100%;
+    padding: 12px 14px;
+    overflow-y: auto;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .page.active { display: flex; }
+
+  .page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+  .page-title-group {
+    display: flex; align-items: center; gap: 10px;
+  }
+  .page-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #f1f7ff;
+    letter-spacing: 0.3px;
+  }
+  .page-sub {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .page-actions {
+    display: flex; align-items: center; gap: 8px;
+  }
+
+  /* ==================== Cards & Grids ==================== */
+  .card {
+    background: linear-gradient(180deg, rgba(18, 30, 52, 0.92) 0%, rgba(12, 22, 39, 0.96) 100%);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-card);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .card-hd {
+    padding: 9px 13px;
+    border-bottom: 1px solid rgba(148, 179, 219, 0.11);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-shrink: 0;
+    background: rgba(255, 255, 255, 0.015);
+  }
+  .card-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #dbe8f8;
+    display: flex; align-items: center; gap: 7px;
+    letter-spacing: 0.25px;
+  }
+  .card-title::before {
+    content: "";
+    width: 3px; height: 13px;
+    border-radius: 2px;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+  }
+  .card-title.green::before { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .card-title.amber::before { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+  .card-title.red::before { background: var(--red); box-shadow: 0 0 8px var(--red); }
+
+  .card-bd {
+    padding: 11px 13px;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .card-bd.no-pad { padding: 0; }
+
+  /* KPI Cards */
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .kpi-card {
+    background: linear-gradient(135deg, rgba(19, 33, 56, 0.95), rgba(11, 20, 36, 0.98));
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 11px 14px;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    box-shadow: var(--shadow-card);
+  }
+  .kpi-card::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, var(--kpi-accent, var(--accent)), transparent 80%);
+  }
+  .kpi-top {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 11.5px; color: var(--text-2);
+  }
+  .kpi-val-row {
+    display: flex; align-items: baseline; gap: 6px;
+  }
+  .kpi-val {
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+    color: #f8fbff;
+    line-height: 1.15;
+  }
+  .kpi-unit {
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .kpi-foot {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 11.5px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  /* Progress bars */
+  .bar-track {
+    height: 6px;
+    background: rgba(148, 179, 219, 0.14);
+    border-radius: 999px;
+    overflow: hidden;
+    position: relative;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.2s ease, background 0.2s ease;
+  }
+
+  /* Tags / Badges / Dots */
+  .tag {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    border: 1px solid transparent;
+    white-space: nowrap;
+  }
+  .tag-green { background: var(--green-soft); color: #34d399; border-color: var(--green-border); }
+  .tag-blue  { background: var(--blue-soft);  color: #7dd3fc; border-color: rgba(56, 189, 248, 0.4); }
+  .tag-amber { background: var(--amber-soft); color: #fbbf24; border-color: var(--amber-border); }
+  .tag-red   { background: var(--red-soft);   color: #f87171; border-color: var(--red-border); }
+  .tag-muted { background: rgba(148, 163, 184, 0.12); color: #94a3b8; border-color: rgba(148, 163, 184, 0.25); }
+
+  .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    display: inline-block; flex-shrink: 0;
+  }
+  .dot-green { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .dot-red   { background: var(--red);   box-shadow: 0 0 8px var(--red); }
+  .dot-amber { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+  .dot-blue  { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+  .dot-muted { background: #475569; }
+
+  /* Buttons & Inputs */
+  .btn {
+    height: 31px;
+    padding: 0 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong);
+    background: var(--bg-card-2);
+    color: var(--text);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    transition: all 0.15s ease;
+    font-family: inherit;
+    white-space: nowrap;
+  }
+  .btn:hover:not(:disabled) { background: var(--bg-hover); border-color: var(--border-accent); color: #fff; }
+  .btn:active:not(:disabled) { transform: translateY(1px); }
+  .btn:disabled { opacity: 0.42; cursor: not-allowed; }
+  .btn-sm { height: 26px; padding: 0 9px; font-size: 11.5px; }
+  .btn-primary {
+    background: linear-gradient(180deg, #0ea5e9, #0284c7);
+    border-color: rgba(56, 189, 248, 0.7);
+    color: #fff;
+    font-weight: 600;
+    box-shadow: 0 2px 10px rgba(14, 165, 233, 0.25);
+  }
+  .btn-primary:hover:not(:disabled) { background: linear-gradient(180deg, #38bdf8, #0ea5e9); }
+  .btn-success {
+    background: linear-gradient(180deg, #10b981, #059669);
+    border-color: rgba(52, 211, 153, 0.6);
+    color: #032016; font-weight: 700;
+  }
+  .btn-success:hover:not(:disabled) { background: linear-gradient(180deg, #34d399, #10b981); color: #021a11; }
+  .btn-danger {
+    background: rgba(239, 68, 68, 0.18);
+    border-color: var(--red-border);
+    color: #fca5a5; font-weight: 600;
+  }
+  .btn-danger:hover:not(:disabled) { background: rgba(239, 68, 68, 0.32); color: #fff; }
+  .btn-amber {
+    background: rgba(245, 158, 11, 0.18);
+    border-color: var(--amber-border);
+    color: #fcd34d; font-weight: 600;
+  }
+  .btn-amber:hover:not(:disabled) { background: rgba(245, 158, 11, 0.3); color: #fff; }
+
+  /* Segmented Control */
+  .seg-group {
+    display: inline-flex;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 2px;
+    gap: 2px;
+  }
+  .seg-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-2);
+    padding: 5px 12px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: inherit;
+  }
+  .seg-btn:hover:not(:disabled) { color: #fff; }
+  .seg-btn.active {
+    background: linear-gradient(180deg, #0ea5e9, #0284c7);
+    color: #fff;
+    font-weight: 600;
+    box-shadow: 0 2px 8px rgba(14, 165, 233, 0.3);
+  }
+  .seg-btn.active.amber {
+    background: linear-gradient(180deg, #f59e0b, #d97706);
+    color: #1c1002;
+  }
+  .seg-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  /* Toggle Switch */
+  .switch {
+    position: relative; display: inline-flex; align-items: center; gap: 8px;
+    cursor: pointer; font-size: 12.5px; color: var(--text);
+  }
+  .switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+  .switch-track {
+    width: 38px; height: 20px; border-radius: 999px;
+    background: #1e2d45;
+    border: 1px solid var(--border-strong);
+    position: relative;
+    transition: all 0.18s;
+    flex-shrink: 0;
+  }
+  .switch-track::after {
+    content: "";
+    position: absolute;
+    width: 14px; height: 14px; border-radius: 50%;
+    top: 2px; left: 2px;
+    background: #94a3b8;
+    transition: all 0.18s;
+  }
+  .switch input:checked + .switch-track {
+    background: rgba(16, 185, 129, 0.28);
+    border-color: var(--green);
+  }
+  .switch input:checked + .switch-track::after {
+    transform: translateX(18px);
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+  }
+  .switch.danger input:checked + .switch-track {
+    background: rgba(239, 68, 68, 0.28);
+    border-color: var(--red);
+  }
+  .switch.danger input:checked + .switch-track::after {
+    background: var(--red);
+    box-shadow: 0 0 8px var(--red);
+  }
+  .switch input:disabled + .switch-track { opacity: 0.4; cursor: not-allowed; }
+
+  /* Form controls */
+  input[type="text"], input[type="number"], input[type="password"], select {
+    height: 31px;
+    padding: 0 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong);
+    background: var(--bg-input);
+    color: var(--text);
+    font-size: 12.5px;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  input[type="number"], select.mono { font-family: var(--font-mono); }
+  input:focus, select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.16);
+  }
+  input:disabled, select:disabled { opacity: 0.48; cursor: not-allowed; }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    background: #1a2a44;
+    outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 2px solid #071120;
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
+    cursor: pointer;
+  }
+
+  /* Tables */
+  .data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+  }
+  .data-table th {
+    position: sticky; top: 0; z-index: 2;
+    background: #132136;
+    color: var(--text-2);
+    font-weight: 600;
+    font-size: 11.5px;
+    text-align: left;
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--border-strong);
+    white-space: nowrap;
+  }
+  .data-table td {
+    padding: 6.5px 10px;
+    border-bottom: 1px solid rgba(148, 179, 219, 0.08);
+    color: var(--text);
+    vertical-align: middle;
+  }
+  .data-table tbody tr:nth-child(even) { background: rgba(255, 255, 255, 0.015); }
+  .data-table tbody tr:hover { background: rgba(56, 189, 248, 0.06); }
+  .data-table td.num, .data-table th.num { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  .data-table td.center, .data-table th.center { text-align: center; }
+  .data-table td.clickable { cursor: pointer; }
+  .data-table td.selected-cell {
+    background: rgba(56, 189, 248, 0.22) !important;
+    outline: 1px solid var(--accent);
+    color: #fff;
+    font-weight: 600;
+  }
+
+  /* ==================== Page 1: Overview ==================== */
+  .ov-body {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 276px 1fr;
+    gap: 10px;
+  }
+  .ctrl-deck {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+  }
+  .ctrl-section {
+    background: rgba(8, 15, 28, 0.55);
+    border: 1px solid rgba(148, 179, 219, 0.12);
+    border-radius: var(--radius-sm);
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .ctrl-label {
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .sw-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 8px;
+    border-radius: var(--radius-sm);
+    background: rgba(20, 34, 56, 0.55);
+    border: 1px solid rgba(148, 179, 219, 0.1);
+  }
+  .sw-name { font-size: 12px; color: var(--text); font-weight: 500; }
+  .sw-sub  { font-size: 10.5px; color: var(--muted); }
+  .led-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .led-pill {
+    display: flex; align-items: center; gap: 7px;
+    padding: 6px 9px;
+    border-radius: var(--radius-sm);
+    background: rgba(11, 21, 38, 0.8);
+    border: 1px solid var(--border);
+    font-size: 12px; color: var(--text-2);
+  }
+  .led-pill.on-green { border-color: var(--green-border); color: #6ee7b7; background: rgba(16, 185, 129, 0.1); }
+  .led-pill.on-blue  { border-color: rgba(56, 189, 248, 0.45); color: #7dd3fc; background: rgba(56, 189, 248, 0.1); }
+  .led-pill.on-amber { border-color: var(--amber-border); color: #fcd34d; background: rgba(245, 158, 11, 0.1); }
+  .led-pill.on-red   { border-color: var(--red-border); color: #fca5a5; background: rgba(239, 68, 68, 0.14); }
+
+  .ov-right {
+    display: grid;
+    grid-template-rows: 1.12fr 1fr;
+    gap: 10px;
+    min-height: 0;
+  }
+  .wiring-wrap {
+    width: 100%; height: 100%;
+    display: flex; align-items: center; justify-content: center;
+    background:
+      radial-gradient(circle at 50% 45%, rgba(14, 165, 233, 0.06), transparent 65%),
+      linear-gradient(rgba(148, 179, 219, 0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(148, 179, 219, 0.03) 1px, transparent 1px);
+    background-size: 100% 100%, 24px 24px, 24px 24px;
+    position: relative;
+    overflow: hidden;
+  }
+  .wiring-svg { width: 100%; height: 100%; max-height: 100%; }
+  .flow-line { stroke-dasharray: 7 7; animation: flow-forward 0.9s linear infinite; }
+  .flow-line.rev { animation: flow-reverse 0.9s linear infinite; }
+  .flow-line.idle { stroke-dasharray: none; animation: none; opacity: 0.35; }
+  @keyframes flow-forward { to { stroke-dashoffset: -14; } }
+  @keyframes flow-reverse { to { stroke-dashoffset: 14; } }
+
+  .trend-wrap {
+    position: relative;
+    width: 100%; height: 100%;
+    padding: 6px 10px 8px;
+  }
+  #trendCanvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
+
+  /* ==================== Page 2: PCS ==================== */
+  .pcs-grid-real {
+    flex: 1; min-height: 0;
+    display: grid;
+    grid-template-columns: 1.05fr 1.25fr;
+    grid-template-rows: 1.35fr 1fr;
+    gap: 10px;
+  }
+  .pcs-grid-sim {
+    flex: 1; min-height: 0;
+    display: grid;
+    grid-template-columns: 360px 1fr;
+    gap: 10px;
+  }
+  .bit-detail-box {
+    margin-top: 8px;
+    padding: 8px 11px;
+    border-radius: var(--radius-sm);
+    background: rgba(8, 15, 28, 0.85);
+    border: 1px solid rgba(56, 189, 248, 0.28);
+    font-size: 12px;
+    color: var(--text);
+    display: flex; flex-direction: column; gap: 3px;
+  }
+
+  /* ==================== Page 3: BMS ==================== */
+  .bms-top {
+    display: grid;
+    grid-template-columns: 240px 240px 1fr;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .gauge-card {
+    display: flex; align-items: center; gap: 14px;
+    padding: 12px 14px;
+  }
+  .bms-main {
+    flex: 1; min-height: 0;
+    display: grid;
+    grid-template-columns: 1.15fr 0.75fr 1.1fr;
+    gap: 10px;
+  }
+  .state-chip-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+  .state-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 10px;
+    border-radius: var(--radius-sm);
+    background: rgba(11, 21, 38, 0.65);
+    border: 1px solid rgba(148, 179, 219, 0.1);
+  }
+
+  /* ==================== Page 4: CMS ==================== */
+  .cms-kpi {
+    display: grid;
+    grid-template-columns: 1.3fr repeat(4, 1fr);
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .cms-main {
+    flex: 1; min-height: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1.15fr 1fr;
+    gap: 10px;
+  }
+  .bit-grid-2col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px 10px;
+  }
+  .bit-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 4.5px 8px;
+    border-radius: 5px;
+    background: rgba(11, 21, 38, 0.65);
+    border: 1px solid rgba(148, 179, 219, 0.09);
+    font-size: 11.5px;
+  }
+  .bit-item.warn-on { background: var(--amber-soft); border-color: var(--amber-border); color: #fde68a; }
+  .bit-item.alarm-on { background: var(--red-soft); border-color: var(--red-border); color: #fecaca; }
+
+  /* ==================== Page 5: Cooling & Fire ==================== */
+  .cool-grid {
+    flex: 1; min-height: 0;
+    display: grid;
+    grid-template-columns: 1fr 1.15fr 0.9fr 1.15fr;
+    gap: 10px;
+  }
+
+  /* ==================== Page 6: Comms & IO ==================== */
+  .io-grid {
+    flex: 1; min-height: 0;
+    display: grid;
+    grid-template-columns: 1.15fr 1fr 1fr;
+    gap: 10px;
+  }
+
+  /* ==================== Page 7: Strategy ==================== */
+  .st-top-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    flex-shrink: 0;
+  }
+  .st-plan-visual {
+    height: 118px;
+    display: flex;
+    align-items: stretch;
+    gap: 4px;
+    padding: 8px 10px 4px;
+    background: rgba(7, 13, 24, 0.72);
+    border-bottom: 1px solid var(--border);
+    position: relative;
+  }
+  .st-plan-visual::after {
+    content: "";
+    position: absolute;
+    left: 10px; right: 10px; top: 50%;
+    height: 1px;
+    background: rgba(148, 179, 219, 0.25);
+    pointer-events: none;
+  }
+  .hour-col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    cursor: pointer;
+    border-radius: 4px;
+    padding: 2px 1px;
+    position: relative;
+    transition: background 0.12s;
+  }
+  .hour-col:hover { background: rgba(56, 189, 248, 0.1); }
+  .hour-col.selected { background: rgba(56, 189, 248, 0.18); outline: 1px solid var(--accent); }
+  .hour-col.now { background: rgba(245, 158, 11, 0.14); }
+  .hour-bar-area {
+    flex: 1; width: 100%;
+    position: relative;
+  }
+  .hour-bar {
+    position: absolute;
+    left: 18%; right: 18%;
+    border-radius: 2px;
+    transition: all 0.18s;
+  }
+  .hour-bar.pos { background: linear-gradient(180deg, #34d399, #059669); }
+  .hour-bar.neg { background: linear-gradient(180deg, #0284c7, #38bdf8); }
+  .hour-lbl { font-family: var(--font-mono); font-size: 9.5px; color: var(--muted); margin-top: 2px; }
+  .hour-col.now .hour-lbl { color: var(--amber); font-weight: 700; }
+
+  .plan-grid-table {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    padding: 8px 10px;
+  }
+  .plan-cell-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 4px 8px;
+    border-radius: 5px;
+    background: rgba(11, 21, 38, 0.65);
+    border: 1px solid rgba(148, 179, 219, 0.1);
+    cursor: pointer;
+    transition: all 0.12s;
+  }
+  .plan-cell-row:hover { border-color: var(--border-accent); background: rgba(20, 35, 60, 0.8); }
+  .plan-cell-row.selected { border-color: var(--accent); background: rgba(56, 189, 248, 0.16); }
+  .plan-cell-row.now { border-color: var(--amber-border); background: rgba(245, 158, 11, 0.12); }
+  .plan-input {
+    width: 74px !important;
+    height: 24px !important;
+    text-align: right;
+    padding: 0 6px !important;
+    font-size: 12px !important;
+    font-family: var(--font-mono) !important;
+  }
+
+  .st-bottom {
+    display: grid;
+    grid-template-columns: 1fr 1.25fr;
+    gap: 10px;
+    min-height: 215px;
+  }
+  .param-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 12px;
+  }
+  .field-group { display: flex; flex-direction: column; gap: 4px; }
+  .field-group label { font-size: 11.5px; color: var(--text-2); }
+
+  .event-console {
+    background: #060c17;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 7px 10px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: #93c5fd;
+    height: 82px;
+    overflow-y: auto;
+    line-height: 1.55;
+  }
+
+  /* ==================== Page 8: Logs ==================== */
+  .filter-bar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(11, 21, 38, 0.65);
+  }
+  .log-pager {
+    padding: 8px 12px;
+    border-top: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 12px; color: var(--text-2);
+    background: rgba(11, 21, 38, 0.5);
+  }
+
+  /* ==================== Page 9: Settings ==================== */
+  .settings-shell {
+    flex: 1; min-height: 0;
+    display: grid;
+    grid-template-columns: 200px 1fr;
+    gap: 12px;
+  }
+  .settings-nav {
+    padding: 10px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .snav-btn {
+    height: 40px;
+    padding: 0 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-2);
+    text-align: left;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    display: flex; align-items: center; gap: 9px;
+    font-family: inherit;
+    transition: all 0.14s;
+  }
+  .snav-btn:hover { background: rgba(148, 179, 219, 0.08); color: #fff; }
+  .snav-btn.active {
+    background: rgba(56, 189, 248, 0.16);
+    border-color: rgba(56, 189, 248, 0.45);
+    color: #fff; font-weight: 600;
+  }
+  .serial-layout {
+    display: grid;
+    grid-template-columns: 1.45fr 1fr;
+    gap: 12px;
+    height: 100%;
+    min-height: 0;
+  }
+  .serial-form-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px 14px;
+  }
+  .theme-cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-top: 8px;
+  }
+  .theme-card {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 12px;
+    background: rgba(11, 21, 38, 0.7);
+    cursor: pointer;
+    transition: all 0.16s;
+  }
+  .theme-card:hover { border-color: var(--border-strong); }
+  .theme-card.active { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2); }
+  .theme-swatch {
+    height: 54px; border-radius: 6px; margin-bottom: 10px;
+    display: flex; gap: 6px; padding: 8px; align-items: flex-end;
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+
+  /* ==================== Bottom Status Dock ==================== */
+  .statusbar {
+    height: 34px;
+    flex-shrink: 0;
+    background: #08101e;
+    border-top: 1px solid var(--border);
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 12px;
+  }
+  .sb-ticker {
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--green);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .sb-ticker.warn { color: var(--amber); }
+  .sb-ticker.alarm { color: #f87171; }
+  .sb-links {
+    display: flex; align-items: center; gap: 6px;
+    flex-shrink: 0;
+  }
+  .sb-chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: rgba(15, 26, 44, 0.85);
+    border: 1px solid rgba(148, 179, 219, 0.14);
+    font-size: 11px; color: var(--text-2);
+  }
+  .sb-clock {
+    color: var(--text-2);
+    font-size: 12px;
+    padding-left: 8px;
+    border-left: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  /* ==================== Toast Notifications & Modals ==================== */
+  .toast-stack {
+    position: fixed;
+    right: 16px;
+    bottom: 46px;
+    width: 340px;
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 8px;
+    z-index: 100;
+    pointer-events: none;
+  }
+  .toast-card {
+    pointer-events: auto;
+    background: rgba(14, 24, 42, 0.96);
+    border: 1px solid var(--border-strong);
+    border-left: 4px solid var(--accent);
+    border-radius: var(--radius-md);
+    padding: 10px 12px;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    animation: slideIn 0.2s ease;
+  }
+  .toast-card.ALARM, .toast-card.ERROR { border-left-color: var(--red); background: rgba(34, 15, 24, 0.96); }
+  .toast-card.WARN { border-left-color: var(--amber); background: rgba(32, 24, 14, 0.96); }
+  .toast-card.RECOVERED { border-left-color: var(--green); background: rgba(10, 29, 24, 0.96); }
+  @keyframes slideIn { from { transform: translateX(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+  .modal-backdrop {
+    position: fixed; inset: 0;
+    background: rgba(3, 8, 18, 0.72);
+    backdrop-filter: blur(4px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 120;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    width: 820px;
+    max-width: 94vw;
+    max-height: 86vh;
+    background: #0d182b;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-modal);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .modal.sm { width: 520px; }
+  .modal-hd {
+    padding: 13px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    background: rgba(255,255,255,0.02);
+  }
+  .modal-bd {
+    padding: 14px 16px;
+    flex: 1; min-height: 0; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .modal-ft {
+    padding: 11px 16px;
+    border-top: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: rgba(7, 13, 24, 0.5);
+  }
+
+  /* Empty state */
+  .empty-state {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 8px; color: var(--muted); padding: 40px; text-align: center;
+  }
+
+  /* Light preview theme override (optional via Settings -> Theme) */
+  body.theme-light {
+    --bg-canvas: #eef3f9;
+    --bg-chrome: #ffffff;
+    --bg-card: #ffffff;
+    --bg-card-2: #f4f7fb;
+    --bg-input: #f8fafc;
+    --bg-hover: #e6eef8;
+    --border: rgba(15, 23, 42, 0.12);
+    --border-strong: rgba(15, 23, 42, 0.22);
+    --text: #0f172a;
+    --text-2: #475569;
+    --muted: #64748b;
+    --shadow-card: 0 4px 14px rgba(15, 23, 42, 0.06);
+  }
+  body.theme-light .topbar { background: #ffffff; }
+  body.theme-light .brand-title, body.theme-light .page-title, body.theme-light .kpi-val, body.theme-light .card-title { color: #0f172a; }
+  body.theme-light .card, body.theme-light .kpi-card { background: #ffffff; }
+  body.theme-light .data-table th { background: #f1f5f9; color: #334155; }
+  body.theme-light .ctrl-section, body.theme-light .sw-row, body.theme-light .led-pill, body.theme-light .state-row, body.theme-light .bit-item, body.theme-light .plan-cell-row { background: #f8fafc; }
+  body.theme-light .statusbar { background: #ffffff; }
+  body.theme-light .sb-chip { background: #f1f5f9; }
+  body.theme-light .nav-btn.active { color: #0284c7; background: rgba(14, 165, 233, 0.12); }
+  body.theme-light .event-console { background: #0f172a; }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <!-- ==================== TOP BAR ==================== -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">储能柜 EMS</div>
+        <div class="brand-sub">台区储能监控 · 100kW / 200kWh</div>
+      </div>
+    </div>
+
+    <nav class="nav-tabs" id="navTabs">
+      <button class="nav-btn active" data-page="0">总览 <span class="nav-key">1</span></button>
+      <button class="nav-btn" data-page="1">PCS <span class="nav-key">2</span></button>
+      <button class="nav-btn" data-page="2">BMS <span class="nav-key">3</span></button>
+      <button class="nav-btn" data-page="3">CMS <span class="nav-key">4</span></button>
+      <button class="nav-btn" data-page="4">液冷消防 <span class="nav-key">5</span></button>
+      <button class="nav-btn" data-page="5">通讯/IO状态 <span class="nav-key">6</span></button>
+      <button class="nav-btn" data-page="6">充放电策略 <span class="nav-key">7</span></button>
+      <button class="nav-btn" data-page="7">日志管理 <span class="nav-key">8</span></button>
+      <button class="nav-btn" data-page="8">系统配置 <span class="nav-key">9</span></button>
+    </nav>
+
+    <div class="topbar-right">
+      <button class="pill-badge alarm-ok" id="topAlarmBtn" title="打开告警与警告处理中心">
+        <span class="dot dot-green" id="topAlarmDot"></span>
+        <span id="topAlarmText">告警中心: 0</span>
+      </button>
+
+      <div class="user-wrap">
+        <button class="user-btn" id="userBtn">
+          <span class="user-avatar" id="userAvatar">管</span>
+          <span id="userDisplayName">系统管理员</span>
+          <span class="role-chip" id="userRoleChip">管理员</span>
+          <span style="color:var(--muted);font-size:10px">▾</span>
+        </button>
+        <div class="dropdown-menu" id="userDropdown">
+          <div class="dd-header">
+            <div style="font-weight:600;color:var(--text)" id="ddAccount">账号：admin</div>
+            <div style="font-size:11px;color:var(--muted)" id="ddRoleDesc">全部操作、串口配置与用户管理权限</div>
+          </div>
+          <button class="dd-item" onclick="switchRole('admin')"><span>切换为 管理员 (admin)</span><span class="tag tag-blue">全权</span></button>
+          <button class="dd-item" onclick="switchRole('operator')"><span>切换为 操作员 (operator)</span><span class="tag tag-green">控制</span></button>
+          <button class="dd-item" onclick="switchRole('viewer')"><span>切换为 观察员 (viewer)</span><span class="tag tag-muted">只读</span></button>
+          <div class="dd-sep"></div>
+          <button class="dd-item" onclick="toggleFullscreen()"><span>切换全屏显示</span><span class="mono" style="color:var(--muted)">F11</span></button>
+          <button class="dd-item" onclick="goPage(8);openSettingsSection('account');closeDropdown()"><span>用户管理与改密</span><span>→</span></button>
+          <div class="dd-sep"></div>
+          <button class="dd-item danger" onclick="showInfoToast('演示原型：点击退出登录将弹出身份验证窗口','INFO')"><span>退出登录</span><span>⎋</span></button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN WORKSPACE ==================== -->
+  <main class="main-stage">
+
+    <!-- ==================== PAGE 1: 总览 ==================== -->
+    <section class="page active" id="page-0">
+      <div class="page-header">
+        <div class="page-title-group">
+          <span class="page-title">系统总览</span>
+          <span class="page-sub">EMS 本地仿真一次接线与运行趋势 · 实测串口数据请查看 PCS / CMS 页</span>
+        </div>
+        <div class="page-actions">
+          <span class="tag tag-blue" id="ovStrategyTag">策略：频率响应</span>
+          <span class="tag tag-green" id="ovRunBadge">系统运行中</span>
+        </div>
+      </div>
+
+      <!-- 4 Top KPI Cards -->
+      <div class="kpi-row">
+        <div class="kpi-card" style="--kpi-accent:#10b981">
+          <div class="kpi-top">
+            <span>实时充放电有功功率</span>
+            <span class="tag tag-green" id="kpiStateTag">待机</span>
+          </div>
+          <div class="kpi-val-row">
+            <span class="kpi-val mono" id="kpiPower">0.00</span>
+            <span class="kpi-unit">kW</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" id="kpiPowerBar" style="width:0%;background:var(--green)"></div></div>
+          <div class="kpi-foot">
+            <span id="kpiPowerDir">负值充电 · 正值放电</span>
+            <span class="mono" id="kpiTargetPower">目标 0.00 kW</span>
+          </div>
+        </div>
+
+        <div class="kpi-card" style="--kpi-accent:#38bdf8">
+          <div class="kpi-top">
+            <span>储能系统荷电状态 (SOC)</span>
+            <span class="mono" style="color:var(--accent)" id="kpiEnergy">100.0 / 200 kWh</span>
+          </div>
+          <div class="kpi-val-row">
+            <span class="kpi-val mono" id="kpiSoc">50.0</span>
+            <span class="kpi-unit">%</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" id="kpiSocBar" style="width:50%;background:linear-gradient(90deg,#0ea5e9,#38bdf8)"></div></div>
+          <div class="kpi-foot">
+            <span id="kpiSocLimits">保护区间 10% – 95%</span>
+            <span class="mono">SOH 98.0%</span>
+          </div>
+        </div>
+
+        <div class="kpi-card" style="--kpi-accent:#60a5fa">
+          <div class="kpi-top">
+            <span>电网实时频率</span>
+            <span class="tag tag-blue" id="kpiFreqZone">死区内</span>
+          </div>
+          <div class="kpi-val-row">
+            <span class="kpi-val mono" id="kpiFreq">50.000</span>
+            <span class="kpi-unit">Hz</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" id="kpiFreqBar" style="width:50%;background:var(--accent)"></div></div>
+          <div class="kpi-foot">
+            <span class="mono" id="kpiFreqDev">Δf = +0.000 Hz</span>
+            <span class="mono" id="kpiDeadband">死区 ±0.050 Hz</span>
+          </div>
+        </div>
+
+        <div class="kpi-card" style="--kpi-accent:#f59e0b">
+          <div class="kpi-top">
+            <span>控制模式与并网参数</span>
+            <span class="tag tag-blue" id="kpiModeTag">自动模式</span>
+          </div>
+          <div class="kpi-val-row">
+            <span class="kpi-val mono" id="kpiVolt">230.0</span>
+            <span class="kpi-unit">V / 三相</span>
+          </div>
+          <div class="kpi-foot" style="margin-top:6px">
+            <span id="kpiCurrentTotal" class="mono">I_ac 0.0 A</span>
+            <span id="kpiUptime" class="mono">运行 00:00:00</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Body -->
+      <div class="ov-body">
+        <!-- Left Control Deck -->
+        <div class="card">
+          <div class="card-hd">
+            <span class="card-title">本地仿真控制面板</span>
+            <span class="tag tag-muted" id="ctrlLockTag">可控制</span>
+          </div>
+          <div class="card-bd ctrl-deck">
+            <div class="ctrl-section">
+              <div class="ctrl-label"><span>主控启停与复位</span><span class="mono" id="ovRunTxt" style="color:var(--green)">RUN</span></div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                <button class="btn btn-success ctrl-req" id="btnStart" onclick="cmdRun(true,'总览')">▶ 启动系统</button>
+                <button class="btn btn-danger ctrl-req" id="btnStop" onclick="cmdRun(false,'总览')">■ 停机归零</button>
+              </div>
+              <button class="btn ctrl-req" onclick="cmdResetSoc()" style="width:100%">↺ 电池 SOC 复位至 50%</button>
+            </div>
+
+            <div class="ctrl-section">
+              <div class="ctrl-label"><span>运行模式切换</span><span id="ovModeHint" style="color:var(--accent)">自动策略</span></div>
+              <div class="seg-group" style="width:100%">
+                <button class="seg-btn active ctrl-req" id="segAuto" style="flex:1" onclick="setMode(0,'总览')">自动模式</button>
+                <button class="seg-btn amber ctrl-req" id="segManual" style="flex:1" onclick="setMode(1,'总览')">手动模式</button>
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-top:2px">
+                <span style="font-size:11.5px;color:var(--text-2)">手动功率设定</span>
+                <span class="mono" style="font-size:12px;color:var(--amber);font-weight:600" id="ovManualVal">0.0 kW</span>
+              </div>
+              <input type="range" class="ctrl-req" id="ovManualSlider" min="-100" max="100" step="5" value="0" oninput="onManualSlider(this.value)" />
+            </div>
+
+            <div class="ctrl-section">
+              <div class="ctrl-label"><span>一次回路开关联锁</span><span style="font-size:10.5px;color:var(--muted)">联动接线图</span></div>
+              <div class="sw-row">
+                <div><div class="sw-name">PCS 接触器 KM</div><div class="sw-sub">PCS 开关机设置 · 1KM~3KM</div></div>
+                <label class="switch"><input type="checkbox" class="ctrl-req" id="swKm" checked onchange="onSwitchToggle('km','PCS 接触器 KM',this.checked)" /><span class="switch-track"></span></label>
+              </div>
+              <div class="sw-row">
+                <div><div class="sw-name">电网侧断路器 QF</div><div class="sw-sub">并网主开关 · 1QF~3QF</div></div>
+                <label class="switch"><input type="checkbox" class="ctrl-req" id="swQf" checked onchange="onSwitchToggle('qf','电网侧断路器 QF',this.checked)" /><span class="switch-track"></span></label>
+              </div>
+              <div class="sw-row">
+                <div><div class="sw-name">电池侧隔离开关 QS</div><div class="sw-sub">充放电功能投退 · 1QS~3QS</div></div>
+                <label class="switch"><input type="checkbox" class="ctrl-req" id="swQs" checked onchange="onSwitchToggle('qs','电池侧隔离开关 QS',this.checked)" /><span class="switch-track"></span></label>
+              </div>
+            </div>
+
+            <div class="ctrl-section">
+              <div class="ctrl-label"><span>系统运行状态信号</span></div>
+              <div class="led-grid">
+                <div class="led-pill on-green" id="ledRun"><span class="dot dot-green"></span>运行</div>
+                <div class="led-pill" id="ledChg"><span class="dot dot-muted"></span>充电</div>
+                <div class="led-pill" id="ledDis"><span class="dot dot-muted"></span>放电</div>
+                <div class="led-pill" id="ledFlt"><span class="dot dot-muted"></span>故障</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Single-line Diagram + Dual Trend Chart -->
+        <div class="ov-right">
+          <div class="card">
+            <div class="card-hd">
+              <span class="card-title">储能系统电气一次主接线图</span>
+              <div style="display:flex;align-items:center;gap:10px;font-size:11.5px;color:var(--text-2)">
+                <span style="display:inline-flex;align-items:center;gap:4px"><span class="dot dot-blue"></span>充电流向 ←</span>
+                <span style="display:inline-flex;align-items:center;gap:4px"><span class="dot dot-green"></span>放电流向 →</span>
+                <span class="tag tag-muted mono">0.4kV / 600kW</span>
+              </div>
+            </div>
+            <div class="wiring-wrap">
+              <svg class="wiring-svg" viewBox="0 0 980 286" preserveAspectRatio="xMidYMid meet">
+                <defs>
+                  <linearGradient id="cardGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#13233d"/>
+                    <stop offset="100%" stop-color="#0b1526"/>
+                  </linearGradient>
+                  <filter id="glowCyan" x="-20%" y="-20%" width="140%" height="140%">
+                    <feGaussianBlur stdDeviation="2.5" result="blur"/>
+                    <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+                  </filter>
+                </defs>
+
+                <!-- 3 Horizontal Energy Branches -->
+                <!-- Base Power Lines -->
+                <g stroke="#294366" stroke-width="2.5" fill="none">
+                  <line x1="200" y1="56" x2="778" y2="56"/>
+                  <line x1="200" y1="143" x2="778" y2="143"/>
+                  <line x1="200" y1="230" x2="778" y2="230"/>
+                  <!-- AC Busbar -->
+                  <line x1="778" y1="24" x2="778" y2="262" stroke="#ef4444" stroke-width="3.5"/>
+                  <line x1="778" y1="143" x2="804" y2="143" stroke="#ef4444" stroke-width="2.5"/>
+                </g>
+
+                <!-- Animated Energy Flow Overlays -->
+                <g id="svgFlowGroup" stroke="#10b981" stroke-width="2.6" fill="none">
+                  <line class="flow-line idle" id="flow1" x1="200" y1="56" x2="776" y2="56"/>
+                  <line class="flow-line idle" id="flow2" x1="200" y1="143" x2="776" y2="143"/>
+                  <line class="flow-line idle" id="flow3" x1="200" y1="230" x2="776" y2="230"/>
+                </g>
+
+                <!-- Branch 1: Battery Rack 1 -->
+                <g transform="translate(18, 18)">
+                  <rect width="182" height="76" rx="8" fill="url(#cardGrad)" stroke="#38bdf8" stroke-opacity="0.45"/>
+                  <text x="12" y="19" fill="#7dd3fc" font-size="11" font-weight="600">电池簇 #1</text>
+                  <text x="170" y="20" text-anchor="end" fill="#34d399" font-size="13" font-weight="700" class="mono" id="wSoc1">50.2%</text>
+                  <!-- Mini battery bars -->
+                  <rect x="12" y="30" width="32" height="34" rx="4" fill="#071120" stroke="#38bdf8" stroke-opacity="0.5"/>
+                  <rect x="16" y="46" width="24" height="14" rx="2" fill="#10b981" id="wSocBar1"/>
+                  <text x="54" y="40" fill="#8ca3c4" font-size="10.5">Udc</text>
+                  <text x="170" y="40" text-anchor="end" fill="#e6eef9" font-size="11" class="mono" id="wUdc1">712.5 V</text>
+                  <text x="54" y="54" fill="#8ca3c4" font-size="10.5">Idc</text>
+                  <text x="170" y="54" text-anchor="end" fill="#38bdf8" font-size="11" class="mono" id="wIdc1">+0.0 A</text>
+                  <text x="54" y="68" fill="#8ca3c4" font-size="10.5">T_mod</text>
+                  <text x="170" y="68" text-anchor="end" fill="#cbd5e1" font-size="11" class="mono" id="wTmp1">25.2 ℃</text>
+                </g>
+
+                <!-- Branch 2: Battery Rack 2 -->
+                <g transform="translate(18, 105)">
+                  <rect width="182" height="76" rx="8" fill="url(#cardGrad)" stroke="#38bdf8" stroke-opacity="0.45"/>
+                  <text x="12" y="19" fill="#7dd3fc" font-size="11" font-weight="600">电池簇 #2</text>
+                  <text x="170" y="20" text-anchor="end" fill="#34d399" font-size="13" font-weight="700" class="mono" id="wSoc2">49.8%</text>
+                  <rect x="12" y="30" width="32" height="34" rx="4" fill="#071120" stroke="#38bdf8" stroke-opacity="0.5"/>
+                  <rect x="16" y="46" width="24" height="14" rx="2" fill="#10b981" id="wSocBar2"/>
+                  <text x="54" y="40" fill="#8ca3c4" font-size="10.5">Udc</text>
+                  <text x="170" y="40" text-anchor="end" fill="#e6eef9" font-size="11" class="mono" id="wUdc2">707.5 V</text>
+                  <text x="54" y="54" fill="#8ca3c4" font-size="10.5">Idc</text>
+                  <text x="170" y="54" text-anchor="end" fill="#38bdf8" font-size="11" class="mono" id="wIdc2">+0.0 A</text>
+                  <text x="54" y="68" fill="#8ca3c4" font-size="10.5">T_mod</text>
+                  <text x="170" y="68" text-anchor="end" fill="#cbd5e1" font-size="11" class="mono" id="wTmp2">24.4 ℃</text>
+                </g>
+
+                <!-- Branch 3: Supercapacitor CMS -->
+                <g transform="translate(18, 192)">
+                  <rect width="182" height="76" rx="8" fill="url(#cardGrad)" stroke="#60a5fa" stroke-opacity="0.5"/>
+                  <text x="12" y="19" fill="#93c5fd" font-size="11" font-weight="600">超级电容 CMS</text>
+                  <text x="170" y="20" text-anchor="end" fill="#38bdf8" font-size="13" font-weight="700" class="mono" id="wSoc3">70.0%</text>
+                  <rect x="12" y="30" width="32" height="34" rx="4" fill="#071120" stroke="#60a5fa" stroke-opacity="0.5"/>
+                  <line x1="20" y1="43" x2="36" y2="43" stroke="#38bdf8" stroke-width="2.5"/>
+                  <line x1="20" y1="51" x2="36" y2="51" stroke="#38bdf8" stroke-width="2.5"/>
+                  <text x="54" y="40" fill="#8ca3c4" font-size="10.5">Udc</text>
+                  <text x="170" y="40" text-anchor="end" fill="#e6eef9" font-size="11" class="mono" id="wUdc3">770.0 V</text>
+                  <text x="54" y="54" fill="#8ca3c4" font-size="10.5">Idc</text>
+                  <text x="170" y="54" text-anchor="end" fill="#38bdf8" font-size="11" class="mono" id="wIdc3">+0.0 A</text>
+                  <text x="54" y="68" fill="#8ca3c4" font-size="10.5">T_cap</text>
+                  <text x="170" y="68" text-anchor="end" fill="#cbd5e1" font-size="11" class="mono" id="wTmp3">22.5 ℃</text>
+                </g>
+
+                <!-- Switch Badges: QS (x=226), DC/DC (x=312), DC/AC (x=414), KM (x=522), QF (x=602), Branch Telemetry (x=662) -->
+                <!-- Row 1 components -->
+                <g class="mono" font-size="10.5">
+                  <!-- QS 1..3 -->
+                  <g id="wQs1" transform="translate(222,42)"><rect width="62" height="28" rx="5" fill="#0c2029" stroke="#10b981"/><text x="31" y="18" text-anchor="middle" fill="#34d399" font-weight="700">1QS 合</text></g>
+                  <g id="wQs2" transform="translate(222,129)"><rect width="62" height="28" rx="5" fill="#0c2029" stroke="#10b981"/><text x="31" y="18" text-anchor="middle" fill="#34d399" font-weight="700">2QS 合</text></g>
+                  <g id="wQs3" transform="translate(222,216)"><rect width="62" height="28" rx="5" fill="#0c2029" stroke="#10b981"/><text x="31" y="18" text-anchor="middle" fill="#34d399" font-weight="700">3QS 合</text></g>
+
+                  <!-- DC/DC & DC/AC Converters -->
+                  <g transform="translate(306,30)"><rect width="58" height="52" rx="6" fill="#0e1e36" stroke="#38bdf8" stroke-opacity="0.65"/><line x1="6" y1="46" x2="52" y2="6" stroke="#38bdf8" stroke-opacity="0.5"/><text x="12" y="18" fill="#7dd3fc" font-size="11">=</text><text x="41" y="44" fill="#7dd3fc" font-size="11">=</text></g>
+                  <g transform="translate(384,26)">
+                    <rect width="84" height="26" rx="4" fill="#0e1e36" stroke="#38bdf8" stroke-opacity="0.65"/><line x1="6" y1="22" x2="78" y2="4" stroke="#38bdf8" stroke-opacity="0.45"/><text x="11" y="16" fill="#7dd3fc" font-size="10">=</text><text x="68" y="20" fill="#34d399" font-size="12">~</text>
+                    <rect y="34" width="84" height="26" rx="4" fill="#0e1e36" stroke="#38bdf8" stroke-opacity="0.65"/><line x1="6" y1="56" x2="78" y2="38" stroke="#38bdf8" stroke-opacity="0.45"/><text x="11" y="50" fill="#7dd3fc" font-size="10">=</text><text x="68" y="54" fill="#34d399" font-size="12">~</text>
+                  </g>
+
+                  <g transform="translate(306,117)"><rect width="58" height="52" rx="6" fill="#0e1e36" stroke="#38bdf8" stroke-opacity="0.65"/><line x1="6" y1="46" x2="52" y2="6" stroke="#38bdf8" stroke-opacity="0.5"/><text x="12" y="18" fill="#7dd3fc" font-size="11">=</text><text x="41" y="44" fill="#7dd3fc" font-size="11">=</text></g>
+                  <g transform="translate(384,113)">
+                    <rect width="84" height="26" rx="4" fill="#0e1e36" stroke="#38bdf8" stroke-opacity="0.65"/><line x1="6" y1="22" x2="78" y2="4" stroke="#38bdf8" stroke-opacity="0.45"/><text x="11" y="16" fill="#7dd3fc" font-size="10">=</text><text x="68" y="20" fill="#34d399" font-size="12">~</text>
+                    <rect y="34" width="84" height="26" rx="4" fill="#0e1e36" stroke="#38bdf8" stroke-opacity="0.65"/><line x1="6" y1="56" x2="78" y2="38" stroke="#38bdf8" stroke-opacity="0.45"/><text x="11" y="50" fill="#7dd3fc" font-size="10">=</text><text x="68" y="54" fill="#34d399" font-size="12">~</text>
+                  </g>
+
+                  <g transform="translate(384,204)"><rect width="84" height="52" rx="6" fill="#0e1e36" stroke="#38bdf8" stroke-opacity="0.65"/><line x1="8" y1="46" x2="76" y2="6" stroke="#38bdf8" stroke-opacity="0.5"/><text x="14" y="18" fill="#7dd3fc" font-size="11">=</text><text x="64" y="44" fill="#34d399" font-size="13">~</text></g>
+
+                  <!-- KM 1..3 -->
+                  <g id="wKm1" transform="translate(496,42)"><rect width="62" height="28" rx="5" fill="#0c2029" stroke="#10b981"/><text x="31" y="18" text-anchor="middle" fill="#34d399" font-weight="700">1KM 合</text></g>
+                  <g id="wKm2" transform="translate(496,129)"><rect width="62" height="28" rx="5" fill="#0c2029" stroke="#10b981"/><text x="31" y="18" text-anchor="middle" fill="#34d399" font-weight="700">2KM 合</text></g>
+                  <g id="wKm3" transform="translate(496,216)"><rect width="62" height="28" rx="5" fill="#0c2029" stroke="#10b981"/><text x="31" y="18" text-anchor="middle" fill="#34d399" font-weight="700">3KM 合</text></g>
+
+                  <!-- QF 1..3 -->
+                  <g id="wQf1" transform="translate(576,42)"><rect width="62" height="28" rx="5" fill="#0c2029" stroke="#10b981"/><text x="31" y="18" text-anchor="middle" fill="#34d399" font-weight="700">1QF 合</text></g>
+                  <g id="wQf2" transform="translate(576,129)"><rect width="62" height="28" rx="5" fill="#0c2029" stroke="#10b981"/><text x="31" y="18" text-anchor="middle" fill="#34d399" font-weight="700">2QF 合</text></g>
+                  <g id="wQf3" transform="translate(576,216)"><rect width="62" height="28" rx="5" fill="#0c2029" stroke="#10b981"/><text x="31" y="18" text-anchor="middle" fill="#34d399" font-weight="700">3QF 合</text></g>
+
+                  <!-- Branch AC Telemetry Mini Cards -->
+                  <g transform="translate(652,26)">
+                    <rect width="108" height="60" rx="6" fill="#0b1526" stroke="#284266"/>
+                    <text x="8" y="18" fill="#8ca3c4" font-size="9.5">IA/IB/IC</text>
+                    <text x="100" y="18" text-anchor="end" fill="#e6eef9" font-size="10" id="wIac1">0.0 A</text>
+                    <text x="8" y="36" fill="#8ca3c4" font-size="9.5">P_br1</text>
+                    <text x="100" y="36" text-anchor="end" fill="#34d399" font-size="10" id="wPbr1">0.0 kW</text>
+                    <text x="8" y="52" fill="#8ca3c4" font-size="9.5">散热</text>
+                    <text x="100" y="52" text-anchor="end" fill="#93c5fd" font-size="10">25.2 ℃</text>
+                  </g>
+                  <g transform="translate(652,113)">
+                    <rect width="108" height="60" rx="6" fill="#0b1526" stroke="#284266"/>
+                    <text x="8" y="18" fill="#8ca3c4" font-size="9.5">IA/IB/IC</text>
+                    <text x="100" y="18" text-anchor="end" fill="#e6eef9" font-size="10" id="wIac2">0.0 A</text>
+                    <text x="8" y="36" fill="#8ca3c4" font-size="9.5">P_br2</text>
+                    <text x="100" y="36" text-anchor="end" fill="#34d399" font-size="10" id="wPbr2">0.0 kW</text>
+                    <text x="8" y="52" fill="#8ca3c4" font-size="9.5">散热</text>
+                    <text x="100" y="52" text-anchor="end" fill="#93c5fd" font-size="10">24.4 ℃</text>
+                  </g>
+                  <g transform="translate(652,200)">
+                    <rect width="108" height="60" rx="6" fill="#0b1526" stroke="#284266"/>
+                    <text x="8" y="18" fill="#8ca3c4" font-size="9.5">IA/IB/IC</text>
+                    <text x="100" y="18" text-anchor="end" fill="#e6eef9" font-size="10" id="wIac3">0.0 A</text>
+                    <text x="8" y="36" fill="#8ca3c4" font-size="9.5">P_cms</text>
+                    <text x="100" y="36" text-anchor="end" fill="#38bdf8" font-size="10" id="wPbr3">0.0 kW</text>
+                    <text x="8" y="52" fill="#8ca3c4" font-size="9.5">温升</text>
+                    <text x="100" y="52" text-anchor="end" fill="#93c5fd" font-size="10">22.5 ℃</text>
+                  </g>
+                </g>
+
+                <!-- Grid Side Monitoring Panel -->
+                <g transform="translate(804, 18)">
+                  <rect width="160" height="250" rx="8" fill="url(#cardGrad)" stroke="#ef4444" stroke-opacity="0.5"/>
+                  <rect width="160" height="28" rx="8" fill="rgba(239,68,68,0.16)"/>
+                  <text x="12" y="19" fill="#fca5a5" font-size="11.5" font-weight="700">电网侧并网监测</text>
+                  <g class="mono" font-size="10.5">
+                    <text x="12" y="49" fill="#8ca3c4">A相电压</text><text x="148" y="49" text-anchor="end" fill="#e6eef9" id="wUa">230.00 V</text>
+                    <text x="12" y="69" fill="#8ca3c4">B相电压</text><text x="148" y="69" text-anchor="end" fill="#e6eef9" id="wUb">229.60 V</text>
+                    <text x="12" y="89" fill="#8ca3c4">C相电压</text><text x="148" y="89" text-anchor="end" fill="#e6eef9" id="wUc">230.40 V</text>
+                    <text x="12" y="111" fill="#8ca3c4">电网频率</text><text x="148" y="111" text-anchor="end" fill="#38bdf8" font-weight="700" id="wFreq">50.000 Hz</text>
+                    <line x1="12" y1="122" x2="148" y2="122" stroke="rgba(148,179,219,0.15)"/>
+                    <text x="12" y="140" fill="#8ca3c4">A相电流</text><text x="148" y="140" text-anchor="end" fill="#e6eef9" id="wIa">0.0 A</text>
+                    <text x="12" y="160" fill="#8ca3c4">B相电流</text><text x="148" y="160" text-anchor="end" fill="#e6eef9" id="wIb">0.0 A</text>
+                    <text x="12" y="180" fill="#8ca3c4">C相电流</text><text x="148" y="180" text-anchor="end" fill="#e6eef9" id="wIc">0.0 A</text>
+                    <line x1="12" y1="191" x2="148" y2="191" stroke="rgba(148,179,219,0.15)"/>
+                    <text x="12" y="210" fill="#8ca3c4">总有功</text><text x="148" y="210" text-anchor="end" fill="#34d399" font-weight="700" id="wPtot">+0.00 kW</text>
+                    <text x="12" y="230" fill="#8ca3c4">总无功</text><text x="148" y="230" text-anchor="end" fill="#cbd5e1">0.00 kVar</text>
+                    <text x="12" y="245" fill="#f87171" font-size="9.5">状态</text><text x="148" y="245" text-anchor="end" fill="#34d399" font-weight="700" id="wState">待机</text>
+                  </g>
+                </g>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Dual Trend Chart -->
+          <div class="card">
+            <div class="card-hd">
+              <div style="display:flex;align-items:center;gap:14px">
+                <span class="card-title">实时运行趋势（100ms 采样 · 24s 窗口）</span>
+                <span class="mono" style="font-size:12px;color:#38bdf8" id="trendFreqNow">频率 50.000 Hz</span>
+                <span class="mono" style="font-size:12px;color:#34d399" id="trendPowerNow">功率 +0.00 kW</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px">
+                <span class="mono" style="font-size:11px;color:var(--muted)" id="trendHoverReadout">悬停曲线查看采样点</span>
+                <button class="btn btn-sm" id="btnTrendFollow" onclick="toggleTrendFollow()">⏸ 暂停跟随</button>
+              </div>
+            </div>
+            <div class="trend-wrap">
+              <canvas id="trendCanvas"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 2: PCS ==================== -->
+    <section class="page" id="page-1">
+      <div class="page-header">
+        <div class="page-title-group">
+          <span class="page-title" id="pcsPageTitle">PCS 储能变流器 · 串口只读监测 (04H)</span>
+          <span class="page-sub" id="pcsConnSummary">/dev/pts/0 · 通信正常 · 仅只读采集不下发指令</span>
+        </div>
+        <div class="page-actions">
+          <span class="mono" style="font-size:12px;color:var(--text-2)" id="pcsStatsTxt">成功 142 / 失败 0</span>
+          <div class="seg-group">
+            <button class="seg-btn active" id="pcsTabReal" onclick="setPcsView(true)">串口只读监测 · 04H</button>
+            <button class="seg-btn" id="pcsTabSim" onclick="setPcsView(false)">本地模拟与控制</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- PCS Real Read-only Monitor (66 Registers) -->
+      <div class="pcs-grid-real" id="pcsRealView">
+        <div class="card">
+          <div class="card-hd">
+            <span class="card-title">主控运行数据（表地址 1–10）</span>
+            <span class="tag tag-green mono">04H · 9600 8N1</span>
+          </div>
+          <div class="card-bd no-pad">
+            <table class="data-table">
+              <thead><tr><th class="center" style="width:64px">表地址</th><th>主控测量项</th><th class="num" style="width:110px">数值</th><th style="width:62px">单位</th></tr></thead>
+              <tbody id="pcsMainTbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-hd">
+            <span class="card-title amber">状态与故障字矩阵 · 点击十六进制值解析置位</span>
+            <button class="btn btn-sm btn-amber" onclick="togglePcsDemoFault()">⚡ 切换演示故障位</button>
+          </div>
+          <div class="card-bd" style="display:flex;flex-direction:column">
+            <div style="flex:1;overflow:auto">
+              <table class="data-table">
+                <thead><tr><th>寄存器</th><th class="center">主控</th><th class="center">ACDC1</th><th class="center">ACDC2</th><th class="center">ACDC3</th><th class="center">ACDC4</th></tr></thead>
+                <tbody id="pcsWordsTbody"></tbody>
+              </table>
+            </div>
+            <div class="bit-detail-box" id="pcsBitDetail">
+              <div style="color:var(--accent);font-weight:600" id="pcsBitDetailHead">表地址 19 · 主控 · 状态字4</div>
+              <div class="mono" style="color:var(--text-2)" id="pcsBitDetailBody">BIT3 工作反馈</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-hd">
+            <span class="card-title green">四个 ACDC 单元运行数据</span>
+            <span class="page-sub">直压取自 R11–R14，其余取自各单元连续区</span>
+          </div>
+          <div class="card-bd no-pad">
+            <table class="data-table">
+              <thead><tr><th>单元</th><th class="num">直压 (V)</th><th class="num">A相 (A)</th><th class="num">B相 (A)</th><th class="num">C相 (A)</th><th class="num">散热器 (℃)</th><th class="num">直流 (A)</th></tr></thead>
+              <tbody id="pcsModulesTbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-hd">
+            <span class="card-title red">当前活动故障 · 主控及全部单元</span>
+            <span class="tag tag-red" id="pcsFaultCountTag">2 条活动故障</span>
+          </div>
+          <div class="card-bd no-pad">
+            <table class="data-table">
+              <thead><tr><th>设备</th><th class="center" style="width:74px">表地址</th><th class="center" style="width:74px">位号</th><th>故障说明</th></tr></thead>
+              <tbody id="pcsActiveFaultsTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- PCS Simulated Control View -->
+      <div class="pcs-grid-sim" id="pcsSimView" style="display:none">
+        <div style="display:flex;flex-direction:column;gap:10px;min-height:0">
+          <div class="card" style="flex:1">
+            <div class="card-hd">
+              <span class="card-title">PCS 模拟测量数据</span>
+              <span class="tag tag-blue">本地仿真</span>
+            </div>
+            <div class="card-bd no-pad">
+              <table class="data-table">
+                <thead><tr><th>测量项</th><th class="num">数值</th><th style="width:60px">单位</th></tr></thead>
+                <tbody id="pcsSimTable"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hd">
+              <span class="card-title amber">模拟启停与手动功率控制</span>
+              <span class="tag tag-green" id="pcsSimRunTag">运行中</span>
+            </div>
+            <div class="card-bd" style="display:flex;flex-direction:column;gap:10px">
+              <div style="display:flex;align-items:center;gap:8px">
+                <label style="color:var(--text-2);white-space:nowrap">手动功率 (kW)</label>
+                <input type="number" class="ctrl-req" id="pcsManualInput" value="0" min="-100" max="100" step="5" style="flex:1" onchange="onManualSlider(this.value);setMode(1,'PCS')" />
+                <button class="btn btn-sm btn-primary ctrl-req" onclick="onManualSlider(document.getElementById('pcsManualInput').value);setMode(1,'PCS')">下发</button>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                <button class="btn btn-success ctrl-req" id="pcsToggleRunBtn" onclick="cmdRun(!core.run,'PCS')">启停切换</button>
+                <button class="btn btn-amber ctrl-req" onclick="cmdClearFault('PCS')">模拟故障复位</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-hd">
+            <span class="card-title red">PCS 模拟故障诊断矩阵（24 项）</span>
+            <span class="page-sub">联动通信故障注入与过/低频状态</span>
+          </div>
+          <div class="card-bd no-pad">
+            <table class="data-table">
+              <thead><tr><th>故障项 (组 1)</th><th class="center" style="width:86px">状态</th><th>故障项 (组 2)</th><th class="center" style="width:86px">状态</th></tr></thead>
+              <tbody id="pcsSimFaultTable"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 3: BMS ==================== -->
+    <section class="page" id="page-2">
+      <div class="page-header">
+        <div class="page-title-group">
+          <span class="page-title">BMS 电池管理系统</span>
+          <span class="page-sub" id="bmsSubtitle">模拟数据 · 协议尚未接入，可在系统配置中预设串口或关闭模拟显示</span>
+        </div>
+        <div class="page-actions">
+          <span class="tag tag-green" id="bmsStatusTag">仿真簇组正常</span>
+        </div>
+      </div>
+
+      <div id="bmsDisabledBanner" class="card" style="display:none;flex:1">
+        <div class="empty-state">
+          <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="1.6"><rect x="2" y="7" width="18" height="10" rx="2"/><line x1="22" y1="11" x2="22" y2="13"/><line x1="6" y1="11" x2="14" y2="11"/></svg>
+          <div style="font-size:15px;font-weight:600;color:var(--text)">BMS 模拟数据已关闭</div>
+          <div style="max-width:420px">当前尚未接入真实 BMS 通信协议。可在「系统配置 → 模拟数据」中重新开启「显示 BMS 模拟数据」。</div>
+          <button class="btn btn-primary" onclick="goPage(8);openSettingsSection('source')">前往系统配置</button>
+        </div>
+      </div>
+
+      <div id="bmsContent" style="display:flex;flex-direction:column;gap:10px;flex:1;min-height:0">
+        <div class="bms-top">
+          <div class="card gauge-card">
+            <svg width="68" height="68" viewBox="0 0 72 72">
+              <circle cx="36" cy="36" r="29" fill="none" stroke="rgba(148,179,219,0.16)" stroke-width="7"/>
+              <circle id="bmsSocRing" cx="36" cy="36" r="29" fill="none" stroke="#38bdf8" stroke-width="7" stroke-linecap="round" stroke-dasharray="182.2" stroke-dashoffset="91.1" transform="rotate(-90 36 36)"/>
+              <text x="36" y="40" text-anchor="middle" fill="#f8fbff" font-size="14" font-weight="700" class="mono" id="bmsSocRingTxt">50%</text>
+            </svg>
+            <div>
+              <div style="font-size:11.5px;color:var(--muted)">簇组荷电状态</div>
+              <div style="font-size:18px;font-weight:700" class="mono" id="bmsSocBig">50.0%</div>
+              <div style="font-size:11px;color:var(--green)" id="bmsRunStateTxt">状态：待机</div>
+            </div>
+          </div>
+
+          <div class="card gauge-card">
+            <svg width="68" height="68" viewBox="0 0 72 72">
+              <circle cx="36" cy="36" r="29" fill="none" stroke="rgba(148,179,219,0.16)" stroke-width="7"/>
+              <circle cx="36" cy="36" r="29" fill="none" stroke="#10b981" stroke-width="7" stroke-linecap="round" stroke-dasharray="182.2" stroke-dashoffset="3.6" transform="rotate(-90 36 36)"/>
+              <text x="36" y="40" text-anchor="middle" fill="#f8fbff" font-size="14" font-weight="700" class="mono">98%</text>
+            </svg>
+            <div>
+              <div style="font-size:11.5px;color:var(--muted)">电池健康度 (SOH)</div>
+              <div style="font-size:18px;font-weight:700" class="mono">98.0%</div>
+              <div style="font-size:11px;color:var(--text-2)">绝缘阻值 9999 KΩ</div>
+            </div>
+          </div>
+
+          <div class="card" style="padding:11px 14px;display:grid;grid-template-columns:repeat(4,1fr);gap:10px;align-items:center">
+            <div><div style="font-size:11px;color:var(--muted)">簇组总电压</div><div class="mono" style="font-size:18px;font-weight:700;color:#e6eef9" id="bmsVoltTop">700.0 V</div></div>
+            <div><div style="font-size:11px;color:var(--muted)">簇组总电流</div><div class="mono" style="font-size:18px;font-weight:700;color:#38bdf8" id="bmsCurrTop">0.00 A</div></div>
+            <div><div style="font-size:11px;color:var(--muted)">平均单体电压</div><div class="mono" style="font-size:18px;font-weight:700;color:#34d399" id="bmsCellVTop">3.500 V</div></div>
+            <div><div style="font-size:11px;color:var(--muted)">单体压差 / 温差</div><div class="mono" style="font-size:15px;font-weight:600;color:#cbd5e1">0.012V / 1.8℃</div></div>
+          </div>
+        </div>
+
+        <div class="bms-main">
+          <div class="card">
+            <div class="card-hd"><span class="card-title">簇组运行数据（12 项）</span></div>
+            <div class="card-bd no-pad">
+              <table class="data-table">
+                <thead><tr><th>参数名称</th><th class="num">实时数值</th><th style="width:58px">单位</th></tr></thead>
+                <tbody id="bmsDataTbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hd"><span class="card-title green">运行与保护状态</span></div>
+            <div class="card-bd"><div class="state-chip-grid" id="bmsStateGrid"></div></div>
+          </div>
+
+          <div class="card">
+            <div class="card-hd"><span class="card-title red">三级故障报警矩阵</span><span class="page-sub">一级 / 二级 / 三级</span></div>
+            <div class="card-bd no-pad">
+              <table class="data-table">
+                <thead><tr><th>故障保护项</th><th class="center">一级</th><th class="center">二级</th><th class="center">三级</th></tr></thead>
+                <tbody id="bmsFaultTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 4: CMS ==================== -->
+    <section class="page" id="page-3">
+      <div class="page-header">
+        <div class="page-title-group">
+          <span class="page-title">CMS 超级电容管理系统</span>
+          <span class="page-sub" id="cmsHeaderSub">Modbus RTU 03H · 0xA669 起 20 寄存器 · 数据源：模拟数据</span>
+        </div>
+        <div class="page-actions">
+          <span class="mono" style="font-size:12px;color:var(--text-2)" id="cmsStatsTop">采集: 成功 218 / 失败 0</span>
+          <button class="btn btn-sm btn-amber ctrl-req" onclick="toggleCmsDemoAlert()">⚡ 演示预警/报警位</button>
+          <button class="btn btn-sm btn-danger ctrl-req" id="btnCmsCollect" onclick="toggleCmsCollect()">■ 停止采集</button>
+        </div>
+      </div>
+
+      <div class="cms-kpi">
+        <div class="kpi-card" style="--kpi-accent:#10b981">
+          <div class="kpi-top"><span>CMS 运行状态 (0xA669)</span><span class="mono" style="color:var(--muted)" id="cmsFrameTs">22:58:40</span></div>
+          <div class="kpi-val-row"><span class="kpi-val" id="cmsRunState" style="font-size:21px;color:var(--green)">正常</span></div>
+          <div class="kpi-foot"><span id="cmsFaultCodeTxt" style="color:var(--green)">故障代码: 0 无故障</span></div>
+        </div>
+        <div class="kpi-card" style="--kpi-accent:#38bdf8">
+          <div class="kpi-top"><span>系统电量</span><span class="mono">0xA66B</span></div>
+          <div class="kpi-val-row"><span class="kpi-val mono" id="cmsKpiSoc">70</span><span class="kpi-unit">%</span></div>
+          <div class="kpi-foot"><span>超容模组荷电</span></div>
+        </div>
+        <div class="kpi-card" style="--kpi-accent:#60a5fa">
+          <div class="kpi-top"><span>系统电压 / 电流</span><span class="mono">0xA66C–6D</span></div>
+          <div class="kpi-val-row"><span class="kpi-val mono" id="cmsKpiVolt">770</span><span class="kpi-unit">V</span></div>
+          <div class="kpi-foot"><span class="mono" id="cmsKpiCurr">电流 0 A</span></div>
+        </div>
+        <div class="kpi-card" style="--kpi-accent:#f59e0b">
+          <div class="kpi-top"><span>最高温 / 温差</span><span class="mono">0xA66E–70</span></div>
+          <div class="kpi-val-row"><span class="kpi-val mono" id="cmsKpiTemp">26</span><span class="kpi-unit">℃</span></div>
+          <div class="kpi-foot"><span class="mono" id="cmsKpiTempDiff">温差 2 ℃</span></div>
+        </div>
+        <div class="kpi-card" style="--kpi-accent:#10b981">
+          <div class="kpi-top"><span>绝缘阻值</span><span class="mono">0xA67C</span></div>
+          <div class="kpi-val-row"><span class="kpi-val mono" id="cmsKpiIns">5000</span><span class="kpi-unit">kΩ</span></div>
+          <div class="kpi-foot"><span class="mono" id="cmsKpiDiffV">单体压差 14 mV</span></div>
+        </div>
+      </div>
+
+      <div class="cms-main">
+        <div class="card">
+          <div class="card-hd"><span class="card-title">保持寄存器 1–10 (0xA669 – 0xA672)</span></div>
+          <div class="card-bd no-pad">
+            <table class="data-table">
+              <thead><tr><th style="width:76px">地址</th><th>寄存器名称</th><th class="num">数值</th><th style="width:52px">单位</th></tr></thead>
+              <tbody id="cmsData1"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-hd"><span class="card-title">保持寄存器 11–20 (0xA673 – 0xA67C)</span></div>
+          <div class="card-bd no-pad">
+            <table class="data-table">
+              <thead><tr><th style="width:76px">地址</th><th>寄存器名称</th><th class="num">数值</th><th style="width:52px">单位</th></tr></thead>
+              <tbody id="cmsData2"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-hd"><span class="card-title amber">预警状态位 (0xA67A · BIT0–BIT15)</span><span class="mono" style="font-size:11.5px;color:var(--amber)" id="cmsWarnHex">0x0000</span></div>
+          <div class="card-bd"><div class="bit-grid-2col" id="cmsWarnGrid"></div></div>
+        </div>
+        <div class="card">
+          <div class="card-hd"><span class="card-title red">报警状态位 (0xA67B · BIT0–BIT15)</span><span class="mono" style="font-size:11.5px;color:var(--red)" id="cmsAlarmHex">0x0000</span></div>
+          <div class="card-bd"><div class="bit-grid-2col" id="cmsAlarmGrid"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 5: 液冷消防 ==================== -->
+    <section class="page" id="page-4">
+      <div class="page-header">
+        <div class="page-title-group">
+          <span class="page-title">液冷与消防安全监测</span>
+          <span class="page-sub">消防传感器状态、液冷机组运行参数与告警监测（本地仿真）</span>
+        </div>
+        <div class="page-actions">
+          <span class="tag tag-green">消防系统正常 · 无火情</span>
+          <span class="tag tag-blue mono" id="coolTempTag">出水 25.00 ℃ / 回水 25.00 ℃</span>
+        </div>
+      </div>
+
+      <div class="cool-grid">
+        <div class="card">
+          <div class="card-hd"><span class="card-title red">消防报警状态（11 项）</span></div>
+          <div class="card-bd no-pad">
+            <table class="data-table">
+              <thead><tr><th>消防监测点</th><th class="center" style="width:74px">状态</th></tr></thead>
+              <tbody id="coolFireTbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-hd"><span class="card-title">液冷运行数据（13 项）</span></div>
+          <div class="card-bd no-pad">
+            <table class="data-table">
+              <thead><tr><th>运行参数</th><th class="num">数值</th><th style="width:52px">单位</th></tr></thead>
+              <tbody id="coolRunTbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-hd"><span class="card-title green">液冷控制设定</span></div>
+          <div class="card-bd no-pad">
+            <table class="data-table">
+              <thead><tr><th>设定项</th><th class="num">当前值</th></tr></thead>
+              <tbody id="coolSetTbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-hd"><span class="card-title amber">液冷故障告警（16 项）</span></div>
+          <div class="card-bd no-pad">
+            <table class="data-table">
+              <thead><tr><th>告警名称</th><th class="center" style="width:68px">告警码</th></tr></thead>
+              <tbody id="coolAlarmTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 6: 通讯/IO状态 ==================== -->
+    <section class="page" id="page-5">
+      <div class="page-header">
+        <div class="page-title-group">
+          <span class="page-title">通讯状态与开关量 IO 监测</span>
+          <span class="page-sub">10 路设备通讯链路、8 路数字量输入 (DI)、8 路数字量输出 (DO)</span>
+        </div>
+        <div class="page-actions">
+          <div style="display:flex;align-items:center;gap:10px;padding:5px 12px;border-radius:8px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.32)">
+            <span style="font-size:12px;color:#fca5a5;font-weight:600">模拟通信故障注入</span>
+            <label class="switch danger"><input type="checkbox" class="ctrl-req" id="ioFaultSwitch" onchange="onCommFaultToggle(this.checked)" /><span class="switch-track"></span></label>
+          </div>
+        </div>
+      </div>
+
+      <div class="io-grid">
+        <div class="card">
+          <div class="card-hd"><span class="card-title">设备通讯链路（10 通道）</span><span class="page-sub">区分在线 / 模拟 / 停采 / 中断</span></div>
+          <div class="card-bd no-pad">
+            <table class="data-table">
+              <thead><tr><th>通讯通道</th><th>数据源 / 摘要</th><th class="center" style="width:88px">状态</th></tr></thead>
+              <tbody id="ioCommTbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-hd"><span class="card-title amber">数字量输入 DI（8 通道）</span><span class="page-sub">干接点遥信</span></div>
+          <div class="card-bd no-pad">
+            <table class="data-table">
+              <thead><tr><th style="width:52px">通道</th><th>DI 信号名称</th><th class="center" style="width:76px">状态</th></tr></thead>
+              <tbody id="ioDiTbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-hd"><span class="card-title green">数字量输出 DO（8 通道）</span><span class="page-sub">联锁联动输出</span></div>
+          <div class="card-bd no-pad">
+            <table class="data-table">
+              <thead><tr><th style="width:52px">通道</th><th>DO 信号名称</th><th class="center" style="width:76px">状态</th></tr></thead>
+              <tbody id="ioDoTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 7: 充放电策略 ==================== -->
+    <section class="page" id="page-6">
+      <div class="page-header">
+        <div class="page-title-group">
+          <span class="page-title">充放电控制策略与 24 小时计划</span>
+          <span class="page-sub" id="stHeaderHint">频率策略：f &gt; 50Hz 充电 | f &lt; 50Hz 放电 | 死区 ±0.050Hz</span>
+        </div>
+        <div class="page-actions">
+          <div class="seg-group">
+            <button class="seg-btn active ctrl-req" id="btnStratFreq" onclick="setStrategy(0)">根据频率充放电（频率响应）</button>
+            <button class="seg-btn ctrl-req" id="btnStratPlan" onclick="setStrategy(1)">计划充放电（24h 功率曲线）</button>
+          </div>
+          <span class="tag tag-blue" id="stCurrentTag">当前策略：频率响应</span>
+        </div>
+      </div>
+
+      <!-- 24h Schedule Card with Visual Bar Chart + Editable Table -->
+      <div class="card" style="flex:1.15;min-height:280px">
+        <div class="card-hd">
+          <span class="card-title">24 小时计划功率曲线 · 负值充电 / 正值放电（编辑立即用于仿真）</span>
+          <div style="display:flex;align-items:center;gap:8px">
+            <span style="font-size:11.5px;color:var(--muted)" id="stSelectedHourInfo">未选择时段</span>
+            <button class="btn btn-sm ctrl-req" id="btnSaveHour" disabled onclick="openStrategySaveModal(selectedPlanHour)">保存所选时段</button>
+          </div>
+        </div>
+        <div class="st-plan-visual" id="planBarChart"></div>
+        <div class="card-bd no-pad">
+          <div class="plan-grid-table" id="planGridTable"></div>
+        </div>
+      </div>
+
+      <!-- Bottom Split: SOC/Droop Params + Frequency Source & Console -->
+      <div class="st-bottom">
+        <div class="card">
+          <div class="card-hd">
+            <span class="card-title green">SOC 保护与 P-f 下垂参数</span>
+            <span class="page-sub">修改即时生效，保存后写入 SQLite</span>
+          </div>
+          <div class="card-bd" style="display:flex;flex-direction:column;justify-content:space-between;gap:10px">
+            <div class="param-grid">
+              <div class="field-group"><label>SOC 上限 (%)</label><input type="number" class="ctrl-req" id="inSocMax" value="95.0" min="50" max="100" step="1" onchange="onParamInput()" /></div>
+              <div class="field-group"><label>SOC 下限 (%)</label><input type="number" class="ctrl-req" id="inSocMin" value="10.0" min="0" max="50" step="1" onchange="onParamInput()" /></div>
+              <div class="field-group"><label>最大功率 (kW)</label><input type="number" class="ctrl-req" id="inPmax" value="100.0" min="10" max="500" step="5" onchange="onParamInput()" /></div>
+              <div class="field-group"><label>频率死区 (Hz)</label><input type="number" class="ctrl-req" id="inDead" value="0.050" min="0.005" max="0.5" step="0.005" onchange="onParamInput()" /></div>
+              <div class="field-group" style="grid-column:1 / -1"><label>P-f 下垂系数 (kW/Hz)</label><input type="number" class="ctrl-req" id="inDroop" value="250.0" min="10" max="2000" step="10" onchange="onParamInput()" /></div>
+            </div>
+            <div style="display:flex;gap:8px;justify-content:flex-end">
+              <button class="btn ctrl-req" onclick="document.getElementById('inSocMax').focus();coreLog('参数修改立即生效，保存后下次启动恢复','INFO','EMS')">参数修改</button>
+              <button class="btn btn-primary ctrl-req" id="btnSaveStrategy" onclick="openStrategySaveModal(null)">保存参数与计划</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-hd">
+            <span class="card-title amber">频率源、采样控制与实时运行事件</span>
+            <div style="display:flex;align-items:center;gap:12px">
+              <label class="switch" style="font-size:12px"><input type="checkbox" class="ctrl-req" id="chkSweep" checked onchange="onSweepToggle(this.checked)" /><span class="switch-track"></span>自动扫频演示</label>
+              <label class="switch" style="font-size:12px"><input type="checkbox" class="ctrl-req" id="chkCsv" onchange="onCsvToggle(this.checked)" /><span class="switch-track"></span>记录 CSV</label>
+            </div>
+          </div>
+          <div class="card-bd" style="display:flex;flex-direction:column;gap:9px">
+            <div style="display:flex;align-items:center;gap:12px">
+              <span style="font-size:12px;color:var(--text-2);white-space:nowrap" id="freqSourceLbl">模拟频率源 (Hz)</span>
+              <input type="range" class="ctrl-req" id="simFreqSlider" min="4900" max="5100" step="1" value="5000" oninput="onSimFreqSlider(this.value)" style="flex:1" />
+              <span class="mono" style="width:82px;text-align:right;font-weight:700;color:var(--accent)" id="simFreqVal">50.000 Hz</span>
+              <button class="btn btn-sm ctrl-req" onclick="clearEventConsole()">清空日志</button>
+            </div>
+            <div class="event-console" id="eventConsole"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 8: 日志管理 ==================== -->
+    <section class="page" id="page-7">
+      <div class="page-header">
+        <div class="page-title-group">
+          <span class="page-title">日志管理</span>
+          <span class="page-sub">操作审计与 SQLite 系统/告警日志查询、筛选与 CSV 导出</span>
+        </div>
+        <div class="page-actions">
+          <div class="seg-group">
+            <button class="seg-btn active" id="logTabOp" onclick="setLogTab('op')">操作日志</button>
+            <button class="seg-btn" id="logTabSys" onclick="setLogTab('sys')">系统与告警日志</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Operation Logs Panel -->
+      <div class="card" id="logOpPanel" style="flex:1">
+        <div class="filter-bar">
+          <select id="fOpUser" onchange="renderLogs()"><option value="">全部用户</option><option value="admin">admin</option><option value="operator">operator</option><option value="viewer">viewer</option></select>
+          <select id="fOpModule" onchange="renderLogs()"><option value="">全部模块</option><option value="总览">总览</option><option value="PCS">PCS</option><option value="CMS">CMS</option><option value="充放电策略">充放电策略</option><option value="通讯/IO">通讯/IO</option><option value="告警处理">告警处理</option><option value="系统配置">系统配置</option><option value="认证">认证</option></select>
+          <select id="fOpResult" onchange="renderLogs()"><option value="">全部结果</option><option value="成功">成功</option><option value="失败">失败</option><option value="拒绝">拒绝</option></select>
+          <input type="text" id="fOpKw" placeholder="搜索操作 / 对象 / 详情 / 用户名..." style="flex:1;min-width:200px" oninput="renderLogs()" />
+          <button class="btn btn-sm" onclick="resetLogFilter('op')">重置</button>
+          <button class="btn btn-sm btn-primary" onclick="exportLogsCsv('op')">导出 CSV</button>
+          <button class="btn btn-sm btn-danger admin-req" onclick="clearLogs('op')">清空操作日志</button>
+        </div>
+        <div class="card-bd no-pad">
+          <table class="data-table">
+            <thead><tr><th style="width:54px">ID</th><th style="width:150px">时间</th><th style="width:86px">用户名</th><th style="width:78px">角色</th><th style="width:94px">模块</th><th style="width:110px">操作</th><th style="width:115px">对象</th><th>详情</th><th class="center" style="width:68px">结果</th></tr></thead>
+            <tbody id="opLogTbody"></tbody>
+          </table>
+        </div>
+        <div class="log-pager">
+          <span id="opLogCount">共 0 条操作记录</span>
+          <span class="mono" style="color:var(--muted)" id="dbFootOp">SQLite: data/ems.db · WAL 模式 · 异步批量写入</span>
+        </div>
+      </div>
+
+      <!-- System Logs Panel -->
+      <div class="card" id="logSysPanel" style="flex:1;display:none">
+        <div class="filter-bar">
+          <select id="fSysLevel" onchange="renderLogs()"><option value="">全部级别</option><option value="INFO">INFO</option><option value="WARN">WARN</option><option value="ALARM">ALARM</option><option value="ERROR">ERROR</option></select>
+          <select id="fSysSource" onchange="renderLogs()"><option value="">全部来源</option><option value="EMS">EMS</option><option value="PCS">PCS</option><option value="CMS">CMS</option><option value="AUTH">AUTH</option><option value="SYSTEM">SYSTEM</option></select>
+          <input type="text" id="fSysKw" placeholder="搜索系统事件或告警内容..." style="flex:1;min-width:220px" oninput="renderLogs()" />
+          <button class="btn btn-sm" onclick="resetLogFilter('sys')">重置</button>
+          <button class="btn btn-sm btn-primary" onclick="exportLogsCsv('sys')">导出 CSV</button>
+          <button class="btn btn-sm btn-danger admin-req" onclick="clearLogs('sys')">清空系统日志</button>
+        </div>
+        <div class="card-bd no-pad">
+          <table class="data-table">
+            <thead><tr><th style="width:54px">ID</th><th style="width:154px">时间</th><th class="center" style="width:84px">级别</th><th style="width:86px">来源</th><th>系统 / 告警事件内容</th></tr></thead>
+            <tbody id="sysLogTbody"></tbody>
+          </table>
+        </div>
+        <div class="log-pager">
+          <span id="sysLogCount">共 0 条系统日志</span>
+          <span class="mono" style="color:var(--muted)">SQLite: data/ems.db · 按当前筛选条件导出全部匹配记录</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 9: 系统配置 ==================== -->
+    <section class="page" id="page-8">
+      <div class="page-header">
+        <div class="page-title-group">
+          <span class="page-title">系统配置</span>
+          <span class="page-sub">集中管理串口采集参数、系统账号权限、模拟数据源与界面主题</span>
+        </div>
+        <div class="page-actions">
+          <span id="settingsToastInline" class="tag tag-green" style="display:none"></span>
+        </div>
+      </div>
+
+      <div class="settings-shell">
+        <div class="card">
+          <div class="card-hd"><span class="card-title">配置分区</span></div>
+          <div class="settings-nav" style="flex:1">
+            <button class="snav-btn active" data-sec="serial" onclick="openSettingsSection('serial')">🔌 串口配置</button>
+            <button class="snav-btn" data-sec="account" onclick="openSettingsSection('account')">👤 用户管理</button>
+            <button class="snav-btn" data-sec="source" onclick="openSettingsSection('source')">🧪 模拟数据</button>
+            <button class="snav-btn" data-sec="theme" onclick="openSettingsSection('theme')">🎨 主题配置</button>
+            <div style="margin-top:auto;padding-top:10px;border-top:1px solid var(--border);text-align:center">
+              <div style="font-size:11px;color:var(--muted)">当前登录角色</div>
+              <div style="font-weight:700;color:var(--accent);margin-top:2px" id="settingsRoleLbl">系统管理员 (管理员)</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section: Serial Config -->
+        <div id="sec-serial" class="serial-layout">
+          <div style="display:flex;flex-direction:column;gap:10px;min-height:0">
+            <div class="card" style="flex:1">
+              <div class="card-hd">
+                <span class="card-title" id="serialFormTitle">CMS 通信参数</span>
+                <div class="seg-group">
+                  <button class="seg-btn active" id="stab-cms" onclick="selectSerialTab('cms')">CMS</button>
+                  <button class="seg-btn" id="stab-bms" onclick="selectSerialTab('bms')">BMS</button>
+                  <button class="seg-btn" id="stab-pcs" onclick="selectSerialTab('pcs')">PCS</button>
+                </div>
+              </div>
+              <div class="card-bd" style="display:flex;flex-direction:column;gap:14px">
+                <div class="serial-form-grid">
+                  <div class="field-group"><label>串口端口</label><input type="text" class="mono admin-req" id="serPort" value="/dev/ttyUSB0" /></div>
+                  <div class="field-group"><label>波特率 (bps)</label>
+                    <select class="mono admin-req" id="serBaud"><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option selected>115200</option><option>230400</option></select>
+                  </div>
+                  <div class="field-group"><label>串口格式</label><input type="text" class="mono" id="serFormat" value="8N1" disabled /></div>
+                  <div class="field-group"><label>响应超时 (s)</label><input type="number" class="admin-req" id="serTimeout" value="0.5" min="0.1" max="10" step="0.1" /></div>
+                  <div class="field-group"><label>轮询周期 (ms)</label><input type="number" class="admin-req" id="serInterval" value="500" min="100" max="60000" step="100" /></div>
+                  <div class="field-group"><label>协议参数</label><input type="text" class="mono" id="serProto" value="Modbus RTU / 从站 1 / 03H" disabled /></div>
+                </div>
+
+                <div id="serFlagsWrap" style="display:flex;flex-direction:column;gap:9px;padding:10px 12px;border-radius:8px;background:rgba(8,15,28,0.65);border:1px solid var(--border)">
+                  <label class="switch" id="serSimRow"><input type="checkbox" class="admin-req" id="serSimChk" checked onchange="onSerialSimChange()" /><span class="switch-track"></span><span>使用模拟数据源（无需真实 CMS，不占用串口）</span></label>
+                  <label class="switch" id="serColRow"><input type="checkbox" class="admin-req" id="serColChk" checked /><span class="switch-track"></span><span id="serColTxt">启用 CMS 通信采集</span></label>
+                  <div style="font-size:11.5px;color:var(--muted)" id="serHintTxt">测试连接只读一次，不保存参数。CMS 与 PCS 真实采集需使用不同串口。</div>
+                </div>
+
+                <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:auto">
+                  <button class="btn admin-req" onclick="resetSerialDefault()">恢复默认</button>
+                  <button class="btn admin-req" id="btnSerTest" onclick="testSerialConnection()">测试连接</button>
+                  <button class="btn btn-danger admin-req" id="btnSerDisc" onclick="disconnectSerial()">断开连接</button>
+                  <button class="btn btn-primary admin-req" id="btnSerSave" onclick="saveSerialConfig()">保存 CMS 配置</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-hd"><span class="card-title green">当前已生效设备配置</span></div>
+              <div class="card-bd" style="display:flex;flex-direction:column;gap:7px">
+                <div class="state-row"><span class="mono" style="font-weight:700;width:48px">CMS</span><span class="tag tag-green" id="sumCmsTag">模拟</span><span style="flex:1;margin-left:10px;color:var(--text-2)" id="sumCmsTxt">模拟数据 · 已启用采集</span></div>
+                <div class="state-row"><span class="mono" style="font-weight:700;width:48px">BMS</span><span class="tag tag-blue" id="sumBmsTag">模拟</span><span style="flex:1;margin-left:10px;color:var(--text-2)" id="sumBmsTxt">未配置 · 仅预设</span></div>
+                <div class="state-row"><span class="mono" style="font-weight:700;width:48px">PCS</span><span class="tag tag-green" id="sumPcsTag">在线</span><span style="flex:1;margin-left:10px;color:var(--text-2)" id="sumPcsTxt">/dev/pts/0 · 9600 bps · 已启用采集</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hd">
+              <span class="card-title">可用串口列表</span>
+              <button class="btn btn-sm" onclick="refreshSerialPorts()">↻ 刷新串口</button>
+            </div>
+            <div class="card-bd no-pad" style="display:flex;flex-direction:column">
+              <div style="padding:8px 12px;font-size:11.5px;color:var(--muted);border-bottom:1px solid var(--border)">点击下方任意串口行，自动填入当前选中的设备表单。</div>
+              <table class="data-table">
+                <thead><tr><th style="width:128px">端口路径</th><th>设备说明</th></tr></thead>
+                <tbody id="availPortsTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section: Account Management -->
+        <div id="sec-account" style="display:none;flex-direction:column;gap:12px">
+          <div class="card">
+            <div class="card-hd"><span class="card-title">当前登录账号</span></div>
+            <div class="card-bd" style="display:flex;align-items:center;justify-content:space-between;gap:16px">
+              <div style="display:flex;align-items:center;gap:14px">
+                <div class="user-avatar" style="width:44px;height:44px;font-size:18px" id="accBigAvatar">管</div>
+                <div>
+                  <div style="font-size:15px;font-weight:700" id="accBigName">系统管理员 (admin)</div>
+                  <div style="font-size:12px;color:var(--text-2);margin-top:2px" id="accBigDesc">角色：管理员 · 拥有全部控制、串口配置、日志清理与用户管理权限</div>
+                </div>
+              </div>
+              <div style="display:flex;gap:8px">
+                <button class="btn" onclick="showInfoToast('已打开修改密码窗口（原型演示：使用 PBKDF2-HMAC-SHA256 加盐存储）','INFO')">修改密码</button>
+                <button class="btn btn-primary" onclick="cycleRole()">快速切换体验角色</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="flex:1">
+            <div class="card-hd">
+              <span class="card-title green">系统账号列表（SQLite users 表）</span>
+              <button class="btn btn-sm btn-primary admin-req" onclick="showInfoToast('管理员可新增、编辑或重置用户密码','INFO')">+ 新增账号</button>
+            </div>
+            <div class="card-bd no-pad">
+              <table class="data-table">
+                <thead><tr><th>用户名</th><th>显示名</th><th>角色权限</th><th>权限说明</th><th class="center">状态</th><th class="center">操作</th></tr></thead>
+                <tbody>
+                  <tr><td class="mono">admin</td><td>系统管理员</td><td><span class="tag tag-blue">管理员</span></td><td>全部控制、串口配置与测试、用户管理、日志清理</td><td class="center"><span class="tag tag-green">启用</span></td><td class="center"><button class="btn btn-sm" onclick="switchRole('admin')">切到此账号</button></td></tr>
+                  <tr><td class="mono">operator</td><td>值班操作员</td><td><span class="tag tag-green">操作员</span></td><td>仿真控制与参数修改、CMS 采集启停、告警确认、CSV 采样</td><td class="center"><span class="tag tag-green">启用</span></td><td class="center"><button class="btn btn-sm" onclick="switchRole('operator')">切到此账号</button></td></tr>
+                  <tr><td class="mono">viewer</td><td>只读观察员</td><td><span class="tag tag-muted">观察员</span></td><td>只读监控、日志查询与导出（全部控制控件禁用）</td><td class="center"><span class="tag tag-green">启用</span></td><td class="center"><button class="btn btn-sm" onclick="switchRole('viewer')">切到此账号</button></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section: Simulation Sources -->
+        <div id="sec-source" style="display:none;flex-direction:column;gap:12px">
+          <div class="card">
+            <div class="card-hd"><span class="card-title">设备串口与模拟数据源联动</span><span class="page-sub">与串口配置共用表单，点击保存后应用</span></div>
+            <div class="card-bd" style="display:flex;flex-direction:column;gap:10px">
+              <div class="sw-row" style="padding:11px 14px">
+                <div><div class="sw-name">使用 CMS 模拟数据</div><div class="sw-sub" id="srcCmsDesc">当前使用模拟数据源，采集运行中</div></div>
+                <div style="display:flex;align-items:center;gap:12px">
+                  <label class="switch"><input type="checkbox" class="admin-req" id="srcCmsSim" checked /><span class="switch-track"></span></label>
+                  <button class="btn btn-sm btn-primary admin-req" onclick="applySourceCard('cms')">保存 CMS 配置</button>
+                </div>
+              </div>
+              <div class="sw-row" style="padding:11px 14px">
+                <div><div class="sw-name">使用 PCS 模拟数据</div><div class="sw-sub" id="srcPcsDesc">关闭模拟并保存后，PCS 页进入 04H 串口只读监测</div></div>
+                <div style="display:flex;align-items:center;gap:12px">
+                  <label class="switch"><input type="checkbox" class="admin-req" id="srcPcsSim" /><span class="switch-track"></span></label>
+                  <button class="btn btn-sm btn-primary admin-req" onclick="applySourceCard('pcs')">保存 PCS 配置</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hd"><span class="card-title green">本地仿真选项 · 切换后立即生效</span></div>
+            <div class="card-bd" style="display:flex;flex-direction:column;gap:10px">
+              <div class="sw-row" style="padding:11px 14px">
+                <div><div class="sw-name">显示 BMS 模拟数据</div><div class="sw-sub">关闭后 BMS 页暂停显示模拟读数，展示未接入提示。</div></div>
+                <label class="switch"><input type="checkbox" class="admin-req" id="srcBmsSim" checked onchange="onBmsSimToggle(this.checked)" /><span class="switch-track"></span></label>
+              </div>
+              <div class="sw-row" style="padding:11px 14px">
+                <div><div class="sw-name">启用模拟频率源</div><div class="sw-sub">关闭后使用 50.000 Hz 占位值，策略页暂停扫频与频率调节。</div></div>
+                <label class="switch"><input type="checkbox" class="ctrl-req" id="srcFreqSim" checked onchange="onFreqSimToggle(this.checked)" /><span class="switch-track"></span></label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section: Theme -->
+        <div id="sec-theme" style="display:none;flex-direction:column;gap:12px">
+          <div class="card">
+            <div class="card-hd"><span class="card-title">界面视觉主题配置</span><span class="page-sub">应用后立即切换并持久化至 SQLite</span></div>
+            <div class="card-bd">
+              <div class="theme-cards">
+                <div class="theme-card active" id="thCardDark" onclick="applyTheme('dark')">
+                  <div class="theme-swatch" style="background:linear-gradient(135deg,#060b14,#0f1a2c)">
+                    <span style="width:28px;height:10px;border-radius:3px;background:#38bdf8"></span>
+                    <span style="width:20px;height:10px;border-radius:3px;background:#10b981"></span>
+                    <span style="width:14px;height:10px;border-radius:3px;background:#f59e0b"></span>
+                  </div>
+                  <div style="font-weight:700;color:var(--text)">深蓝工业科技（推荐重构版）</div>
+                  <div style="font-size:11.5px;color:var(--muted);margin-top:3px">深邃黑蓝层级 + 科技青高亮 + 低视觉疲劳高对比</div>
+                </div>
+                <div class="theme-card" id="thCardLight" onclick="applyTheme('light')">
+                  <div class="theme-swatch" style="background:linear-gradient(135deg,#eef3f9,#ffffff)">
+                    <span style="width:28px;height:10px;border-radius:3px;background:#0284c7"></span>
+                    <span style="width:20px;height:10px;border-radius:3px;background:#10b981"></span>
+                    <span style="width:14px;height:10px;border-radius:3px;background:#f59e0b"></span>
+                  </div>
+                  <div style="font-weight:700;color:var(--text)">浅色明亮专业风</div>
+                  <div style="font-size:11.5px;color:var(--muted);margin-top:3px">明亮环境与强光现场巡检适用，高可读性</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== BOTTOM STATUS DOCK ==================== -->
+  <footer class="statusbar">
+    <div class="sb-ticker mono" id="sbTicker">
+      <span class="dot dot-green" id="sbTickerDot"></span>
+      <span id="sbTickerText">仿真 待机 | f=50.000Hz | P=0.00kW | SOC=50.0% | 系统上电：自动模式 / 频率响应</span>
+    </div>
+    <div class="sb-links">
+      <span class="sb-chip" id="sbPcs"><span class="dot dot-green"></span>PCS</span>
+      <span class="sb-chip" id="sbBms"><span class="dot dot-green"></span>BMS</span>
+      <span class="sb-chip" id="sbCms"><span class="dot dot-green"></span>CMS</span>
+      <span class="sb-chip" id="sbIo"><span class="dot dot-green"></span>IO</span>
+      <span class="sb-chip" id="sbCool"><span class="dot dot-green"></span>液冷</span>
+      <span class="sb-chip" id="sbFire"><span class="dot dot-green"></span>消防</span>
+    </div>
+    <div class="sb-clock mono" id="sbClock">2026-12-13 23:00:00</div>
+  </footer>
+</div>
+
+<!-- ==================== TOAST NOTIFICATION STACK ==================== -->
+<div class="toast-stack" id="toastStack"></div>
+
+<!-- ==================== ALARM CENTER MODAL ==================== -->
+<div class="modal-backdrop" id="alarmModal">
+  <div class="modal">
+    <div class="modal-hd">
+      <div style="display:flex;align-items:center;gap:10px">
+        <span style="font-size:15px;font-weight:700">告警与警告处理中心</span>
+        <span class="tag tag-green" id="alarmBannerTag">当前无未确认告警</span>
+      </div>
+      <button class="btn btn-sm" onclick="closeModal('alarmModal')">✕ 关闭</button>
+    </div>
+    <div class="modal-bd">
+      <div style="flex:1;min-height:240px;max-height:360px;overflow:auto;border:1px solid var(--border);border-radius:8px">
+        <table class="data-table">
+          <thead><tr><th style="width:46px">#</th><th style="width:142px">时间</th><th class="center" style="width:74px">级别</th><th style="width:70px">来源</th><th>告警 / 警告内容</th><th class="center" style="width:94px">处理状态</th></tr></thead>
+          <tbody id="alarmTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="modal-ft">
+      <label class="switch" style="font-size:12px"><input type="checkbox" id="chkAlarmToast" checked /><span class="switch-track"></span>新告警右下角弹窗通知</label>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-sm btn-primary ctrl-req" onclick="ackAllAlarms()">全部确认</button>
+        <button class="btn btn-sm btn-amber ctrl-req" onclick="cmdClearFault('告警处理')">模拟故障复位</button>
+        <button class="btn btn-sm" onclick="closeModal('alarmModal');goPage(7);setLogTab('sys')">查看历史日志</button>
+        <button class="btn btn-sm" onclick="clearHandledAlarms()">清除已处理</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== STRATEGY SAVE CONFIRMATION MODAL ==================== -->
+<div class="modal-backdrop" id="strategyModal">
+  <div class="modal sm">
+    <div class="modal-hd">
+      <span style="font-size:15px;font-weight:700" id="stratModalTitle">确认保存参数与计划</span>
+      <button class="btn btn-sm" onclick="closeModal('strategyModal')">✕</button>
+    </div>
+    <div class="modal-bd">
+      <div style="font-size:12.5px;color:var(--text-2)" id="stratModalPrompt">请核对以下修改项，确认后写入 SQLite 的 strategy.parameters：</div>
+      <div style="max-height:240px;overflow:auto;border:1px solid var(--border);border-radius:8px">
+        <table class="data-table">
+          <thead><tr><th>参数 / 计划时段</th><th class="num">原值</th><th class="num">新值</th></tr></thead>
+          <tbody id="stratDiffTbody"></tbody>
+        </table>
+      </div>
+      <div style="font-size:11.5px;color:var(--muted)">修改已在本次运行中生效。保存后下次启动会自动恢复，取消不会撤销当前修改。</div>
+    </div>
+    <div class="modal-ft">
+      <span></span>
+      <div style="display:flex;gap:8px">
+        <button class="btn" onclick="closeModal('strategyModal')">取消</button>
+        <button class="btn btn-primary" onclick="confirmStrategySave()">确认保存</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ==================== Domain Constants ==================== */
+  const STATE_NAME = { 0: '停机', 1: '待机', 2: '充电', 3: '放电', 4: '故障' };
+  const MODE_NAME  = { 0: '自动', 1: '手动' };
+  const STRAT_NAME = { 0: '频率响应', 1: '计划充放电' };
+
+  const ALARM_OVER_FREQ  = 0x01;
+  const ALARM_UNDER_FREQ = 0x02;
+  const ALARM_SOC_HIGH   = 0x04;
+  const ALARM_SOC_LOW    = 0x08;
+  const ALARM_COMM_FAULT = 0x10;
+  const ALARM_PWR_LIMIT  = 0x20;
+
+  const ROLES = {
+    admin:    { username: 'admin',    display: '系统管理员', label: '管理员', avatar: '管', canCtrl: true,  isAdmin: true,  desc: '全部操作、串口配置、用户管理与日志清理权限' },
+    operator: { username: 'operator', display: '值班操作员', label: '操作员', avatar: '操', canCtrl: true,  isAdmin: false, desc: '仿真控制与参数修改、CMS 启停、告警确认、CSV 记录' },
+    viewer:   { username: 'viewer',   display: '只读观察员', label: '观察员', avatar: '观', canCtrl: false, isAdmin: false, desc: '只读监控、日志查询与导出（控制控件禁用）' },
+  };
+
+  const CMS_POINTS = [
+    ['0xA669', '系统运行状态', ''], ['0xA66A', '系统故障代码', ''], ['0xA66B', '系统电量', '%'],
+    ['0xA66C', '系统电压', 'V'], ['0xA66D', '系统电流', 'A'], ['0xA66E', '系统最高温度', '℃'],
+    ['0xA66F', '系统最低温度', '℃'], ['0xA670', '系统温差', '℃'], ['0xA671', '最高单体电压', 'mV'],
+    ['0xA672', '最低单体电压', 'mV'], ['0xA673', '系统压差', 'mV'], ['0xA674', '充电限制电压', 'V'],
+    ['0xA675', '放电限制电压', 'V'], ['0xA676', '充电最大允许电流', 'A'], ['0xA677', '放电最大允许电流', 'A'],
+    ['0xA678', '充电最大允许功率', 'kW'], ['0xA679', '放电最大允许功率', 'kW'], ['0xA67A', '预警状态', ''],
+    ['0xA67B', '报警状态', ''], ['0xA67C', '绝缘阻值', 'kΩ'],
+  ];
+  const CMS_WARN_BITS = [
+    '电容系统过压预警','电容系统欠压预警','电容系统过流预警','电容单体过压预警',
+    '电容单体欠压预警','电容单体压差预警','电容系统绝缘预警','空调故障',
+    '烟雾预警','电容系统过温预警','电容系统温度传感器故障','放电接触器异常',
+    '预留','预留','预留','预留',
+  ];
+  const CMS_ALARM_BITS = [
+    '电容系统过压报警','电容系统欠压报警','电容系统过流报警','电容单体过压报警',
+    '电容单体欠压报警','电容单体压差报警','电容系统绝缘报警','电容系统过温报警',
+    '烟雾报警','隔离开关断开','主熔断器断开','急停开关使能',
+    '预留','预留','预留','预留',
+  ];
+
+  const PCS_SIM_F1 = ['EPO故障','IGBT OCP故障','母线硬件过压故障','功率模块逐波限流故障','平衡模块逐波限流故障','24V电源故障','风扇故障','外部输入干接点3故障','电感过温故障标志','功率模块过温故障','平衡模块过温故障','15V电源故障'];
+  const PCS_SIM_F2 = ['系统火警故障','外部输入干接点1故障','外部输入干接点2故障','环境温度过高故障','干接点过温故障','STS通信故障','BMS通信故障','从机CAN通信故障','EMS通信故障','预留','电网频率异常','直流母线欠压'];
+
+  const PCS_WORD_BITS = [
+    { 2: '禁止输出', 6: '硬件过流', 7: '硬件过压' },
+    { 0: '驱动过流1', 1: '驱动过流2', 2: '驱动过流3', 3: '驱动过流4' },
+    { 0: 'IGBT过热', 7: '光纤RX错误', 8: '光纤RX超时', 9: '校验错误' },
+    { 0: '清WDT反馈', 1: '清故障反馈', 2: '脉冲封锁反馈', 3: '工作反馈', 4: '投预充电', 5: '投主开关', 7: '从模式', 8: 'WDT超时', 10: 'DC工作', 11: '低压制动', 15: 'FPGA重故障' },
+    { 0: 'FPGA故障标志', 1: 'FPGA通信超时', 2: 'FPGA通信错误', 3: '数据错误', 4: '系统电压过压', 5: '系统电压欠压', 6: '三相电压不平衡', 7: '输出速断', 8: '输出过流', 9: '直流过压', 10: '温度过高', 11: '系统掉电', 12: '合预充电电阻故障', 13: '合主接触器故障', 14: '分预充电电阻故障', 15: '分主接触器故障' },
+    { 0: '瞬时过流保护', 1: '光纤通信超时判断', 2: '频率错误报警', 3: '单元间光纤通信错误报警', 4: '直压不均衡保护', 5: '输入直压欠压', 6: '输入直压欠压', 7: '输出直流电流过流', 8: '交流瞬时过压', 9: '硬件保护', 10: '输出直压保护', 15: '调试超时错误' },
+  ];
+  const PCS_STATUS_STARTS = [16, 28, 39, 50, 61];
+  const PCS_DEV_NAMES = ['主控', 'ACDC1', 'ACDC2', 'ACDC3', 'ACDC4'];
+
+  const BMS_STATES = ['初始状态','充电','放电','放完','维护','禁充','禁放','充放禁止','故障'];
+  const BMS_FAULTS = ['电压欠压','电压过压','充电电流','放电电流','单体欠压','单体过压','单体欠温','单体过温','SOC低','SOH低','单体压差','单体温差'];
+
+  const COOL_FIRE = ['VOC预警','H2预警','烟感预警','火情已故障','灭火装置启动','传感器1故障','温度传感器2异常','VOC传感器异常','CO传感器异常','H2传感器异常','硬件故障'];
+  const COOL_RUN  = [
+    ['制冷点','℃'],['加热点','℃'],['制冷回差','℃'],['加热回差','℃'],['水泵档位适配','档'],
+    ['出水温度','℃'],['回水温度','℃'],['环境温度','℃'],['回水压力','bar'],['出水压力','bar'],
+    ['压缩机运行转速','rpm'],['水泵运行状态',''],['压缩机停机状态',''],
+  ];
+  const COOL_SET = [['系统开关机','on'],['运行模式','自动制冷'],['控制温度适配','出水温度'],['制冷点','25.0 ℃'],['加热点','2.0 ℃']];
+  const COOL_ALARMS = ['出水高温','出水低温','出水温度传感器故障','回水温度传感器故障','出水回水压差低','压缩机通信异常','系统高压设定','系统低压设定','排气过热度设定','压缩机过载启动设定','压缩机启动频率设定','压缩机蒸发压力设定','压缩机冷凝压力设定','环境温度传感器异常','压缩机启动频率','缺相逆相故障'];
+
+  const IO_COMM = ['PCS通讯状态','BMS通讯状态','液冷通讯状态','DIO通讯状态','消防通讯状态','除湿机通讯状态','水浸通讯状态','烟感通讯状态','电网电表通讯状态','CMS通讯状态'];
+  const IO_DI = ['急停信号','电网侧开关合闸','浪涌故障信号','灭火装置1启动','灭火装置2启动','灭火装置3启动','灭火装置4启动','灭火装置5启动'];
+  const IO_DO = ['电网侧断路器分励','电网侧运行指示','电网侧故障指示','备用','备用','备用','备用','备用'];
+
+  /* ==================== Live State ==================== */
+  let currentUser = ROLES.admin;
+  let currentPage = 0;
+
+  const core = {
+    nominal_hz: 50.0,
+    deadband_hz: 0.05,
+    droop_k: 250.0,
+    p_max_kw: 100.0,
+    ramp_kw_per_sec: 50.0,
+    soc_max_pct: 95.0,
+    soc_min_pct: 10.0,
+    cap_kwh: 200.0,
+    eff_chg: 0.95,
+    eff_dis: 0.95,
+    filt_alpha: 0.30,
+    confirm_cycles: 3,
+
+    run: true,
+    mode: 0,      // 0 auto, 1 manual
+    strategy: 0,  // 0 freq, 1 plan
+    manual_set_kw: 0.0,
+    source_sim: true,
+    sim_hz: 50.0,
+    auto_sweep: true,
+    comm_fault: false,
+    csv_recording: false,
+    switches: { km: true, qf: true, qs: true },
+
+    plan_kw: [-50,-50,-50,-50,-50,-50,-50,-50, 0,0,20,30,40,40,30,20, 20,40,60,60,50,30,0,-20],
+
+    freq_hz: 50.0,
+    power_kw: 0.0,
+    target_kw: 0.0,
+    soc_pct: 50.0,
+    state: 1,
+    alarm: 0,
+    prev_alarm: 0,
+    tick: 0,
+    runtime_sec: 0,
+    dev_count: 0,
+    dev_dir: 0,
+    events: [],
+  };
+  window.core = core;
+
+  let savedStrategy = {
+    soc_max_pct: 95.0, soc_min_pct: 10.0, p_max_kw: 100.0, deadband_hz: 0.05, droop_k: 250.0,
+    plan_kw: [...core.plan_kw],
+  };
+  window.selectedPlanHour = null;
+  let pendingSaveHour = null;
+
+  // Device & Serial Config State
+  const devCfg = {
+    cms: { port: '/dev/ttyUSB0', baud: 115200, timeout: 0.5, interval: 500, simulate: true, collecting: true, ok: 218, fail: 0, demoAlert: false },
+    bms: { port: '', baud: 9600, timeout: 0.5, interval: 1000, simulate: true },
+    pcs: { port: '/dev/pts/0', baud: 9600, timeout: 0.5, interval: 500, collecting: true, ok: 142, fail: 0, demoFault: true },
+  };
+  let activeSerialTab = 'cms';
+  let pcsSelectedWord = { row: 4, col: 1 }; // 主控 状态字4
+
+  // Trend History (240 points = 24s)
+  const MAX_POINTS = 240;
+  const trendBuf = [];
+  let trendFollow = true;
+  let trendHoverIdx = -1;
+
+  // Logs & Alarms
+  let opLogs = [];
+  let sysLogs = [];
+  let alarms = [];
+  let opSeq = 1, sysSeq = 1, alarmSeq = 1;
+
+  /* ==================== Helpers ==================== */
+  const $ = id => document.getElementById(id);
+  function nowStr(full = true) {
+    const d = new Date();
+    const p = n => String(n).padStart(2, '0');
+    const t = `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+    return full ? `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${t}` : t;
+  }
+  function fmtNum(v, dec = 2) { return Number(v).toFixed(dec); }
+  function fmtPlan(v) { return String(Number(v)); }
+
+  function logOp(module, action, target, detail, result = '成功') {
+    opLogs.unshift({
+      id: opSeq++, ts: nowStr(true), user: currentUser.username, role: currentUser.label,
+      module, action, target, detail, result,
+    });
+    if (opLogs.length > 500) opLogs.pop();
+    if (currentPage === 7) renderLogs();
+  }
+
+  function coreLog(msg, level = 'INFO', source = 'EMS') {
+    const tsFull = nowStr(true);
+    const tsShort = tsFull.slice(11);
+    const prefix = level !== 'INFO' ? `[${level}] ` : '';
+    core.events.push(`[${tsShort}] ${prefix}${msg}`);
+    if (core.events.length > 200) core.events.shift();
+
+    sysLogs.unshift({ id: sysSeq++, ts: tsFull, level, source, msg });
+    if (sysLogs.length > 600) sysLogs.pop();
+
+    // Update strategy event console
+    const box = $('eventConsole');
+    if (box) {
+      const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 20;
+      box.textContent = core.events.slice(-60).join('\n');
+      if (atBottom) box.scrollTop = box.scrollHeight;
+    }
+
+    if (level === 'ALARM' || level === 'WARN' || level === 'ERROR') {
+      pushAlarm(level, source, msg);
+    }
+    if (currentPage === 7) renderLogs();
+  }
+  window.coreLog = coreLog;
+
+  function requireControl(module, action, target = '') {
+    if (currentUser.canCtrl) return true;
+    logOp(module, action, target, '只读角色无权执行控制操作', '拒绝');
+    coreLog(`权限拒绝：${action}（当前账号为只读权限）`, 'WARN', 'AUTH');
+    return false;
+  }
+
+  function requireAdmin(action, target = '') {
+    if (currentUser.isAdmin) return true;
+    logOp('系统配置', action, target, '仅管理员可更改或测试串口配置', '拒绝');
+    showSettingsInline('仅管理员可修改或测试串口配置', 'red');
+    return false;
+  }
+
+  /* ==================== Alarm Center & Toast ==================== */
+  function pushAlarm(level, source, message) {
+    const key = `${source}:${message.split('（')[0]}`;
+    const existing = alarms.find(a => a.key === key && !a.cleared);
+    if (existing) {
+      existing.ts = nowStr(true);
+      existing.message = message;
+      existing.acked = false;
+    } else {
+      alarms.unshift({ seq: alarmSeq++, ts: nowStr(true), level, source, message, key, acked: false, cleared: false });
+      if (alarms.length > 200) alarms.pop();
+    }
+    updateAlarmUI();
+    if ($('chkAlarmToast').checked) {
+      showToastCard(level, source, message);
+    }
+  }
+
+  function markAlarmCleared(keyPrefix) {
+    let changed = false;
+    alarms.forEach(a => {
+      if (!a.cleared && a.key.startsWith(keyPrefix)) { a.cleared = true; changed = true; }
+    });
+    if (changed) {
+      updateAlarmUI();
+      if ($('chkAlarmToast').checked) showToastCard('RECOVERED', 'EMS', `告警已恢复：${keyPrefix.split('：')[1] || keyPrefix}`);
+    }
+  }
+
+  function showToastCard(level, source, message) {
+    const stack = $('toastStack');
+    while (stack.children.length >= 5) stack.removeChild(stack.firstChild);
+    const card = document.createElement('div');
+    card.className = `toast-card ${level}`;
+    const lbl = level === 'RECOVERED' ? '已恢复' : (level === 'WARN' ? '警告' : (level === 'INFO' ? '提示' : '严重告警'));
+    const tagCls = level === 'RECOVERED' ? 'tag-green' : (level === 'WARN' ? 'tag-amber' : (level === 'INFO' ? 'tag-blue' : 'tag-red'));
+    card.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+        <div style="display:flex;align-items:center;gap:6px"><span class="tag ${tagCls}">${lbl}</span><span class="mono" style="font-size:11px;color:var(--text-2)">${source}</span></div>
+        <span class="mono" style="font-size:10.5px;color:var(--muted)">${nowStr(false)}</span>
+      </div>
+      <div style="font-size:12.5px;color:var(--text);line-height:1.4">${message}</div>
+    `;
+    let timer = setTimeout(() => card.remove(), 8000);
+    card.addEventListener('mouseenter', () => clearTimeout(timer));
+    card.addEventListener('mouseleave', () => { timer = setTimeout(() => card.remove(), 3000); });
+    card.addEventListener('click', () => { card.remove(); if (level !== 'INFO') openModal('alarmModal'); });
+    stack.appendChild(card);
+  }
+  window.showInfoToast = (msg, lvl = 'INFO') => showToastCard(lvl, 'SYSTEM', msg);
+
+  function updateAlarmUI() {
+    const unacked = alarms.filter(a => !a.acked);
+    const hasCrit = unacked.some(a => a.level === 'ALARM' || a.level === 'ERROR');
+    const btn = $('topAlarmBtn');
+    const dot = $('topAlarmDot');
+    const txt = $('topAlarmText');
+
+    btn.classList.remove('alarm-ok', 'alarm-warn', 'alarm-crit');
+    if (unacked.length === 0) {
+      btn.classList.add('alarm-ok');
+      dot.className = 'dot dot-green';
+      txt.textContent = '告警中心: 0';
+      $('alarmBannerTag').className = 'tag tag-green';
+      $('alarmBannerTag').textContent = '当前无未确认告警';
+    } else if (hasCrit) {
+      btn.classList.add('alarm-crit');
+      dot.className = 'dot dot-red';
+      txt.textContent = `未确认告警: ${unacked.length}`;
+      $('alarmBannerTag').className = 'tag tag-red';
+      $('alarmBannerTag').textContent = `存在 ${unacked.length} 条未确认告警`;
+    } else {
+      btn.classList.add('alarm-warn');
+      dot.className = 'dot dot-amber';
+      txt.textContent = `未确认警告: ${unacked.length}`;
+      $('alarmBannerTag').className = 'tag tag-amber';
+      $('alarmBannerTag').textContent = `存在 ${unacked.length} 条未确认警告`;
+    }
+
+    const tbody = $('alarmTableBody');
+    if (!alarms.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="center" style="padding:26px;color:var(--muted)">暂无告警记录</td></tr>';
+      return;
+    }
+    tbody.innerHTML = alarms.map(a => {
+      const lvlTag = a.level === 'WARN' ? '<span class="tag tag-amber">WARN</span>' : '<span class="tag tag-red">ALARM</span>';
+      const stTag = a.cleared && a.acked ? '<span class="tag tag-green">已恢复/确认</span>'
+        : a.cleared ? '<span class="tag tag-blue">已恢复</span>'
+        : a.acked ? '<span class="tag tag-muted">已确认</span>'
+        : '<span class="tag tag-red">未确认</span>';
+      return `<tr><td class="mono">${a.seq}</td><td class="mono">${a.ts}</td><td class="center">${lvlTag}</td><td class="mono">${a.source}</td><td>${a.message}</td><td class="center">${stTag}</td></tr>`;
+    }).join('');
+  }
+
+  window.ackAllAlarms = () => {
+    if (!requireControl('告警处理', '全部确认', '告警中心')) return;
+    const list = alarms.filter(a => !a.acked);
+    list.forEach(a => a.acked = true);
+    updateAlarmUI();
+    if (list.length) {
+      logOp('告警处理', '确认告警', `${list.length} 条`, list.slice(0,3).map(x=>`[${x.source}]${x.message}`).join('；'));
+      coreLog(`操作员已确认 ${list.length} 条告警/警告`, 'INFO', 'EMS');
+    }
+  };
+  window.clearHandledAlarms = () => {
+    alarms = alarms.filter(a => !a.acked || !a.cleared);
+    updateAlarmUI();
+  };
+
+  /* ==================== Navigation, Modals & Permissions ==================== */
+  window.goPage = idx => {
+    currentPage = idx;
+    document.querySelectorAll('.page').forEach((p, i) => p.classList.toggle('active', i === idx));
+    document.querySelectorAll('#navTabs .nav-btn').forEach((b, i) => b.classList.toggle('active', i === idx));
+    if (idx === 0) resizeTrendCanvas();
+    if (idx === 6) renderPlanSchedule();
+    if (idx === 7) renderLogs();
+    if (idx === 8) updateSettingsSummary();
+  };
+  document.querySelectorAll('#navTabs .nav-btn').forEach(btn => {
+    btn.addEventListener('click', () => goPage(Number(btn.dataset.page)));
+  });
+
+  window.openModal = id => { $(id).classList.add('open'); if (id === 'alarmModal') updateAlarmUI(); };
+  window.closeModal = id => $(id).classList.remove('open');
+  $('topAlarmBtn').addEventListener('click', () => openModal('alarmModal'));
+  document.querySelectorAll('.modal-backdrop').forEach(m => {
+    m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); });
+  });
+
+  // User Dropdown
+  $('userBtn').addEventListener('click', e => { e.stopPropagation(); $('userDropdown').classList.toggle('open'); });
+  window.closeDropdown = () => $('userDropdown').classList.remove('open');
+  document.addEventListener('click', closeDropdown);
+
+  window.switchRole = key => {
+    const prev = currentUser;
+    currentUser = ROLES[key];
+    closeDropdown();
+    $('userAvatar').textContent = currentUser.avatar;
+    $('userDisplayName').textContent = currentUser.display;
+    $('userRoleChip').textContent = currentUser.label;
+    $('userRoleChip').className = 'role-chip' + (currentUser.canCtrl ? '' : ' readonly');
+    $('ddAccount').textContent = `账号：${currentUser.username}`;
+    $('ddRoleDesc').textContent = currentUser.desc;
+    $('settingsRoleLbl').textContent = `${currentUser.display} (${currentUser.label})`;
+    $('accBigAvatar').textContent = currentUser.avatar;
+    $('accBigName').textContent = `${currentUser.display} (${currentUser.username})`;
+    $('accBigDesc').textContent = `角色：${currentUser.label} · ${currentUser.desc}`;
+
+    document.querySelectorAll('.ctrl-req').forEach(el => { el.disabled = !currentUser.canCtrl; });
+    document.querySelectorAll('.admin-req').forEach(el => { el.disabled = !currentUser.isAdmin; });
+    $('ctrlLockTag').textContent = currentUser.canCtrl ? '可控制' : '只读锁定';
+    $('ctrlLockTag').className = currentUser.canCtrl ? 'tag tag-green' : 'tag tag-muted';
+    renderPlanSchedule();
+    logOp('认证', '切换用户', currentUser.username, `${prev.display} -> ${currentUser.display}（${currentUser.label}）`);
+    coreLog(`当前操作员切换为：${currentUser.display}（${currentUser.username} / ${currentUser.label}）`, 'INFO', 'AUTH');
+  };
+  window.cycleRole = () => {
+    const keys = ['admin', 'operator', 'viewer'];
+    const idx = keys.indexOf(currentUser.username);
+    switchRole(keys[(idx + 1) % keys.length]);
+  };
+  window.toggleFullscreen = () => {
+    closeDropdown();
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+    else document.exitFullscreen?.();
+  };
+
+  // Keyboard shortcuts Ctrl+1..9 & F11
+  document.addEventListener('keydown', e => {
+    if (e.ctrlKey && e.key >= '1' && e.key <= '9') {
+      e.preventDefault();
+      goPage(Number(e.key) - 1);
+    } else if (e.key === 'F11') {
+      e.preventDefault();
+      toggleFullscreen();
+    } else if (e.key === 'Escape') {
+      closeModal('alarmModal');
+      closeModal('strategyModal');
+      closeDropdown();
+    }
+  });
+
+  /* ==================== Core Simulation Commands ==================== */
+  window.cmdRun = (val, mod = '总览') => {
+    const act = val ? '启动系统' : '停机系统';
+    if (!requireControl(mod, act, 'EMS主控')) return;
+    const prev = core.run ? '运行' : '停机';
+    core.run = val;
+    coreLog(val ? '系统启动' : '系统停机，功率回零', 'INFO', 'EMS');
+    logOp(mod, act, 'EMS主控', `状态：${prev} -> ${val ? '运行' : '停机'}`);
+  };
+
+  window.cmdResetSoc = () => {
+    if (!requireControl('总览', '复位SOC', '电池组')) return;
+    const old = core.soc_pct;
+    core.soc_pct = 50.0;
+    coreLog('SOC 已复位至 50%', 'INFO', 'EMS');
+    logOp('总览', '复位SOC', '电池组', `SOC：${old.toFixed(1)}% -> 50.0%`);
+  };
+
+  window.cmdClearFault = (mod = 'PCS') => {
+    if (!requireControl(mod, '故障复位', 'PCS/通信故障')) return;
+    const had = core.comm_fault;
+    core.comm_fault = false;
+    $('ioFaultSwitch').checked = false;
+    if (had) markAlarmCleared('EMS:触发告警：通信故障');
+    coreLog('已复位 EMS 模拟通信故障', 'INFO', 'EMS');
+    logOp(mod, '故障复位', '系统故障', had ? '清除模拟通信故障注入' : '无激活故障，执行复位');
+  };
+
+  window.setMode = (m, mod = '总览') => {
+    if (!requireControl(mod, '切换控制模式', MODE_NAME[m])) return;
+    const prev = core.mode;
+    core.mode = m;
+    $('segAuto').classList.toggle('active', m === 0);
+    $('segManual').classList.toggle('active', m === 1);
+    if (prev !== m) {
+      coreLog(`切换至${MODE_NAME[m]}模式`, 'INFO', 'EMS');
+      logOp(mod, '切换控制模式', '控制模式', `${MODE_NAME[prev]} -> ${MODE_NAME[m]}`);
+    }
+  };
+
+  window.onManualSlider = val => {
+    if (!currentUser.canCtrl) return;
+    const v = Math.max(-core.p_max_kw, Math.min(core.p_max_kw, parseFloat(val) || 0));
+    core.manual_set_kw = v;
+    $('ovManualVal').textContent = `${v >= 0 ? '+' : ''}${v.toFixed(1)} kW`;
+    $('ovManualSlider').value = v;
+    $('pcsManualInput').value = v;
+    if (core.mode !== 1) setMode(1, '总览');
+  };
+
+  window.onSwitchToggle = (kind, name, checked) => {
+    if (!requireControl('总览', '开关投退', name)) {
+      $('sw' + kind[0].toUpperCase() + kind[1]).checked = !checked;
+      return;
+    }
+    core.switches[kind] = checked;
+    coreLog(`${name}${checked ? '合闸投入' : '分闸退出'}`, 'INFO', 'EMS');
+    logOp('总览', '开关投退', name, checked ? '合闸投入' : '分闸退出');
+  };
+
+  window.onCommFaultToggle = checked => {
+    if (!requireControl('通讯/IO', '模拟通信故障注入', '通信故障')) {
+      $('ioFaultSwitch').checked = !checked;
+      return;
+    }
+    core.comm_fault = checked;
+    if (checked) {
+      coreLog('触发告警：通信故障（已注入模拟通信中断）', 'ALARM', 'EMS');
+      logOp('通讯/IO', '注入通信故障', '模拟故障', '开启模拟通信故障，功率归零');
+    } else {
+      markAlarmCleared('EMS:触发告警：通信故障');
+      coreLog('告警恢复：通信故障', 'INFO', 'EMS');
+      logOp('通讯/IO', '解除通信故障', '模拟故障', '关闭模拟通信故障注入');
+    }
+  };
+
+  /* ==================== Strategy Page ==================== */
+  window.setStrategy = s => {
+    if (!requireControl('充放电策略', '切换控制策略', STRAT_NAME[s])) return;
+    const prev = core.strategy;
+    core.strategy = s;
+    $('btnStratFreq').classList.toggle('active', s === 0);
+    $('btnStratPlan').classList.toggle('active', s === 1);
+    if (prev !== s) {
+      coreLog(`控制策略切换为：${STRAT_NAME[s]}`, 'INFO', 'EMS');
+      logOp('充放电策略', '切换控制策略', '运行策略', `${STRAT_NAME[prev]} -> ${STRAT_NAME[s]}`);
+    }
+    renderPlanSchedule();
+  };
+
+  window.onParamInput = () => {
+    if (!currentUser.canCtrl) return;
+    const socMax = parseFloat($('inSocMax').value);
+    const socMin = parseFloat($('inSocMin').value);
+    const pmax   = parseFloat($('inPmax').value);
+    const dead   = parseFloat($('inDead').value);
+    const droop  = parseFloat($('inDroop').value);
+    if (socMin < socMax && socMax <= 100 && socMin >= 0) {
+      core.soc_max_pct = socMax;
+      core.soc_min_pct = socMin;
+    }
+    if (pmax >= 10) core.p_max_kw = pmax;
+    if (dead >= 0.005) core.deadband_hz = dead;
+    if (droop >= 10) core.droop_k = droop;
+    updateSaveDirtyState();
+  };
+
+  window.onSweepToggle = on => {
+    core.auto_sweep = on;
+    coreLog(`自动扫频演示已${on ? '开启' : '关闭'}`, 'INFO', 'EMS');
+  };
+  window.onCsvToggle = on => {
+    if (!requireControl('充放电策略', '切换CSV记录', 'ems_data.csv')) { $('chkCsv').checked = !on; return; }
+    core.csv_recording = on;
+    coreLog(on ? '开始追加记录 data/ems_data.csv' : '停止 CSV 采样记录', 'INFO', 'EMS');
+    logOp('充放电策略', on ? '开始CSV记录' : '停止CSV记录', 'ems_data.csv', on ? '追加写入运行数据' : '关闭采样文件');
+  };
+  window.onSimFreqSlider = val => {
+    if (!core.source_sim) return;
+    if (core.auto_sweep) { core.auto_sweep = false; $('chkSweep').checked = false; }
+    core.sim_hz = Number(val) / 100.0;
+    $('simFreqVal').textContent = `${core.sim_hz.toFixed(3)} Hz`;
+  };
+  window.clearEventConsole = () => {
+    if (!requireControl('充放电策略', '清空界面日志', '实时日志框')) return;
+    core.events = [];
+    coreLog('实时显示日志已清空（历史日志保留在 SQLite 数据库中）', 'INFO', 'EMS');
+  };
+
+  function selectPlanHour(h) {
+    window.selectedPlanHour = h;
+    const nxt = String((h + 1) % 24).padStart(2, '0');
+    const cur = String(h).padStart(2, '0');
+    $('stSelectedHourInfo').textContent = `已选时段：${cur}:00 – ${nxt}:00 (${fmtPlan(core.plan_kw[h])} kW)`;
+    $('btnSaveHour').textContent = `保存所选时段 ${cur}:00–${nxt}:00`;
+    $('btnSaveHour').disabled = !currentUser.canCtrl;
+    renderPlanSchedule();
+  }
+
+  function renderPlanSchedule() {
+    const nowHour = new Date().getHours();
+    const maxAbs = Math.max(core.p_max_kw, ...core.plan_kw.map(Math.abs), 10);
+
+    // 1. Visual 24-hour bar chart
+    const barChart = $('planBarChart');
+    barChart.innerHTML = core.plan_kw.map((kw, h) => {
+      const pct = Math.min(48, (Math.abs(kw) / maxAbs) * 48);
+      const isPos = kw >= 0;
+      const barStyle = isPos
+        ? `bottom:50%;height:${pct}%;`
+        : `top:50%;height:${pct}%;`;
+      const cls = `hour-col ${h === window.selectedPlanHour ? 'selected' : ''} ${h === nowHour && core.strategy === 1 ? 'now' : ''}`;
+      return `
+        <div class="${cls}" title="${String(h).padStart(2,'0')}:00 计划功率 ${kw} kW" onclick="window._selHour(${h})">
+          <div class="hour-bar-area">${kw !== 0 ? `<div class="hour-bar ${isPos ? 'pos' : 'neg'}" style="${barStyle}"></div>` : ''}</div>
+          <div class="hour-lbl">${String(h).padStart(2,'0')}</div>
+        </div>
+      `;
+    }).join('');
+
+    // 2. 3 columns x 8 rows editable table
+    const grid = $('planGridTable');
+    let html = '';
+    for (let r = 0; r < 8; r++) {
+      for (let g = 0; g < 3; g++) {
+        const h = g * 8 + r;
+        const hStr = `${String(h).padStart(2,'0')}:00 – ${String((h+1)%24).padStart(2,'0')}:00`;
+        const kw = core.plan_kw[h];
+        const cls = `plan-cell-row ${h === window.selectedPlanHour ? 'selected' : ''} ${h === nowHour && core.strategy === 1 ? 'now' : ''}`;
+        const color = kw < 0 ? '#7dd3fc' : (kw > 0 ? '#34d399' : 'var(--text-2)');
+        html += `
+          <div class="${cls}" onclick="window._selHour(${h})">
+            <span class="mono" style="font-size:11.5px;color:var(--text-2)">${hStr}</span>
+            <div style="display:flex;align-items:center;gap:5px">
+              <input type="number" class="plan-input" style="color:${color}" value="${fmtPlan(kw)}" step="5"
+                ${currentUser.canCtrl ? '' : 'disabled'}
+                onclick="event.stopPropagation();window._selHour(${h})"
+                onchange="window._editHour(${h}, this.value)" />
+              <span style="font-size:10.5px;color:var(--muted)">kW</span>
+            </div>
+          </div>
+        `;
+      }
+    }
+    grid.innerHTML = html;
+    updateSaveDirtyState();
+  }
+  window._selHour = selectPlanHour;
+  window._editHour = (h, raw) => {
+    if (!requireControl('充放电策略', '修改计划功率', `${String(h).padStart(2,'0')}:00`)) { renderPlanSchedule(); return; }
+    const v = parseFloat(raw);
+    if (!Number.isFinite(v)) { renderPlanSchedule(); return; }
+    const old = core.plan_kw[h];
+    if (v === old) return;
+    core.plan_kw[h] = v;
+    coreLog(`${String(h).padStart(2,'0')}:00 时段计划功率设为 ${fmtPlan(v)} kW`, 'INFO', 'EMS');
+    logOp('充放电策略', '修改计划功率', `${String(h).padStart(2,'0')}:00`, `${old} kW -> ${v} kW`);
+    renderPlanSchedule();
+  };
+
+  function updateSaveDirtyState() {
+    const dirty =
+      savedStrategy.soc_max_pct !== core.soc_max_pct ||
+      savedStrategy.soc_min_pct !== core.soc_min_pct ||
+      savedStrategy.p_max_kw !== core.p_max_kw ||
+      savedStrategy.deadband_hz !== core.deadband_hz ||
+      savedStrategy.droop_k !== core.droop_k ||
+      savedStrategy.plan_kw.some((v, i) => v !== core.plan_kw[i]);
+    $('btnSaveStrategy').textContent = dirty ? '保存参数与计划 *' : '保存参数与计划';
+  }
+
+  window.openStrategySaveModal = hour => {
+    if (!requireControl('充放电策略', hour === null ? '保存控制参数' : '保存时段功率', '参数与计划')) return;
+    pendingSaveHour = hour;
+    const rows = [];
+    if (hour === null) {
+      $('stratModalTitle').textContent = '确认保存参数与计划';
+      const checks = [
+        ['SOC 上限 (%)', savedStrategy.soc_max_pct, core.soc_max_pct],
+        ['SOC 下限 (%)', savedStrategy.soc_min_pct, core.soc_min_pct],
+        ['最大功率 (kW)', savedStrategy.p_max_kw, core.p_max_kw],
+        ['频率死区 (Hz)', savedStrategy.deadband_hz, core.deadband_hz],
+        ['下垂系数 (kW/Hz)', savedStrategy.droop_k, core.droop_k],
+      ];
+      checks.forEach(([lbl, o, n]) => { if (o !== n) rows.push([lbl, o, n]); });
+      core.plan_kw.forEach((n, h) => {
+        if (savedStrategy.plan_kw[h] !== n) rows.push([`${String(h).padStart(2,'0')}:00 – ${String((h+1)%24).padStart(2,'0')}:00 (kW)`, savedStrategy.plan_kw[h], n]);
+      });
+      $('stratModalPrompt').textContent = rows.length ? `共修改 ${rows.length} 项，请核对后写入 SQLite：` : '没有新的修改，仍要保存当前参数与 24 小时计划吗？';
+    } else {
+      const lbl = `${String(hour).padStart(2,'0')}:00 – ${String((hour+1)%24).padStart(2,'0')}:00 (kW)`;
+      $('stratModalTitle').textContent = '确认保存所选时段';
+      $('stratModalPrompt').textContent = '仅保存以下时段的功率，其他时段和控制参数的未保存草稿不会一起写入：';
+      rows.push([lbl, savedStrategy.plan_kw[hour], core.plan_kw[hour]]);
+    }
+    $('stratDiffTbody').innerHTML = rows.length
+      ? rows.map(([l, o, n]) => `<tr><td>${l}</td><td class="num" style="color:var(--muted)">${o}</td><td class="num" style="color:var(--accent);font-weight:700">${n}</td></tr>`).join('')
+      : '<tr><td colspan="3" class="center" style="padding:18px;color:var(--muted)">当前数值与已保存快照一致</td></tr>';
+    openModal('strategyModal');
+  };
+
+  window.confirmStrategySave = () => {
+    if (pendingSaveHour === null) {
+      savedStrategy = {
+        soc_max_pct: core.soc_max_pct, soc_min_pct: core.soc_min_pct, p_max_kw: core.p_max_kw,
+        deadband_hz: core.deadband_hz, droop_k: core.droop_k, plan_kw: [...core.plan_kw],
+      };
+      coreLog('已保存参数与计划（SQLite strategy.parameters），下次启动自动恢复', 'INFO', 'EMS');
+      logOp('充放电策略', '保存控制参数', '参数与计划', `SOC ${core.soc_min_pct}-${core.soc_max_pct}%, Pmax=${core.p_max_kw}kW`);
+    } else {
+      const h = pendingSaveHour;
+      const old = savedStrategy.plan_kw[h];
+      savedStrategy.plan_kw[h] = core.plan_kw[h];
+      coreLog(`已保存 ${String(h).padStart(2,'0')}:00 时段功率（${core.plan_kw[h]} kW）`, 'INFO', 'EMS');
+      logOp('充放电策略', '保存时段功率', `${String(h).padStart(2,'0')}:00`, `${old} -> ${core.plan_kw[h]} kW`);
+    }
+    closeModal('strategyModal');
+    updateSaveDirtyState();
+    showInfoToast('策略配置已持久化至 SQLite (strategy.parameters)', 'RECOVERED');
+  };
+
+  /* ==================== PCS Page (Real 04H & Sim) ==================== */
+  window.setPcsView = isReal => {
+    devCfg.pcs.collecting = isReal;
+    $('pcsTabReal').classList.toggle('active', isReal);
+    $('pcsTabSim').classList.toggle('active', !isReal);
+    $('pcsRealView').style.display = isReal ? 'grid' : 'none';
+    $('pcsSimView').style.display = isReal ? 'none' : 'grid';
+    $('pcsPageTitle').textContent = isReal ? 'PCS 储能变流器 · 串口只读监测 (04H)' : 'PCS 储能变流器 · 本地模拟数据与控制';
+    $('pcsConnSummary').textContent = isReal ? `${devCfg.pcs.port} · 通信正常 · 仅只读采集不下发指令` : '本地仿真模式 · 支持模拟启停与手动功率设定';
+    $('srcPcsSim').checked = !isReal;
+    updateSettingsSummary();
+  };
+
+  window.togglePcsDemoFault = () => {
+    devCfg.pcs.demoFault = !devCfg.pcs.demoFault;
+    if (devCfg.pcs.demoFault) {
+      coreLog('PCS 检测到故障：主控 表地址 20 BIT0 FPGA故障标志 / ACDC4 表地址 66 BIT2 频率错误报警', 'ALARM', 'PCS');
+    } else {
+      markAlarmCleared('PCS:PCS 检测到故障');
+      coreLog('PCS 故障位已清除（演示复位）', 'INFO', 'PCS');
+    }
+    renderPcsReal();
+  };
+
+  function buildPcsWordMatrix() {
+    const f = devCfg.pcs.demoFault;
+    // rows: 0=IO, 1..4=状态字1..4, 5=故障字1/L, 6=故障字2/H; cols: 0=主控, 1..4=ACDC1..4
+    return [
+      [0x0000, 0x0000, null,   null,   null],
+      [0x0000, 0x0000, 0x0000, 0x0000, 0x0000],
+      [0x0000, 0x0000, 0x0000, 0x0000, 0x0000],
+      [0x0000, 0x0000, 0x0000, 0x0000, 0x0000],
+      [0x0008, 0x0008, 0x0008, 0x0008, 0x0008],
+      [f ? 0x0001 : 0x0000, 0x0000, 0x0000, 0x0000, 0x0000],
+      [0x0000, 0x0000, 0x0000, 0x0000, f ? 0x0004 : 0x0000],
+    ];
+  }
+
+  function decodeWordBits(rowIdx, wordVal) {
+    if (rowIdx === 0) {
+      const bits = [];
+      for (let i = 0; i < 16; i++) if (wordVal & (1 << i)) bits.push(`BIT${i}`);
+      return bits.length ? `置位：${bits.join('、')}（协议 IO 归属待设备方确认）` : '无置位（原始值 0x0000）';
+    }
+    const map = PCS_WORD_BITS[rowIdx - 1] || {};
+    const active = [];
+    for (let i = 0; i < 16; i++) {
+      if (wordVal & (1 << i)) active.push(`BIT${i} ${map[i] || '预留'}`);
+    }
+    return active.length ? active.join('、') : '无置位';
+  }
+
+  function renderPcsReal() {
+    const volt = 230.0 + 0.8 * (core.freq_hz - 50.0);
+    const pKw = core.power_kw;
+    const iPhase = Math.abs(pKw) * 1000 / (3 * volt);
+    const mainRows = [
+      [1, 'A相交流输入电压', volt.toFixed(1), 'V'],
+      [2, 'B相交流输入电压', (volt + 0.4).toFixed(1), 'V'],
+      [3, 'C相交流输入电压', (volt - 0.3).toFixed(1), 'V'],
+      [4, 'A相交流输入电流', (iPhase + 10.0).toFixed(1), 'A'],
+      [5, 'B相交流输入电流', (iPhase + 10.4).toFixed(1), 'A'],
+      [6, 'C相交流输入电流', (iPhase + 9.85).toFixed(3), 'A'],
+      [7, '输入总有功功率', (pKw || 7.5).toFixed(1), 'kW'],
+      [8, '输入总无功功率', '1.0', 'kVar'],
+      [9, '功率因数', '1.0', ''],
+      [10, '输入频率', core.freq_hz.toFixed(1), 'Hz'],
+    ];
+    $('pcsMainTbody').innerHTML = mainRows.map(([a,n,v,u]) =>
+      `<tr><td class="center mono" style="color:var(--muted)">${a}</td><td>${n}</td><td class="num">${v}</td><td style="color:var(--muted)">${u}</td></tr>`
+    ).join('');
+
+    const modRows = [1,2,3,4].map(m => {
+      const udc = (622.5 + m * 0.6 + (core.soc_pct - 50) * 0.8).toFixed(1);
+      const ia = (11.8 + m * 0.1 + iPhase * 0.25).toFixed(1);
+      const ib = (11.7 + m * 0.1 + iPhase * 0.25).toFixed(1);
+      const ic = (12.0 + m * 0.1 + iPhase * 0.25).toFixed(1);
+      const t  = (28 + m + Math.abs(pKw) * 0.04).toFixed(0);
+      const idc = (11.2 + Math.abs(pKw) * 0.15).toFixed(1);
+      return `<tr><td class="mono" style="font-weight:600;color:var(--accent)">ACDC${m}</td><td class="num">${udc}</td><td class="num">${ia}</td><td class="num">${ib}</td><td class="num">${ic}</td><td class="num">${t}</td><td class="num">${idc}</td></tr>`;
+    }).join('');
+    $('pcsModulesTbody').innerHTML = modRows;
+
+    const labels = ['IO 状态','状态字 1','状态字 2','状态字 3','状态字 4','故障字 1/L','故障字 2/H'];
+    const mat = buildPcsWordMatrix();
+    $('pcsWordsTbody').innerHTML = labels.map((lbl, r) => {
+      const cells = mat[r].map((val, c) => {
+        if (val === null) return '<td class="center" style="color:var(--muted)">无此项</td>';
+        const hex = '0x' + val.toString(16).toUpperCase().padStart(4, '0');
+        const isFaultRow = r >= 5;
+        const color = isFaultRow && val ? 'var(--red)' : (val ? 'var(--accent)' : 'var(--text-2)');
+        const sel = pcsSelectedWord.row === r && pcsSelectedWord.col === c + 1 ? 'selected-cell' : '';
+        return `<td class="center mono clickable ${sel}" style="color:${color}" onclick="window._selPcsWord(${r},${c+1})">${hex}</td>`;
+      }).join('');
+      return `<tr><td style="font-weight:500">${lbl}</td>${cells}</tr>`;
+    }).join('');
+
+    // Selected word detail
+    const sr = pcsSelectedWord.row, sc = pcsSelectedWord.col - 1;
+    const sval = mat[sr][sc];
+    if (sval !== null) {
+      const addr = PCS_STATUS_STARTS[sc] + sr - 1;
+      $('pcsBitDetailHead').textContent = `表地址 ${addr} · ${PCS_DEV_NAMES[sc]} · ${labels[sr]}（原始值 0x${sval.toString(16).toUpperCase().padStart(4,'0')}）`;
+      $('pcsBitDetailBody').textContent = decodeWordBits(sr, sval);
+    }
+
+    // Active faults table
+    const faults = [];
+    if (devCfg.pcs.demoFault) {
+      faults.push(['主控', 20, 'BIT0', 'FPGA故障标志']);
+      faults.push(['ACDC4', 66, 'BIT2', '频率错误报警']);
+    }
+    $('pcsFaultCountTag').textContent = faults.length ? `${faults.length} 条活动故障` : '无活动故障';
+    $('pcsFaultCountTag').className = faults.length ? 'tag tag-red' : 'tag tag-green';
+    $('pcsActiveFaultsTbody').innerHTML = faults.length
+      ? faults.map(([d,a,b,m]) => `<tr><td style="color:#fca5a5;font-weight:600">${d}</td><td class="center mono">${a}</td><td class="center mono" style="color:#f87171">${b}</td><td style="color:#fecaca">${m}</td></tr>`).join('')
+      : '<tr><td colspan="4" class="center" style="padding:20px;color:var(--green)">● 未检测到已定义的故障位</td></tr>';
+
+    $('pcsStatsTxt').textContent = `成功 ${devCfg.pcs.ok} / 失败 ${devCfg.pcs.fail}`;
+  }
+  window._selPcsWord = (r, c) => { pcsSelectedWord = { row: r, col: c }; renderPcsReal(); };
+
+  /* ==================== CMS Page ==================== */
+  window.toggleCmsCollect = () => {
+    if (!requireControl('CMS', '启停CMS采集', 'CMS采集')) return;
+    devCfg.cms.collecting = !devCfg.cms.collecting;
+    const on = devCfg.cms.collecting;
+    $('btnCmsCollect').textContent = on ? '■ 停止采集' : '▶ 启动采集';
+    $('btnCmsCollect').className = on ? 'btn btn-sm btn-danger ctrl-req' : 'btn btn-sm btn-success ctrl-req';
+    coreLog(`CMS 采集${on ? '启动' : '停止'}（${devCfg.cms.simulate ? '模拟' : devCfg.cms.port}）`, 'INFO', 'CMS');
+    logOp('CMS', on ? '启动采集' : '停止采集', 'CMS采集', `数据源：${devCfg.cms.simulate ? '模拟数据' : devCfg.cms.port}`);
+    updateSettingsSummary();
+    renderCms();
+  };
+
+  window.toggleCmsDemoAlert = () => {
+    if (!requireControl('CMS', '切换CMS演示告警', 'CMS状态位')) return;
+    devCfg.cms.demoAlert = !devCfg.cms.demoAlert;
+    if (devCfg.cms.demoAlert) {
+      coreLog('CMS 触发预警：BIT9 电容系统过温预警 / BIT5 电容单体压差预警', 'WARN', 'CMS');
+    } else {
+      markAlarmCleared('CMS:CMS 触发预警');
+      coreLog('CMS 演示预警已恢复', 'INFO', 'CMS');
+    }
+    renderCms();
+  };
+
+  function renderCms() {
+    const on = devCfg.cms.collecting;
+    const alert = devCfg.cms.demoAlert;
+    const wb = alert ? ((1 << 9) | (1 << 5)) : 0;
+    const ab = 0;
+    const soc = Math.round(70 + (core.soc_pct - 50) * 0.4);
+    const udc = Math.round(750 + soc * 0.3);
+    const idc = Math.round(-core.power_kw * 0.35);
+    const tmax = alert ? 46 : Math.round(25 + Math.abs(core.power_kw) * 0.03);
+    const tmin = tmax - 2;
+
+    $('cmsHeaderSub').textContent = `Modbus RTU 03H · 0xA669 起 20 寄存器 · 数据源：${devCfg.cms.simulate ? '模拟数据' : devCfg.cms.port + ' / ' + devCfg.cms.baud + ' 8N1'}`;
+    $('cmsStatsTop').textContent = `采集: 成功 ${devCfg.cms.ok} / 失败 ${devCfg.cms.fail}`;
+    $('cmsFrameTs').textContent = on ? nowStr(false) : '已停采';
+
+    if (!on) {
+      $('cmsRunState').textContent = '采集已停止';
+      $('cmsRunState').style.color = 'var(--muted)';
+      $('cmsFaultCodeTxt').textContent = '当前无有效采集数据';
+      $('cmsFaultCodeTxt').style.color = 'var(--muted)';
+    } else {
+      $('cmsRunState').textContent = alert ? '告警' : '正常';
+      $('cmsRunState').style.color = alert ? 'var(--amber)' : 'var(--green)';
+      $('cmsFaultCodeTxt').textContent = alert ? '故障代码: 65 电容系统过温预警' : '故障代码: 0 无故障';
+      $('cmsFaultCodeTxt').style.color = alert ? 'var(--amber)' : 'var(--green)';
+    }
+
+    $('cmsKpiSoc').textContent = on ? soc : '—';
+    $('cmsKpiVolt').textContent = on ? udc : '—';
+    $('cmsKpiCurr').textContent = on ? `电流 ${idc} A` : '—';
+    $('cmsKpiTemp').textContent = on ? tmax : '—';
+    $('cmsKpiTempDiff').textContent = on ? `温差 ${tmax - tmin} ℃` : '—';
+    $('cmsKpiIns').textContent = on ? '5000' : '—';
+    $('cmsKpiDiffV').textContent = on ? `单体压差 ${alert ? 85 : 14} mV` : '—';
+
+    const vals = [
+      alert ? '告警' : '正常', alert ? '65 (过温预警)' : '0', soc, udc, idc, tmax, tmin, tmax - tmin,
+      2715, alert ? 2630 : 2701, alert ? 85 : 14, 820, 420, 180, 180, 120, 120,
+      '0x' + wb.toString(16).toUpperCase().padStart(4,'0'),
+      '0x' + ab.toString(16).toUpperCase().padStart(4,'0'),
+      5000,
+    ];
+    const renderHalf = (start, end) => CMS_POINTS.slice(start, end).map(([addr, name, unit], idx) => {
+      const v = on ? vals[start + idx] : '—';
+      return `<tr><td class="mono" style="color:var(--muted)">${addr}</td><td>${name}</td><td class="num" style="color:${on ? 'var(--text)' : 'var(--muted)'}">${v}</td><td style="color:var(--muted)">${unit}</td></tr>`;
+    }).join('');
+    $('cmsData1').innerHTML = renderHalf(0, 10);
+    $('cmsData2').innerHTML = renderHalf(10, 20);
+
+    $('cmsWarnHex').textContent = on ? '0x' + wb.toString(16).toUpperCase().padStart(4,'0') : '未知';
+    $('cmsAlarmHex').textContent = on ? '0x' + ab.toString(16).toUpperCase().padStart(4,'0') : '未知';
+
+    $('cmsWarnGrid').innerHTML = CMS_WARN_BITS.map((name, b) => {
+      const active = on && Boolean(wb & (1 << b));
+      const dot = !on ? 'dot-muted' : (active ? 'dot-amber' : 'dot-green');
+      return `<div class="bit-item ${active ? 'warn-on' : ''}"><span><span class="mono" style="color:var(--muted);margin-right:6px">B${b}</span>${name}</span><span class="dot ${dot}"></span></div>`;
+    }).join('');
+    $('cmsAlarmGrid').innerHTML = CMS_ALARM_BITS.map((name, b) => {
+      const active = on && Boolean(ab & (1 << b));
+      const dot = !on ? 'dot-muted' : (active ? 'dot-red' : 'dot-green');
+      return `<div class="bit-item ${active ? 'alarm-on' : ''}"><span><span class="mono" style="color:var(--muted);margin-right:6px">B${b}</span>${name}</span><span class="dot ${dot}"></span></div>`;
+    }).join('');
+  }
+
+  /* ==================== Logs Page ==================== */
+  let currentLogTab = 'op';
+  window.setLogTab = tab => {
+    currentLogTab = tab;
+    $('logTabOp').classList.toggle('active', tab === 'op');
+    $('logTabSys').classList.toggle('active', tab === 'sys');
+    $('logOpPanel').style.display = tab === 'op' ? 'flex' : 'none';
+    $('logSysPanel').style.display = tab === 'sys' ? 'flex' : 'none';
+    renderLogs();
+  };
+  window.resetLogFilter = tab => {
+    if (tab === 'op') { $('fOpUser').value = $('fOpModule').value = $('fOpResult').value = $('fOpKw').value = ''; }
+    else { $('fSysLevel').value = $('fSysSource').value = $('fSysKw').value = ''; }
+    renderLogs();
+  };
+  window.clearLogs = tab => {
+    if (!requireAdmin('清空日志', tab === 'op' ? '操作日志' : '系统日志')) return;
+    if (tab === 'op') opLogs = [];
+    else sysLogs = [];
+    renderLogs();
+    showInfoToast('已清空所选演示日志列表', 'INFO');
+  };
+  window.exportLogsCsv = tab => {
+    const rows = tab === 'op'
+      ? [['ID','时间','用户名','角色','模块','操作','对象','详情','结果'], ...opLogs.map(r=>[r.id,r.ts,r.user,r.role,r.module,r.action,r.target,r.detail,r.result])]
+      : [['ID','时间','级别','来源','内容'], ...sysLogs.map(r=>[r.id,r.ts,r.level,r.source,r.msg])];
+    const csv = '\uFEFF' + rows.map(r => r.map(x => `"${String(x).replace(/"/g,'""')}"`).join(',')).join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = tab === 'op' ? 'ems_operation_logs.csv' : 'ems_system_logs.csv';
+    a.click();
+    showInfoToast(`已导出 ${rows.length - 1} 条日志到 CSV`, 'RECOVERED');
+  };
+
+  function renderLogs() {
+    if (currentLogTab === 'op') {
+      const u = $('fOpUser').value, m = $('fOpModule').value, res = $('fOpResult').value, kw = $('fOpKw').value.trim().toLowerCase();
+      const filtered = opLogs.filter(r =>
+        (!u || r.user === u) && (!m || r.module === m) && (!res || r.result === res) &&
+        (!kw || `${r.user} ${r.module} ${r.action} ${r.target} ${r.detail}`.toLowerCase().includes(kw))
+      );
+      $('opLogCount').textContent = `共 ${filtered.length} 条匹配记录（总计 ${opLogs.length} 条）`;
+      $('opLogTbody').innerHTML = filtered.slice(0, 100).map(r => {
+        const tag = r.result === '成功' ? 'tag-green' : (r.result === '拒绝' ? 'tag-amber' : 'tag-red');
+        return `<tr><td class="mono" style="color:var(--muted)">${r.id}</td><td class="mono">${r.ts}</td><td class="mono">${r.user}</td><td>${r.role}</td><td>${r.module}</td><td>${r.action}</td><td>${r.target}</td><td style="color:var(--text-2)">${r.detail}</td><td class="center"><span class="tag ${tag}">${r.result}</span></td></tr>`;
+      }).join('') || '<tr><td colspan="9" class="center" style="padding:26px;color:var(--muted)">无匹配的操作日志</td></tr>';
+    } else {
+      const lv = $('fSysLevel').value, src = $('fSysSource').value, kw = $('fSysKw').value.trim().toLowerCase();
+      const filtered = sysLogs.filter(r =>
+        (!lv || r.level === lv) && (!src || r.source === src) &&
+        (!kw || `${r.source} ${r.msg}`.toLowerCase().includes(kw))
+      );
+      $('sysLogCount').textContent = `共 ${filtered.length} 条匹配记录（总计 ${sysLogs.length} 条）`;
+      $('sysLogTbody').innerHTML = filtered.slice(0, 100).map(r => {
+        const tag = r.level === 'INFO' ? 'tag-blue' : (r.level === 'WARN' ? 'tag-amber' : 'tag-red');
+        return `<tr><td class="mono" style="color:var(--muted)">${r.id}</td><td class="mono">${r.ts}</td><td class="center"><span class="tag ${tag}">${r.level}</span></td><td class="mono">${r.source}</td><td>${r.msg}</td></tr>`;
+      }).join('') || '<tr><td colspan="5" class="center" style="padding:26px;color:var(--muted)">无匹配的系统日志</td></tr>';
+    }
+  }
+  window.renderLogs = renderLogs;
+
+  /* ==================== Settings Page ==================== */
+  const MOCK_PORTS = [
+    ['/dev/pts/0', '虚拟串口（PCS Modbus 模拟器配对端）'],
+    ['/dev/ttyUSB0', 'USB-RS485 转换器 (CH340 · CMS 通道)'],
+    ['/dev/ttyUSB1', 'USB-RS485 转换器 (FT232R · 备用)'],
+    ['COM3', 'Windows RS485 端口 (参考示例)'],
+  ];
+
+  function showSettingsInline(msg, type = 'green') {
+    const el = $('settingsToastInline');
+    el.style.display = 'inline-flex';
+    el.className = `tag tag-${type}`;
+    el.textContent = msg;
+    clearTimeout(el._t);
+    el._t = setTimeout(() => { el.style.display = 'none'; }, 4500);
+  }
+
+  window.openSettingsSection = sec => {
+    ['serial','account','source','theme'].forEach(s => {
+      $('sec-' + s).style.display = s === sec ? (s === 'serial' ? 'grid' : 'flex') : 'none';
+    });
+    document.querySelectorAll('.snav-btn').forEach(b => b.classList.toggle('active', b.dataset.sec === sec));
+  };
+
+  window.selectSerialTab = dev => {
+    activeSerialTab = dev;
+    ['cms','bms','pcs'].forEach(k => $('stab-' + k).classList.toggle('active', k === dev));
+    const c = devCfg[dev];
+    $('serialFormTitle').textContent = dev === 'cms' ? 'CMS 通信参数' : (dev === 'bms' ? 'BMS 串口预设' : 'PCS 通信参数');
+    $('serPort').value = c.port;
+    $('serBaud').value = String(c.baud);
+    $('serTimeout').value = c.timeout;
+    $('serInterval').value = c.interval;
+    $('serFormat').value = dev === 'bms' ? '待确认' : '8N1';
+    $('serProto').value = dev === 'cms' ? 'Modbus RTU / 从站 1 / 03H' : (dev === 'pcs' ? 'Modbus RTU / 从站 1 / 04H' : '尚未接入');
+    $('serSimRow').style.display = dev === 'cms' ? 'inline-flex' : 'none';
+    $('serColRow').style.display = dev === 'bms' ? 'none' : 'inline-flex';
+    if (dev === 'cms') {
+      $('serSimChk').checked = c.simulate;
+      $('serColChk').checked = c.collecting;
+      $('serColTxt').textContent = '启用 CMS 通信采集';
+      $('serHintTxt').textContent = '取消勾选「使用模拟数据源」后可选择或输入 CMS 真实串口。';
+    } else if (dev === 'pcs') {
+      $('serColChk').checked = c.collecting;
+      $('serColTxt').textContent = '启用 PCS 通信采集';
+      $('serHintTxt').textContent = '采集开启时，PCS 页只显示 04H 串口读数。停采后切回本地仿真。';
+    } else {
+      $('serHintTxt').textContent = 'BMS 通信协议尚未接入。此处仅保存串口预设，不占用串口，也不会启动采集。';
+    }
+    $('btnSerTest').disabled = dev === 'bms' || !currentUser.isAdmin;
+    $('btnSerDisc').disabled = dev === 'bms' || !currentUser.isAdmin;
+    $('btnSerSave').textContent = `保存 ${dev.toUpperCase()} 配置`;
+    onSerialSimChange();
+  };
+
+  window.onSerialSimChange = () => {
+    $('serPort').disabled = !currentUser.isAdmin || (activeSerialTab === 'cms' && $('serSimChk').checked);
+  };
+
+  window.refreshSerialPorts = () => {
+    $('availPortsTbody').innerHTML = MOCK_PORTS.map(([p, d]) =>
+      `<tr style="cursor:pointer" onclick="window._pickPort('${p}')"><td class="mono" style="color:var(--accent);font-weight:600">${p}</td><td style="color:var(--text-2)">${d}</td></tr>`
+    ).join('');
+  };
+  window._pickPort = port => {
+    if (!currentUser.isAdmin) return;
+    if (activeSerialTab === 'cms' && $('serSimChk').checked) {
+      showSettingsInline('请先取消勾选「使用模拟数据源」再选择 CMS 串口', 'amber');
+      return;
+    }
+    $('serPort').value = port;
+    showSettingsInline(`已填入端口 ${port} 至 ${activeSerialTab.toUpperCase()} 表单`, 'blue');
+  };
+
+  window.resetSerialDefault = () => {
+    if (!requireAdmin('恢复默认串口参数', activeSerialTab.toUpperCase())) return;
+    if (activeSerialTab === 'cms') { $('serPort').value = 'COM3'; $('serBaud').value = '115200'; $('serTimeout').value = '0.5'; $('serInterval').value = '500'; }
+    if (activeSerialTab === 'pcs') { $('serPort').value = 'COM4'; $('serBaud').value = '9600'; $('serTimeout').value = '0.5'; $('serInterval').value = '500'; }
+    if (activeSerialTab === 'bms') { $('serPort').value = ''; $('serBaud').value = '9600'; $('serTimeout').value = '0.5'; $('serInterval').value = '1000'; }
+    showSettingsInline(`已恢复 ${activeSerialTab.toUpperCase()} 默认参数（尚未保存）`, 'blue');
+  };
+
+  window.testSerialConnection = () => {
+    if (!requireAdmin('测试串口连接', activeSerialTab.toUpperCase())) return;
+    const p = $('serPort').value.trim() || '模拟源';
+    showSettingsInline(`连接测试成功：${activeSerialTab.toUpperCase()} (${p}) 响应有效帧，延迟 18 ms`, 'green');
+    logOp('系统配置', '测试连接', activeSerialTab.toUpperCase(), `单次探针读取成功（${p}）`);
+  };
+
+  window.disconnectSerial = () => {
+    if (!requireAdmin('断开串口连接', activeSerialTab.toUpperCase())) return;
+    devCfg[activeSerialTab].collecting = false;
+    $('serColChk').checked = false;
+    if (activeSerialTab === 'pcs') setPcsView(false);
+    updateSettingsSummary();
+    showSettingsInline(`${activeSerialTab.toUpperCase()} 已停止采集并保留端口参数`, 'amber');
+    logOp('系统配置', '断开连接', activeSerialTab.toUpperCase(), '停止轮询采集');
+  };
+
+  window.saveSerialConfig = () => {
+    if (!requireAdmin('保存串口配置', activeSerialTab.toUpperCase())) return;
+    const c = devCfg[activeSerialTab];
+    c.port = $('serPort').value.trim();
+    c.baud = parseInt($('serBaud').value, 10) || 9600;
+    c.timeout = parseFloat($('serTimeout').value) || 0.5;
+    c.interval = parseInt($('serInterval').value, 10) || 500;
+    if (activeSerialTab === 'cms') {
+      c.simulate = $('serSimChk').checked;
+      c.collecting = $('serColChk').checked;
+      $('srcCmsSim').checked = c.simulate;
+      renderCms();
+    } else if (activeSerialTab === 'pcs') {
+      c.collecting = $('serColChk').checked;
+      setPcsView(c.collecting);
+    }
+    updateSettingsSummary();
+    showSettingsInline(`${activeSerialTab.toUpperCase()} 配置已保存并生效`, 'green');
+    logOp('系统配置', `保存${activeSerialTab.toUpperCase()}配置`, activeSerialTab.toUpperCase(), `${c.port || '模拟'} · ${c.baud} bps`);
+  };
+
+  window.applySourceCard = dev => {
+    if (!requireAdmin('切换数据源', dev.toUpperCase())) return;
+    if (dev === 'cms') {
+      devCfg.cms.simulate = $('srcCmsSim').checked;
+      renderCms();
+    } else {
+      devCfg.pcs.collecting = !$('srcPcsSim').checked;
+      setPcsView(devCfg.pcs.collecting);
+    }
+    updateSettingsSummary();
+    showSettingsInline(`${dev.toUpperCase()} 数据源配置已保存`, 'green');
+  };
+
+  window.onBmsSimToggle = on => {
+    if (!requireAdmin('切换BMS模拟数据', 'BMS')) { $('srcBmsSim').checked = !on; return; }
+    devCfg.bms.simulate = on;
+    $('bmsContent').style.display = on ? 'flex' : 'none';
+    $('bmsDisabledBanner').style.display = on ? 'none' : 'flex';
+    $('bmsSubtitle').textContent = on ? '模拟数据 · 协议尚未接入，可在系统配置中预设串口或关闭模拟显示' : '模拟数据已关闭，尚未接入 BMS 采集';
+    $('bmsStatusTag').textContent = on ? '仿真簇组正常' : '未接入';
+    $('bmsStatusTag').className = on ? 'tag tag-green' : 'tag tag-muted';
+    updateSettingsSummary();
+    showSettingsInline(on ? 'BMS 模拟数据已开启' : 'BMS 模拟数据已关闭', 'green');
+    logOp('系统配置', '切换BMS模拟数据', 'BMS', on ? '开启' : '关闭');
+  };
+
+  window.onFreqSimToggle = on => {
+    if (!requireControl('系统配置', '切换模拟频率源', 'EMS频率源')) { $('srcFreqSim').checked = !on; return; }
+    core.source_sim = on;
+    $('simFreqSlider').disabled = !on || !currentUser.canCtrl;
+    $('chkSweep').disabled = !on || !currentUser.canCtrl;
+    $('freqSourceLbl').textContent = on ? '模拟频率源 (Hz)' : '外部频率源 (50Hz 占位)';
+    showSettingsInline(on ? '已启用模拟频率源' : '已关闭模拟频率源（使用 50.000 Hz 占位）', 'green');
+    logOp('系统配置', '切换模拟频率源', 'EMS', on ? '模拟源' : '50Hz占位');
+  };
+
+  window.applyTheme = mode => {
+    document.body.classList.toggle('theme-light', mode === 'light');
+    $('thCardDark').classList.toggle('active', mode === 'dark');
+    $('thCardLight').classList.toggle('active', mode === 'light');
+    showSettingsInline(`主题已切换为：${mode === 'dark' ? '深蓝工业科技' : '浅色明亮专业风'}`, 'green');
+    logOp('系统配置', '切换界面主题', mode === 'dark' ? '深蓝工业科技' : '浅色明亮', '已应用并持久化');
+  };
+
+  function updateSettingsSummary() {
+    const cms = devCfg.cms, bms = devCfg.bms, pcs = devCfg.pcs;
+    $('sumCmsTag').textContent = !cms.collecting ? '停采' : (cms.simulate ? '模拟' : '在线');
+    $('sumCmsTag').className = !cms.collecting ? 'tag tag-muted' : 'tag tag-green';
+    $('sumCmsTxt').textContent = `${cms.simulate ? '模拟数据' : `${cms.port} · ${cms.baud} bps`} · ${cms.collecting ? '已启用采集' : '已停采'}`;
+
+    $('sumBmsTag').textContent = bms.simulate ? '模拟' : '关闭';
+    $('sumBmsTag').className = bms.simulate ? 'tag tag-blue' : 'tag tag-muted';
+    $('sumBmsTxt').textContent = bms.port ? `${bms.port} · ${bms.baud} bps · 仅预设` : '未配置 · 仅预设';
+
+    $('sumPcsTag').textContent = pcs.collecting ? '在线' : '模拟';
+    $('sumPcsTag').className = pcs.collecting ? 'tag tag-green' : 'tag tag-blue';
+    $('sumPcsTxt').textContent = pcs.collecting ? `${pcs.port} · ${pcs.baud} bps · 已启用采集` : '本地仿真 · 串口停采';
+
+    $('srcCmsDesc').textContent = `当前：${cms.simulate ? '模拟数据' : cms.port}，${cms.collecting ? '采集中' : '已停采'}`;
+    $('srcPcsDesc').textContent = pcs.collecting ? `当前：串口 ${pcs.port} 只读采集 (04H)` : '当前：本地仿真模式';
+  }
+
+  /* ==================== HiDPI Dual-Channel Trend Chart ==================== */
+  const canvas = $('trendCanvas');
+  const ctx = canvas.getContext('2d');
+  function resizeTrendCanvas() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.floor(rect.width * dpr);
+    canvas.height = Math.floor(rect.height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawTrendChart();
+  }
+  window.addEventListener('resize', resizeTrendCanvas);
+
+  window.toggleTrendFollow = () => {
+    trendFollow = !trendFollow;
+    $('btnTrendFollow').textContent = trendFollow ? '⏸ 暂停跟随' : '▶ 恢复实时';
+    $('btnTrendFollow').className = trendFollow ? 'btn btn-sm' : 'btn btn-sm btn-primary';
+  };
+
+  canvas.addEventListener('mousemove', e => {
+    const rect = canvas.getBoundingClientRect();
+    const padL = 48, padR = 12;
+    const w = rect.width - padL - padR;
+    const x = e.clientX - rect.left - padL;
+    if (x < 0 || x > w || !trendBuf.length) { trendHoverIdx = -1; return; }
+    trendHoverIdx = Math.min(trendBuf.length - 1, Math.max(0, Math.round((x / w) * (MAX_POINTS - 1))));
+    const pt = trendBuf[trendHoverIdx];
+    if (pt) {
+      $('trendHoverReadout').textContent = `${pt.t}  |  f=${pt.f.toFixed(3)} Hz  |  P=${pt.p >= 0 ? '+' : ''}${pt.p.toFixed(2)} kW`;
+    }
+    drawTrendChart();
+  });
+  canvas.addEventListener('mouseleave', () => {
+    trendHoverIdx = -1;
+    $('trendHoverReadout').textContent = '悬停曲线查看采样点';
+    drawTrendChart();
+  });
+
+  function drawTrendChart() {
+    const rect = canvas.getBoundingClientRect();
+    const W = rect.width, H = rect.height;
+    if (W < 40 || H < 40) return;
+    const light = document.body.classList.contains('theme-light');
+    ctx.clearRect(0, 0, W, H);
+
+    const padL = 48, padR = 12, padT = 10, padB = 20, gap = 14;
+    const plotW = W - padL - padR;
+    const hEach = (H - padT - padB - gap) / 2;
+    const topY = padT;
+    const botY = padT + hEach + gap;
+
+    const gridColor = light ? 'rgba(15,23,42,0.08)' : 'rgba(148,179,219,0.11)';
+    const textColor = light ? '#64748b' : '#7a92b4';
+    const bgBox     = light ? '#f8fafc' : 'rgba(6,12,24,0.62)';
+
+    // Draw both plot boxes
+    [topY, botY].forEach(y0 => {
+      ctx.fillStyle = bgBox;
+      ctx.fillRect(padL, y0, plotW, hEach);
+      ctx.strokeStyle = gridColor;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(padL, y0, plotW, hEach);
+    });
+
+    // Deadband shaded band in Frequency plot (49.4..50.6)
+    const fMin = 49.4, fMax = 50.6;
+    const fy = f => topY + (1 - (f - fMin) / (fMax - fMin)) * hEach;
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.08)';
+    const dbTop = fy(50 + core.deadband_hz), dbBot = fy(50 - core.deadband_hz);
+    ctx.fillRect(padL, dbTop, plotW, dbBot - dbTop);
+
+    // Horizontal ticks
+    ctx.font = '10.5px ui-monospace, monospace';
+    ctx.fillStyle = textColor;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    [50.6, 50.0, 49.4].forEach(v => {
+      const y = fy(v);
+      ctx.beginPath(); ctx.strokeStyle = v === 50 ? 'rgba(56,189,248,0.28)' : gridColor;
+      ctx.moveTo(padL, y); ctx.lineTo(padL + plotW, y); ctx.stroke();
+      ctx.fillText(v.toFixed(1), padL - 6, y);
+    });
+
+    const pMax = Math.max(100, core.p_max_kw);
+    const py = p => botY + (1 - (p + pMax) / (2 * pMax)) * hEach;
+    [pMax, 0, -pMax].forEach(v => {
+      const y = py(v);
+      ctx.beginPath(); ctx.strokeStyle = v === 0 ? 'rgba(148,179,219,0.3)' : gridColor;
+      ctx.moveTo(padL, y); ctx.lineTo(padL + plotW, y); ctx.stroke();
+      ctx.fillText(String(v), padL - 6, y);
+    });
+
+    // Plot channel titles
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillText('频率 (Hz)', padL + 7, topY + 10);
+    ctx.fillStyle = '#10b981';
+    ctx.fillText('有功功率 (kW)', padL + 7, botY + 10);
+
+    if (trendBuf.length < 2) return;
+    const xOf = i => padL + (i / (MAX_POINTS - 1)) * plotW;
+
+    // Frequency Curve
+    ctx.beginPath();
+    trendBuf.forEach((pt, i) => {
+      const x = xOf(i), y = Math.max(topY, Math.min(topY + hEach, fy(pt.f)));
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Power Curve + zero-line fill
+    const yZero = py(0);
+    ctx.beginPath();
+    trendBuf.forEach((pt, i) => {
+      const x = xOf(i), y = Math.max(botY, Math.min(botY + hEach, py(pt.p)));
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.strokeStyle = '#10b981';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Subtle fill under power curve
+    ctx.lineTo(xOf(trendBuf.length - 1), yZero);
+    ctx.lineTo(xOf(0), yZero);
+    ctx.closePath();
+    const grad = ctx.createLinearGradient(0, botY, 0, botY + hEach);
+    grad.addColorStop(0, 'rgba(16, 185, 129, 0.24)');
+    grad.addColorStop(0.5, 'rgba(16, 185, 129, 0.03)');
+    grad.addColorStop(1, 'rgba(56, 189, 248, 0.22)');
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Time labels along bottom
+    ctx.fillStyle = textColor;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    [0, 60, 120, 180, trendBuf.length - 1].forEach(i => {
+      if (trendBuf[i]) ctx.fillText(trendBuf[i].t, xOf(i), botY + hEach + 4);
+    });
+
+    // Crosshair hover
+    if (trendHoverIdx >= 0 && trendBuf[trendHoverIdx]) {
+      const pt = trendBuf[trendHoverIdx];
+      const hx = xOf(trendHoverIdx);
+      ctx.beginPath();
+      ctx.setLineDash([3, 3]);
+      ctx.strokeStyle = 'rgba(248, 250, 252, 0.45)';
+      ctx.moveTo(hx, topY); ctx.lineTo(hx, botY + hEach);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath(); ctx.arc(hx, fy(pt.f), 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#10b981';
+      ctx.beginPath(); ctx.arc(hx, py(pt.p), 3.5, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  /* ==================== EmsCore 100ms Simulation Engine ==================== */
+  function stepCore(dt = 0.1) {
+    core.alarm = 0;
+    let rawHz = 50.0;
+    if (core.source_sim) {
+      if (core.auto_sweep) {
+        core.sim_hz = 50.0 + 0.35 * Math.sin(2 * Math.PI * core.runtime_sec / 24.0);
+      }
+      rawHz = core.sim_hz;
+    }
+    core.freq_hz = core.freq_hz + core.filt_alpha * (rawHz - core.freq_hz);
+    if (core.comm_fault) core.alarm |= ALARM_COMM_FAULT;
+    if (core.freq_hz > 50.5) core.alarm |= ALARM_OVER_FREQ;
+    if (core.freq_hz < 49.5) core.alarm |= ALARM_UNDER_FREQ;
+    if (core.soc_pct >= core.soc_max_pct) core.alarm |= ALARM_SOC_HIGH;
+    if (core.soc_pct <= core.soc_min_pct) core.alarm |= ALARM_SOC_LOW;
+
+    // Target power
+    let target = 0.0;
+    if (!core.run || core.comm_fault) {
+      core.dev_count = core.dev_dir = 0;
+      target = 0.0;
+    } else if (core.mode === 1) {
+      target = core.manual_set_kw;
+    } else if (core.strategy === 1) {
+      target = core.plan_kw[new Date().getHours()] || 0.0;
+    } else {
+      const dev = core.freq_hz - core.nominal_hz;
+      if (Math.abs(dev) <= core.deadband_hz) {
+        core.dev_count = core.dev_dir = 0;
+        target = 0.0;
+      } else {
+        const dir = dev > 0 ? 1 : -1;
+        if (dir !== core.dev_dir) { core.dev_count = 0; core.dev_dir = dir; }
+        core.dev_count++;
+        if (core.dev_count >= core.confirm_cycles) {
+          target = -dir * (Math.abs(dev) - core.deadband_hz) * core.droop_k;
+        }
+      }
+    }
+
+    if (!core.run || core.comm_fault) {
+      core.target_kw = core.power_kw = 0.0;
+      core.state = !core.run ? 0 : 4;
+    } else {
+      if ((target < 0 && core.soc_pct >= core.soc_max_pct) || (target > 0 && core.soc_pct <= core.soc_min_pct)) target = 0;
+      if (Math.abs(target) > core.p_max_kw) { core.alarm |= ALARM_PWR_LIMIT; target = Math.sign(target) * core.p_max_kw; }
+      core.target_kw = target;
+      const maxDelta = core.ramp_kw_per_sec * dt;
+      const delta = Math.max(-maxDelta, Math.min(maxDelta, target - core.power_kw));
+      let p = core.power_kw + delta;
+      if (Math.abs(p) < 0.01) p = 0;
+
+      const pctPerKw = 100.0 * dt / (3600.0 * core.cap_kwh);
+      if (p < 0) {
+        core.soc_pct = Math.min(core.soc_max_pct, core.soc_pct - p * pctPerKw * core.eff_chg);
+      } else if (p > 0) {
+        core.soc_pct = Math.max(core.soc_min_pct, core.soc_pct - p * pctPerKw / core.eff_dis);
+      }
+      core.power_kw = p;
+      core.state = Math.abs(p) < 0.5 ? 1 : (p < 0 ? 2 : 3);
+    }
+
+    core.tick++;
+    core.runtime_sec += dt;
+    if (core.tick % 5 === 0) {
+      if (devCfg.cms.collecting) devCfg.cms.ok++;
+      if (devCfg.pcs.collecting) devCfg.pcs.ok++;
+    }
+
+    if (trendFollow) {
+      trendBuf.push({ t: nowStr(false), f: core.freq_hz, p: core.power_kw });
+      if (trendBuf.length > MAX_POINTS) trendBuf.shift();
+    }
+  }
+
+  /* ==================== Live UI Refresh ==================== */
+  function setSvgSwitch(id, label, on) {
+    const g = $(id);
+    if (!g) return;
+    const rect = g.querySelector('rect'), text = g.querySelector('text');
+    rect.setAttribute('fill', on ? '#0c2029' : '#26131c');
+    rect.setAttribute('stroke', on ? '#10b981' : '#ef4444');
+    text.setAttribute('fill', on ? '#34d399' : '#f87171');
+    text.textContent = `${label} ${on ? '合' : '分'}`;
+  }
+
+  function refreshAll() {
+    const c = core;
+    const stName = STATE_NAME[c.state];
+    const volt = 230.0 + 0.8 * (c.freq_hz - 50.0);
+    const iPhase = Math.abs(c.power_kw) * 1000 / (3 * volt);
+    const commOk = !c.comm_fault;
+    const hasAlarm = Boolean(c.alarm & (ALARM_COMM_FAULT | ALARM_OVER_FREQ | ALARM_UNDER_FREQ));
+
+    // Clock & Bottom Status Dock
+    $('sbClock').textContent = nowStr(true);
+    const ticker = $('sbTicker');
+    ticker.className = 'sb-ticker mono' + (hasAlarm ? ' alarm' : (c.alarm ? ' warn' : ''));
+    $('sbTickerDot').className = 'dot ' + (hasAlarm ? 'dot-red' : (c.alarm ? 'dot-amber' : 'dot-green'));
+    const lastEvt = c.events.length ? c.events[c.events.length - 1] : '系统就绪';
+    $('sbTickerText').textContent = `仿真 ${stName}  |  f=${c.freq_hz.toFixed(3)}Hz  |  P=${c.power_kw >= 0 ? '+' : ''}${c.power_kw.toFixed(2)}kW  |  SOC=${c.soc_pct.toFixed(1)}%  |  ${lastEvt}`;
+
+    const setLinkDot = (id, state) => {
+      const dot = $(id).querySelector('.dot');
+      dot.className = 'dot ' + (state === 'ok' ? 'dot-green' : state === 'err' ? 'dot-red' : 'dot-muted');
+    };
+    setLinkDot('sbPcs', devCfg.pcs.collecting ? 'ok' : (commOk ? 'ok' : 'err'));
+    setLinkDot('sbBms', devCfg.bms.simulate ? (commOk ? 'ok' : 'err') : 'off');
+    setLinkDot('sbCms', devCfg.cms.collecting ? (commOk || !devCfg.cms.simulate ? 'ok' : 'err') : 'off');
+    setLinkDot('sbIo', commOk ? 'ok' : 'err');
+    setLinkDot('sbCool', commOk ? 'ok' : 'err');
+    setLinkDot('sbFire', commOk ? 'ok' : 'err');
+
+    // Page 1: Overview
+    if (currentPage === 0) {
+      $('ovStrategyTag').textContent = c.mode === 1 ? '模式：手动控制优先' : `策略：${STRAT_NAME[c.strategy]}`;
+      $('ovRunBadge').textContent = c.state === 4 ? '通信故障停机' : (c.run ? '系统运行中' : '系统已停机');
+      $('ovRunBadge').className = c.state === 4 ? 'tag tag-red' : (c.run ? 'tag tag-green' : 'tag tag-muted');
+
+      $('kpiPower').textContent = (c.power_kw >= 0 ? '+' : '') + c.power_kw.toFixed(2);
+      $('kpiPower').style.color = c.state === 2 ? '#38bdf8' : (c.state === 3 ? '#34d399' : '#f8fbff');
+      $('kpiStateTag').textContent = stName;
+      $('kpiStateTag').className = c.state === 2 ? 'tag tag-blue' : (c.state === 3 ? 'tag tag-green' : (c.state === 4 ? 'tag tag-red' : 'tag tag-muted'));
+      $('kpiPowerBar').style.width = `${Math.min(100, Math.abs(c.power_kw) / c.p_max_kw * 100)}%`;
+      $('kpiPowerBar').style.background = c.power_kw < 0 ? 'var(--accent)' : 'var(--green)';
+      $('kpiTargetPower').textContent = `目标 ${c.target_kw >= 0 ? '+' : ''}${c.target_kw.toFixed(1)} kW`;
+
+      $('kpiSoc').textContent = c.soc_pct.toFixed(1);
+      $('kpiEnergy').textContent = `${(c.cap_kwh * c.soc_pct / 100).toFixed(1)} / ${c.cap_kwh} kWh`;
+      $('kpiSocBar').style.width = `${c.soc_pct}%`;
+      $('kpiSocLimits').textContent = `保护区间 ${c.soc_min_pct}% – ${c.soc_max_pct}%`;
+
+      $('kpiFreq').textContent = c.freq_hz.toFixed(3);
+      const dev = c.freq_hz - 50.0;
+      $('kpiFreqDev').textContent = `Δf = ${dev >= 0 ? '+' : ''}${dev.toFixed(3)} Hz`;
+      $('kpiDeadband').textContent = `死区 ±${c.deadband_hz.toFixed(3)} Hz`;
+      const inDead = Math.abs(dev) <= c.deadband_hz;
+      $('kpiFreqZone').textContent = inDead ? '死区内' : (dev > 0 ? '高频吸收' : '低频支撑');
+      $('kpiFreqZone').className = inDead ? 'tag tag-muted' : (dev > 0 ? 'tag tag-blue' : 'tag tag-green');
+      $('kpiFreqBar').style.width = `${Math.min(100, Math.max(0, (c.freq_hz - 49.4) / 1.2 * 100))}%`;
+
+      $('kpiModeTag').textContent = `${MODE_NAME[c.mode]}模式`;
+      $('kpiModeTag').className = c.mode === 0 ? 'tag tag-blue' : 'tag tag-amber';
+      $('kpiVolt').textContent = volt.toFixed(1);
+      $('kpiCurrentTotal').textContent = `I_ac ${iPhase.toFixed(1)} A`;
+      const sec = Math.floor(c.runtime_sec);
+      const hh = String(Math.floor(sec/3600)).padStart(2,'0'), mm = String(Math.floor((sec%3600)/60)).padStart(2,'0'), ss = String(sec%60).padStart(2,'0');
+      $('kpiUptime').textContent = `运行 ${hh}:${mm}:${ss}`;
+
+      $('ovRunTxt').textContent = c.run ? 'RUN' : 'STOP';
+      $('ovRunTxt').style.color = c.run ? 'var(--green)' : 'var(--red)';
+      $('ovModeHint').textContent = c.mode === 0 ? STRAT_NAME[c.strategy] : '手动覆盖';
+
+      // LEDs
+      const setLed = (id, on, cls, dotCls) => {
+        const el = $(id);
+        el.className = 'led-pill' + (on ? ' ' + cls : '');
+        el.querySelector('.dot').className = 'dot ' + (on ? dotCls : 'dot-muted');
+      };
+      setLed('ledRun', c.run && !hasAlarm, 'on-green', 'dot-green');
+      setLed('ledChg', c.state === 2, 'on-blue', 'dot-blue');
+      setLed('ledDis', c.state === 3, 'on-amber', 'dot-amber');
+      setLed('ledFlt', c.state === 4 || hasAlarm, 'on-red', 'dot-red');
+
+      // SVG Wiring live update
+      const activeRun = c.run && c.state !== 4;
+      const qsOn = activeRun && c.switches.qs;
+      const kmOn = activeRun && c.switches.km;
+      const qfOn = activeRun && c.switches.qf;
+      [1,2,3].forEach(i => {
+        setSvgSwitch(`wQs${i}`, `${i}QS`, qsOn);
+        setSvgSwitch(`wKm${i}`, `${i}KM`, kmOn);
+        setSvgSwitch(`wQf${i}`, `${i}QF`, qfOn);
+      });
+
+      const soc1 = Math.min(100, c.soc_pct + 0.2), soc2 = Math.max(0, c.soc_pct - 0.2), soc3 = Math.min(100, 70 + (c.soc_pct - 50)*0.4);
+      const u1 = 612 + 2 * soc1, u2 = 608 + 2 * soc2, u3 = 750 + 0.3 * soc3;
+      const p1 = c.power_kw * 0.4, p2 = c.power_kw * 0.4, p3 = c.power_kw * 0.2;
+      $('wSoc1').textContent = `${soc1.toFixed(1)}%`;
+      $('wSoc2').textContent = `${soc2.toFixed(1)}%`;
+      $('wSoc3').textContent = `${soc3.toFixed(1)}%`;
+      $('wSocBar1').setAttribute('height', Math.max(4, soc1 * 0.28));
+      $('wSocBar1').setAttribute('y', 60 - Math.max(4, soc1 * 0.28));
+      $('wSocBar2').setAttribute('height', Math.max(4, soc2 * 0.28));
+      $('wSocBar2').setAttribute('y', 60 - Math.max(4, soc2 * 0.28));
+
+      $('wUdc1').textContent = `${u1.toFixed(1)} V`;
+      $('wUdc2').textContent = `${u2.toFixed(1)} V`;
+      $('wUdc3').textContent = `${u3.toFixed(1)} V`;
+      $('wIdc1').textContent = `${p1>=0?'+':''}${(p1*1000/u1).toFixed(1)} A`;
+      $('wIdc2').textContent = `${p2>=0?'+':''}${(p2*1000/u2).toFixed(1)} A`;
+      $('wIdc3').textContent = `${p3>=0?'+':''}${(p3*1000/u3).toFixed(1)} A`;
+      $('wTmp1').textContent = `${(25.0 + Math.abs(c.power_kw)*0.025).toFixed(1)} ℃`;
+      $('wTmp2').textContent = `${(24.4 + Math.abs(c.power_kw)*0.022).toFixed(1)} ℃`;
+      $('wTmp3').textContent = `${(22.5 + Math.abs(c.power_kw)*0.015).toFixed(1)} ℃`;
+
+      $('wIac1').textContent = `${(iPhase*0.4).toFixed(1)} A`;
+      $('wIac2').textContent = `${(iPhase*0.4).toFixed(1)} A`;
+      $('wIac3').textContent = `${(iPhase*0.2).toFixed(1)} A`;
+      $('wPbr1').textContent = `${p1>=0?'+':''}${p1.toFixed(1)} kW`;
+      $('wPbr2').textContent = `${p2>=0?'+':''}${p2.toFixed(1)} kW`;
+      $('wPbr3').textContent = `${p3>=0?'+':''}${p3.toFixed(1)} kW`;
+
+      $('wUa').textContent = `${volt.toFixed(2)} V`;
+      $('wUb').textContent = `${(volt - 0.35).toFixed(2)} V`;
+      $('wUc').textContent = `${(volt + 0.35).toFixed(2)} V`;
+      $('wFreq').textContent = `${c.freq_hz.toFixed(3)} Hz`;
+      $('wIa').textContent = `${iPhase.toFixed(1)} A`;
+      $('wIb').textContent = `${(iPhase * 0.99).toFixed(1)} A`;
+      $('wIc').textContent = `${(iPhase * 1.01).toFixed(1)} A`;
+      $('wPtot').textContent = `${c.power_kw>=0?'+':''}${c.power_kw.toFixed(2)} kW`;
+      $('wPtot').setAttribute('fill', c.power_kw < 0 ? '#38bdf8' : '#34d399');
+      $('wState').textContent = stName;
+      $('wState').setAttribute('fill', c.state === 4 ? '#ef4444' : (c.state === 2 ? '#38bdf8' : '#34d399'));
+
+      // Energy flow animation
+      const flowing = qsOn && kmOn && qfOn && (c.state === 2 || c.state === 3);
+      const flowColor = c.state === 2 ? '#38bdf8' : '#10b981';
+      $('svgFlowGroup').setAttribute('stroke', flowColor);
+      ['flow1','flow2','flow3'].forEach(fid => {
+        const el = $(fid);
+        el.className.baseVal = flowing ? (c.state === 2 ? 'flow-line rev' : 'flow-line') : 'flow-line idle';
+      });
+
+      $('trendFreqNow').textContent = `频率 ${c.freq_hz.toFixed(3)} Hz`;
+      $('trendPowerNow').textContent = `功率 ${c.power_kw >= 0 ? '+' : ''}${c.power_kw.toFixed(2)} kW`;
+      drawTrendChart();
+    }
+
+    // Page 2: PCS
+    if (currentPage === 1) {
+      if (devCfg.pcs.collecting) {
+        renderPcsReal();
+      } else {
+        const simRows = [
+          ['输出A相电压', volt.toFixed(2), 'V'], ['输出B相电压', volt.toFixed(2), 'V'], ['输出C相电压', volt.toFixed(2), 'V'],
+          ['输出A相电流', iPhase.toFixed(2), 'A'], ['输出B相电流', iPhase.toFixed(2), 'A'], ['输出C相电流', iPhase.toFixed(2), 'A'],
+          ['输出总有功功率', c.power_kw.toFixed(2), 'kW'], ['输出总无功功率', '0.00', 'kVar'], ['电网频率', c.freq_hz.toFixed(3), 'Hz'],
+        ];
+        $('pcsSimTable').innerHTML = simRows.map(([n,v,u]) => `<tr><td>${n}</td><td class="num">${v}</td><td style="color:var(--muted)">${u}</td></tr>`).join('');
+        $('pcsSimRunTag').textContent = c.run ? '运行中' : '已停机';
+        $('pcsSimRunTag').className = c.run ? 'tag tag-green' : 'tag tag-muted';
+        const badFreq = Boolean(c.alarm & (ALARM_OVER_FREQ | ALARM_UNDER_FREQ));
+        $('pcsSimFaultTable').innerHTML = PCS_SIM_F1.map((f1, i) => {
+          const f2 = PCS_SIM_F2[i];
+          const s2Bad = (i === 8 && !commOk) || (i === 10 && badFreq);
+          return `<tr><td>${f1}</td><td class="center"><span class="tag tag-green">正常</span></td><td>${f2}</td><td class="center"><span class="tag ${s2Bad ? 'tag-red' : 'tag-green'}">${s2Bad ? '故障' : '正常'}</span></td></tr>`;
+        }).join('');
+      }
+    }
+
+    // Page 3: BMS
+    if (currentPage === 2 && devCfg.bms.simulate) {
+      const bv = 600 + 2 * c.soc_pct;
+      const bc = c.power_kw * 1000 / bv;
+      const cellV = 3.3 + c.soc_pct * 0.004;
+      const modT = 25 + Math.abs(c.power_kw) * 0.03;
+      const circ = 182.2;
+      $('bmsSocRing').setAttribute('stroke-dashoffset', (circ * (1 - c.soc_pct / 100)).toFixed(1));
+      $('bmsSocRingTxt').textContent = `${Math.round(c.soc_pct)}%`;
+      $('bmsSocBig').textContent = `${c.soc_pct.toFixed(1)}%`;
+      $('bmsRunStateTxt').textContent = `状态：${stName}`;
+      $('bmsVoltTop').textContent = `${bv.toFixed(1)} V`;
+      $('bmsCurrTop').textContent = `${bc >= 0 ? '+' : ''}${bc.toFixed(2)} A`;
+      $('bmsCellVTop').textContent = `${cellV.toFixed(3)} V`;
+
+      const bmsRows = [
+        ['簇组电压', bv.toFixed(2), 'V'], ['簇组电流', bc.toFixed(2), 'A'], ['簇组模块温度', modT.toFixed(2), '℃'],
+        ['簇组SOC', c.soc_pct.toFixed(2), '%'], ['簇组SOH', '98.00', '%'], ['簇组绝缘电阻', '9999.00', 'KΩ'],
+        ['簇平均单体电压', cellV.toFixed(3), 'V'], ['簇平均单体温度', '25.00', '℃'], ['簇组SOE', c.soc_pct.toFixed(2), '%'],
+        ['单体温度极差值', '1.80', '℃'], ['单体电压极差值', '0.012', 'V'], ['簇实时充放电功率', c.power_kw.toFixed(2), 'kW'],
+      ];
+      $('bmsDataTbody').innerHTML = bmsRows.map(([n,v,u]) => `<tr><td>${n}</td><td class="num">${v}</td><td style="color:var(--muted)">${u}</td></tr>`).join('');
+
+      $('bmsStateGrid').innerHTML = BMS_STATES.map((s, i) => {
+        let txt = '正常', cls = 'tag-green';
+        if (i === 1 && c.state === 2) { txt = '动作'; cls = 'tag-blue'; }
+        if (i === 2 && c.state === 3) { txt = '动作'; cls = 'tag-amber'; }
+        if (i === 5 && (c.alarm & ALARM_SOC_HIGH)) { txt = '动作'; cls = 'tag-red'; }
+        if (i === 6 && (c.alarm & ALARM_SOC_LOW))  { txt = '动作'; cls = 'tag-red'; }
+        if (i === 8 && c.state === 4) { txt = '故障'; cls = 'tag-red'; }
+        return `<div class="state-row"><span>${s}</span><span class="tag ${cls}">${txt}</span></div>`;
+      }).join('');
+
+      $('bmsFaultTbody').innerHTML = BMS_FAULTS.map(f =>
+        `<tr><td>${f}</td><td class="center"><span class="dot dot-green"></span></td><td class="center"><span class="dot dot-green"></span></td><td class="center"><span class="dot dot-green"></span></td></tr>`
+      ).join('');
+    }
+
+    // Page 4: CMS
+    if (currentPage === 3 && c.tick % 5 === 0) renderCms();
+
+    // Page 5: Cooling & Fire
+    if (currentPage === 4) {
+      const temp = (25.0 + Math.abs(c.power_kw) * 0.02).toFixed(2);
+      $('coolTempTag').textContent = `出水 ${temp} ℃ / 回水 ${temp} ℃`;
+      $('coolFireTbody').innerHTML = COOL_FIRE.map(n => `<tr><td>${n}</td><td class="center"><span class="tag tag-green">正常</span></td></tr>`).join('');
+      const rv = ['25.00','2.00','2.00','2.00','0',temp,temp,'25.00','2.50','2.50','0','停止','停止'];
+      $('coolRunTbody').innerHTML = COOL_RUN.map(([n,u], i) => `<tr><td>${n}</td><td class="num">${rv[i]}</td><td style="color:var(--muted)">${u}</td></tr>`).join('');
+      $('coolSetTbody').innerHTML = COOL_SET.map(([n,v], i) => `<tr><td>${n}</td><td class="num">${i === 0 ? (c.run ? 'ON' : 'OFF') : v}</td></tr>`).join('');
+      $('coolAlarmTbody').innerHTML = COOL_ALARMS.map(n => `<tr><td>${n}</td><td class="center mono" style="color:var(--muted)">0</td></tr>`).join('');
+    }
+
+    // Page 6: Comms & IO
+    if (currentPage === 5) {
+      $('ioCommTbody').innerHTML = IO_COMM.map((name, i) => {
+        let desc = '本地仿真通道', lbl = commOk ? '模拟' : '模拟异常', cls = commOk ? 'tag-green' : 'tag-red';
+        if (i === 0) {
+          desc = devCfg.pcs.collecting ? `${devCfg.pcs.port} · 04H` : '本地仿真';
+          lbl = devCfg.pcs.collecting ? '在线' : (commOk ? '模拟' : '模拟异常');
+          cls = (devCfg.pcs.collecting || commOk) ? 'tag-green' : 'tag-red';
+        } else if (i === 1) {
+          desc = devCfg.bms.simulate ? '本地仿真（协议未接入）' : '已关闭模拟';
+          lbl = devCfg.bms.simulate ? (commOk ? '模拟' : '模拟异常') : '停采';
+          cls = !devCfg.bms.simulate ? 'tag-muted' : (commOk ? 'tag-green' : 'tag-red');
+        } else if (i === IO_COMM.length - 1) {
+          desc = devCfg.cms.simulate ? '模拟数据源' : `${devCfg.cms.port} · 03H`;
+          lbl = !devCfg.cms.collecting ? '停采' : (devCfg.cms.simulate ? (commOk ? '模拟' : '模拟异常') : '在线');
+          cls = !devCfg.cms.collecting ? 'tag-muted' : ((commOk || !devCfg.cms.simulate) ? 'tag-green' : 'tag-red');
+        }
+        return `<tr><td style="font-weight:500">${name}</td><td class="mono" style="font-size:11.5px;color:var(--muted)">${desc}</td><td class="center"><span class="tag ${cls}">${lbl}</span></td></tr>`;
+      }).join('');
+
+      $('ioDiTbody').innerHTML = IO_DI.map((name, i) => {
+        const on = i === 1 && c.run && c.switches.qf;
+        return `<tr><td class="mono" style="color:var(--muted)">DI${i+1}</td><td>${name}</td><td class="center"><span class="tag ${on ? 'tag-green' : 'tag-muted'}">${on ? 'ON' : 'OFF'}</span></td></tr>`;
+      }).join('');
+
+      $('ioDoTbody').innerHTML = IO_DO.map((name, i) => {
+        const on = (i === 0 || i === 1) && c.run;
+        const flt = i === 2 && hasAlarm;
+        const cls = flt ? 'tag-red' : (on ? 'tag-green' : 'tag-muted');
+        return `<tr><td class="mono" style="color:var(--muted)">DO${i+1}</td><td>${name}</td><td class="center"><span class="tag ${cls}">${(on || flt) ? 'ON' : 'OFF'}</span></td></tr>`;
+      }).join('');
+    }
+
+    // Page 7: Strategy live readouts
+    if (currentPage === 6) {
+      $('stCurrentTag').textContent = c.mode === 1 ? '手动模式优先，自动策略暂停' : `当前策略：${STRAT_NAME[c.strategy]}`;
+      $('stCurrentTag').className = c.mode === 1 ? 'tag tag-amber' : 'tag tag-blue';
+      const hr = new Date().getHours();
+      $('stHeaderHint').textContent = c.strategy === 1
+        ? `计划模式：当前 ${String(hr).padStart(2,'0')}:00 时段计划 ${fmtPlan(c.plan_kw[hr])} kW（负值充电 / 正值放电）`
+        : `频率策略：f > 50Hz 充电 | f < 50Hz 放电 | 死区 ±${c.deadband_hz.toFixed(3)}Hz`;
+      $('simFreqVal').textContent = c.source_sim ? `${c.sim_hz.toFixed(3)} Hz` : '50.000 Hz';
+      if (c.auto_sweep && c.source_sim) $('simFreqSlider').value = Math.round(c.sim_hz * 100);
+    }
+  }
+
+  /* ==================== Init ==================== */
+  function init() {
+    // Seed initial realistic history (8s of sweep)
+    for (let i = 0; i < 80; i++) stepCore(0.1);
+    refreshSerialPorts();
+    selectSerialTab('cms');
+    updateSettingsSummary();
+    renderCms();
+    renderPcsReal();
+    renderPlanSchedule();
+
+    logOp('认证', '系统登录', 'admin', '系统管理员登录台区储能 EMS 监控系统');
+    coreLog('系统上电：自动模式 / 频率响应（±0.35 Hz 自动扫频演示）', 'INFO', 'EMS');
+    coreLog('PCS 04H 只读采集已连接：/dev/pts/0（9600 8N1）', 'INFO', 'PCS');
+    coreLog('CMS 03H 模拟数据源采集运行中（20 保持寄存器）', 'INFO', 'CMS');
+    // Pre-populate alarm center with the 2 PCS demo faults matching preview screenshot
+    alarms.push(
+      { seq: alarmSeq++, ts: nowStr(true), level: 'ALARM', source: 'PCS', message: '主控 表地址 20 BIT0 FPGA故障标志', key: 'PCS:主控20', acked: false, cleared: false },
+      { seq: alarmSeq++, ts: nowStr(true), level: 'ALARM', source: 'PCS', message: 'ACDC4 表地址 66 BIT2 频率错误报警', key: 'PCS:ACDC4_66', acked: false, cleared: false }
+    );
+    updateAlarmUI();
+
+    resizeTrendCanvas();
+    refreshAll();
+    setInterval(() => { stepCore(0.1); refreshAll(); }, 100);
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>

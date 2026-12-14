@@ -1,0 +1,3186 @@
+<?xml version='1.0' encoding='utf-8'?>
+<ui version="4.0">
+ <class>pageCooling</class>
+ <widget class="QWidget" name="pageCooling">
+  <property name="enabled">
+   <bool>true</bool>
+  </property>
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>1920</width>
+    <height>988</height>
+   </rect>
+  </property>
+  <property name="sizePolicy">
+   <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
+    <horstretch>0</horstretch>
+    <verstretch>0</verstretch>
+   </sizepolicy>
+  </property>
+  <property name="minimumSize">
+   <size>
+    <width>0</width>
+    <height>0</height>
+   </size>
+  </property>
+  <property name="maximumSize">
+   <size>
+    <width>16777215</width>
+    <height>16777215</height>
+   </size>
+  </property>
+  <property name="minimumWidth">
+   <number>0</number>
+  </property>
+  <property name="minimumHeight">
+   <number>0</number>
+  </property>
+  <property name="maximumWidth">
+   <number>16777215</number>
+  </property>
+  <property name="maximumHeight">
+   <number>16777215</number>
+  </property>
+  <property name="sizeIncrement">
+   <size>
+    <width>0</width>
+    <height>0</height>
+   </size>
+  </property>
+  <property name="baseSize">
+   <size>
+    <width>0</width>
+    <height>0</height>
+   </size>
+  </property>
+  <property name="cursor">
+   <cursorShape>ArrowCursor</cursorShape>
+  </property>
+  <property name="mouseTracking">
+   <bool>false</bool>
+  </property>
+  <property name="tabletTracking">
+   <bool>false</bool>
+  </property>
+  <property name="focusPolicy">
+   <enum>Qt::NoFocus</enum>
+  </property>
+  <property name="contextMenuPolicy">
+   <enum>Qt::DefaultContextMenu</enum>
+  </property>
+  <property name="acceptDrops">
+   <bool>false</bool>
+  </property>
+  <property name="windowTitle">
+   <string />
+  </property>
+  <property name="toolTip">
+   <string />
+  </property>
+  <property name="toolTipDuration">
+   <number>-1</number>
+  </property>
+  <property name="statusTip">
+   <string />
+  </property>
+  <property name="whatsThis">
+   <string />
+  </property>
+  <property name="accessibleName">
+   <string />
+  </property>
+  <property name="accessibleDescription">
+   <string />
+  </property>
+  <property name="layoutDirection">
+   <enum>Qt::LeftToRight</enum>
+  </property>
+  <property name="autoFillBackground">
+   <bool>false</bool>
+  </property>
+  <property name="locale">
+   <locale language="Chinese" country="China" />
+  </property>
+  <property name="inputMethodHints">
+   <set>Qt::ImhNone</set>
+  </property>
+  <layout class="QVBoxLayout" name="pageCooling_vl" stretch="0,0">
+   <property name="spacing">
+    <number>6</number>
+   </property>
+   <property name="sizeConstraint">
+    <enum>QLayout::SetDefaultConstraint</enum>
+   </property>
+   <item>
+    <widget class="QLabel" name="pageCooling_title">
+     <property name="enabled">
+      <bool>true</bool>
+     </property>
+     <property name="geometry">
+      <rect>
+       <x>12</x>
+       <y>10</y>
+       <width>1896</width>
+       <height>17</height>
+      </rect>
+     </property>
+     <property name="sizePolicy">
+      <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
+       <horstretch>0</horstretch>
+       <verstretch>0</verstretch>
+      </sizepolicy>
+     </property>
+     <property name="minimumSize">
+      <size>
+       <width>0</width>
+       <height>0</height>
+      </size>
+     </property>
+     <property name="maximumSize">
+      <size>
+       <width>16777215</width>
+       <height>16777215</height>
+      </size>
+     </property>
+     <property name="minimumWidth">
+      <number>0</number>
+     </property>
+     <property name="minimumHeight">
+      <number>0</number>
+     </property>
+     <property name="maximumWidth">
+      <number>16777215</number>
+     </property>
+     <property name="maximumHeight">
+      <number>16777215</number>
+     </property>
+     <property name="sizeIncrement">
+      <size>
+       <width>0</width>
+       <height>0</height>
+      </size>
+     </property>
+     <property name="baseSize">
+      <size>
+       <width>0</width>
+       <height>0</height>
+      </size>
+     </property>
+     <property name="font">
+      <font>
+       <family>Microsoft YaHei</family>
+       <pointsize>-1</pointsize>
+      </font>
+     </property>
+     <property name="cursor">
+      <cursorShape>ArrowCursor</cursorShape>
+     </property>
+     <property name="mouseTracking">
+      <bool>false</bool>
+     </property>
+     <property name="tabletTracking">
+      <bool>false</bool>
+     </property>
+     <property name="focusPolicy">
+      <enum>Qt::NoFocus</enum>
+     </property>
+     <property name="contextMenuPolicy">
+      <enum>Qt::DefaultContextMenu</enum>
+     </property>
+     <property name="acceptDrops">
+      <bool>false</bool>
+     </property>
+     <property name="windowTitle">
+      <string />
+     </property>
+     <property name="toolTip">
+      <string />
+     </property>
+     <property name="toolTipDuration">
+      <number>-1</number>
+     </property>
+     <property name="statusTip">
+      <string />
+     </property>
+     <property name="whatsThis">
+      <string />
+     </property>
+     <property name="accessibleName">
+      <string />
+     </property>
+     <property name="accessibleDescription">
+      <string />
+     </property>
+     <property name="layoutDirection">
+      <enum>Qt::LeftToRight</enum>
+     </property>
+     <property name="autoFillBackground">
+      <bool>false</bool>
+     </property>
+     <property name="styleSheet">
+      <string notr="true" />
+     </property>
+     <property name="locale">
+      <locale language="Chinese" country="China" />
+     </property>
+     <property name="inputMethodHints">
+      <set>Qt::ImhNone</set>
+     </property>
+     <property name="frameShape">
+      <enum>QFrame::NoFrame</enum>
+     </property>
+     <property name="frameShadow">
+      <enum>QFrame::Plain</enum>
+     </property>
+     <property name="lineWidth">
+      <number>1</number>
+     </property>
+     <property name="midLineWidth">
+      <number>0</number>
+     </property>
+     <property name="frameRect">
+      <rect>
+       <x>0</x>
+       <y>0</y>
+       <width>1896</width>
+       <height>17</height>
+      </rect>
+     </property>
+     <property name="text">
+      <string>液冷消防  /  液冷机组与消防系统</string>
+     </property>
+     <property name="textFormat">
+      <enum>Qt::AutoText</enum>
+     </property>
+     <property name="scaledContents">
+      <bool>false</bool>
+     </property>
+     <property name="alignment">
+      <set>Qt::AlignCenter</set>
+     </property>
+     <property name="wordWrap">
+      <bool>false</bool>
+     </property>
+     <property name="margin">
+      <number>0</number>
+     </property>
+     <property name="indent">
+      <number>-1</number>
+     </property>
+     <property name="openExternalLinks">
+      <bool>false</bool>
+     </property>
+     <property name="textInteractionFlags">
+      <set>Qt::LinksAccessibleByMouse</set>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <layout class="QHBoxLayout" name="cool_h" stretch="0,0,0">
+     <property name="spacing">
+      <number>10</number>
+     </property>
+     <property name="sizeConstraint">
+      <enum>QLayout::SetDefaultConstraint</enum>
+     </property>
+     <item>
+      <layout class="QVBoxLayout" name="cool_left" stretch="0,0">
+       <property name="spacing">
+        <number>10</number>
+       </property>
+       <property name="sizeConstraint">
+        <enum>QLayout::SetDefaultConstraint</enum>
+       </property>
+       <item>
+        <widget class="QLabel" name="cool_alarm_level">
+         <property name="enabled">
+          <bool>true</bool>
+         </property>
+         <property name="geometry">
+          <rect>
+           <x>12</x>
+           <y>33</y>
+           <width>625</width>
+           <height>17</height>
+          </rect>
+         </property>
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
+         <property name="minimumSize">
+          <size>
+           <width>0</width>
+           <height>0</height>
+          </size>
+         </property>
+         <property name="maximumSize">
+          <size>
+           <width>16777215</width>
+           <height>16777215</height>
+          </size>
+         </property>
+         <property name="minimumWidth">
+          <number>0</number>
+         </property>
+         <property name="minimumHeight">
+          <number>0</number>
+         </property>
+         <property name="maximumWidth">
+          <number>16777215</number>
+         </property>
+         <property name="maximumHeight">
+          <number>16777215</number>
+         </property>
+         <property name="sizeIncrement">
+          <size>
+           <width>0</width>
+           <height>0</height>
+          </size>
+         </property>
+         <property name="baseSize">
+          <size>
+           <width>0</width>
+           <height>0</height>
+          </size>
+         </property>
+         <property name="font">
+          <font>
+           <family>Microsoft YaHei</family>
+           <pointsize>-1</pointsize>
+          </font>
+         </property>
+         <property name="cursor">
+          <cursorShape>ArrowCursor</cursorShape>
+         </property>
+         <property name="mouseTracking">
+          <bool>false</bool>
+         </property>
+         <property name="tabletTracking">
+          <bool>false</bool>
+         </property>
+         <property name="focusPolicy">
+          <enum>Qt::NoFocus</enum>
+         </property>
+         <property name="contextMenuPolicy">
+          <enum>Qt::DefaultContextMenu</enum>
+         </property>
+         <property name="acceptDrops">
+          <bool>false</bool>
+         </property>
+         <property name="windowTitle">
+          <string />
+         </property>
+         <property name="toolTip">
+          <string />
+         </property>
+         <property name="toolTipDuration">
+          <number>-1</number>
+         </property>
+         <property name="statusTip">
+          <string />
+         </property>
+         <property name="whatsThis">
+          <string />
+         </property>
+         <property name="accessibleName">
+          <string />
+         </property>
+         <property name="accessibleDescription">
+          <string />
+         </property>
+         <property name="layoutDirection">
+          <enum>Qt::LeftToRight</enum>
+         </property>
+         <property name="autoFillBackground">
+          <bool>false</bool>
+         </property>
+         <property name="styleSheet">
+          <string notr="true" />
+         </property>
+         <property name="locale">
+          <locale language="Chinese" country="China" />
+         </property>
+         <property name="inputMethodHints">
+          <set>Qt::ImhNone</set>
+         </property>
+         <property name="frameShape">
+          <enum>QFrame::NoFrame</enum>
+         </property>
+         <property name="frameShadow">
+          <enum>QFrame::Plain</enum>
+         </property>
+         <property name="lineWidth">
+          <number>1</number>
+         </property>
+         <property name="midLineWidth">
+          <number>0</number>
+         </property>
+         <property name="frameRect">
+          <rect>
+           <x>0</x>
+           <y>0</y>
+           <width>625</width>
+           <height>17</height>
+          </rect>
+         </property>
+         <property name="text">
+          <string>报警等级  0</string>
+         </property>
+         <property name="textFormat">
+          <enum>Qt::AutoText</enum>
+         </property>
+         <property name="scaledContents">
+          <bool>false</bool>
+         </property>
+         <property name="alignment">
+          <set>Qt::AlignLeading|Qt::AlignVCenter</set>
+         </property>
+         <property name="wordWrap">
+          <bool>false</bool>
+         </property>
+         <property name="margin">
+          <number>0</number>
+         </property>
+         <property name="indent">
+          <number>-1</number>
+         </property>
+         <property name="openExternalLinks">
+          <bool>false</bool>
+         </property>
+         <property name="textInteractionFlags">
+          <set>Qt::LinksAccessibleByMouse</set>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QGroupBox" name="coolFire">
+         <property name="enabled">
+          <bool>true</bool>
+         </property>
+         <property name="geometry">
+          <rect>
+           <x>12</x>
+           <y>60</y>
+           <width>625</width>
+           <height>918</height>
+          </rect>
+         </property>
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
+         <property name="minimumSize">
+          <size>
+           <width>0</width>
+           <height>0</height>
+          </size>
+         </property>
+         <property name="maximumSize">
+          <size>
+           <width>16777215</width>
+           <height>16777215</height>
+          </size>
+         </property>
+         <property name="minimumWidth">
+          <number>0</number>
+         </property>
+         <property name="minimumHeight">
+          <number>0</number>
+         </property>
+         <property name="maximumWidth">
+          <number>16777215</number>
+         </property>
+         <property name="maximumHeight">
+          <number>16777215</number>
+         </property>
+         <property name="sizeIncrement">
+          <size>
+           <width>0</width>
+           <height>0</height>
+          </size>
+         </property>
+         <property name="baseSize">
+          <size>
+           <width>0</width>
+           <height>0</height>
+          </size>
+         </property>
+         <property name="font">
+          <font>
+           <family>Microsoft YaHei</family>
+           <pointsize>-1</pointsize>
+          </font>
+         </property>
+         <property name="cursor">
+          <cursorShape>ArrowCursor</cursorShape>
+         </property>
+         <property name="mouseTracking">
+          <bool>false</bool>
+         </property>
+         <property name="tabletTracking">
+          <bool>false</bool>
+         </property>
+         <property name="focusPolicy">
+          <enum>Qt::NoFocus</enum>
+         </property>
+         <property name="contextMenuPolicy">
+          <enum>Qt::DefaultContextMenu</enum>
+         </property>
+         <property name="acceptDrops">
+          <bool>false</bool>
+         </property>
+         <property name="windowTitle">
+          <string />
+         </property>
+         <property name="toolTip">
+          <string />
+         </property>
+         <property name="toolTipDuration">
+          <number>-1</number>
+         </property>
+         <property name="statusTip">
+          <string />
+         </property>
+         <property name="whatsThis">
+          <string />
+         </property>
+         <property name="accessibleName">
+          <string />
+         </property>
+         <property name="accessibleDescription">
+          <string />
+         </property>
+         <property name="layoutDirection">
+          <enum>Qt::LeftToRight</enum>
+         </property>
+         <property name="autoFillBackground">
+          <bool>false</bool>
+         </property>
+         <property name="styleSheet">
+          <string notr="true" />
+         </property>
+         <property name="locale">
+          <locale language="Chinese" country="China" />
+         </property>
+         <property name="inputMethodHints">
+          <set>Qt::ImhNone</set>
+         </property>
+         <property name="title">
+          <string>消防系统</string>
+         </property>
+         <property name="alignment">
+          <set>Qt::AlignLeft|Qt::AlignLeading</set>
+         </property>
+         <property name="flat">
+          <bool>false</bool>
+         </property>
+         <property name="checkable">
+          <bool>false</bool>
+         </property>
+         <property name="checked">
+          <bool>false</bool>
+         </property>
+         <layout class="QVBoxLayout" name="coolFire_vl" stretch="0">
+          <property name="spacing">
+           <number>6</number>
+          </property>
+          <property name="sizeConstraint">
+           <enum>QLayout::SetDefaultConstraint</enum>
+          </property>
+          <item>
+           <widget class="QTableWidget" name="cool_fire">
+            <property name="enabled">
+             <bool>true</bool>
+            </property>
+            <property name="geometry">
+             <rect>
+              <x>5</x>
+              <y>15</y>
+              <width>615</width>
+              <height>898</height>
+             </rect>
+            </property>
+            <property name="sizePolicy">
+             <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+              <horstretch>0</horstretch>
+              <verstretch>0</verstretch>
+             </sizepolicy>
+            </property>
+            <property name="minimumSize">
+             <size>
+              <width>0</width>
+              <height>0</height>
+             </size>
+            </property>
+            <property name="maximumSize">
+             <size>
+              <width>16777215</width>
+              <height>16777215</height>
+             </size>
+            </property>
+            <property name="minimumWidth">
+             <number>0</number>
+            </property>
+            <property name="minimumHeight">
+             <number>0</number>
+            </property>
+            <property name="maximumWidth">
+             <number>16777215</number>
+            </property>
+            <property name="maximumHeight">
+             <number>16777215</number>
+            </property>
+            <property name="sizeIncrement">
+             <size>
+              <width>0</width>
+              <height>0</height>
+             </size>
+            </property>
+            <property name="baseSize">
+             <size>
+              <width>0</width>
+              <height>0</height>
+             </size>
+            </property>
+            <property name="font">
+             <font>
+              <family>Microsoft YaHei</family>
+              <pointsize>-1</pointsize>
+             </font>
+            </property>
+            <property name="cursor" stdset="0">
+             <cursorShape>ArrowCursor</cursorShape>
+            </property>
+            <property name="mouseTracking">
+             <bool>false</bool>
+            </property>
+            <property name="tabletTracking">
+             <bool>false</bool>
+            </property>
+            <property name="focusPolicy">
+             <enum>Qt::StrongFocus</enum>
+            </property>
+            <property name="contextMenuPolicy">
+             <enum>Qt::DefaultContextMenu</enum>
+            </property>
+            <property name="acceptDrops">
+             <bool>false</bool>
+            </property>
+            <property name="windowTitle">
+             <string />
+            </property>
+            <property name="toolTip">
+             <string />
+            </property>
+            <property name="toolTipDuration">
+             <number>-1</number>
+            </property>
+            <property name="statusTip">
+             <string />
+            </property>
+            <property name="whatsThis">
+             <string />
+            </property>
+            <property name="accessibleName">
+             <string />
+            </property>
+            <property name="accessibleDescription">
+             <string />
+            </property>
+            <property name="layoutDirection">
+             <enum>Qt::LeftToRight</enum>
+            </property>
+            <property name="autoFillBackground">
+             <bool>false</bool>
+            </property>
+            <property name="styleSheet">
+             <string notr="true" />
+            </property>
+            <property name="locale">
+             <locale language="Chinese" country="China" />
+            </property>
+            <property name="inputMethodHints">
+             <set>Qt::ImhNone</set>
+            </property>
+            <property name="frameShape">
+             <enum>QFrame::StyledPanel</enum>
+            </property>
+            <property name="frameShadow">
+             <enum>QFrame::Sunken</enum>
+            </property>
+            <property name="lineWidth">
+             <number>1</number>
+            </property>
+            <property name="midLineWidth">
+             <number>0</number>
+            </property>
+            <property name="frameRect">
+             <rect>
+              <x>0</x>
+              <y>0</y>
+              <width>615</width>
+              <height>898</height>
+             </rect>
+            </property>
+            <property name="verticalScrollBarPolicy">
+             <enum>Qt::ScrollBarAlwaysOff</enum>
+            </property>
+            <property name="horizontalScrollBarPolicy">
+             <enum>Qt::ScrollBarAlwaysOff</enum>
+            </property>
+            <property name="sizeAdjustPolicy">
+             <enum>QAbstractScrollArea::AdjustIgnored</enum>
+            </property>
+            <property name="autoScroll">
+             <bool>true</bool>
+            </property>
+            <property name="autoScrollMargin">
+             <number>16</number>
+            </property>
+            <property name="editTriggers">
+             <set>QAbstractItemView::NoEditTriggers</set>
+            </property>
+            <property name="tabKeyNavigation">
+             <bool>true</bool>
+            </property>
+            <property name="showDropIndicator" stdset="0">
+             <bool>true</bool>
+            </property>
+            <property name="dragEnabled">
+             <bool>false</bool>
+            </property>
+            <property name="dragDropOverwriteMode">
+             <bool>true</bool>
+            </property>
+            <property name="dragDropMode">
+             <enum>QAbstractItemView::NoDragDrop</enum>
+            </property>
+            <property name="defaultDropAction">
+             <enum>Qt::IgnoreAction</enum>
+            </property>
+            <property name="alternatingRowColors">
+             <bool>true</bool>
+            </property>
+            <property name="selectionMode">
+             <enum>QAbstractItemView::ExtendedSelection</enum>
+            </property>
+            <property name="selectionBehavior">
+             <enum>QAbstractItemView::SelectRows</enum>
+            </property>
+            <property name="iconSize">
+             <size>
+              <width>-1</width>
+              <height>-1</height>
+             </size>
+            </property>
+            <property name="textElideMode">
+             <enum>Qt::ElideRight</enum>
+            </property>
+            <property name="verticalScrollMode">
+             <enum>QAbstractItemView::ScrollPerItem</enum>
+            </property>
+            <property name="horizontalScrollMode">
+             <enum>QAbstractItemView::ScrollPerItem</enum>
+            </property>
+            <property name="updateThreshold">
+             <number>200</number>
+            </property>
+            <property name="keyboardSearchFlags">
+             <set>Qt::MatchStartsWith|Qt::MatchWrap</set>
+            </property>
+            <property name="showGrid">
+             <bool>true</bool>
+            </property>
+            <property name="gridStyle">
+             <enum>Qt::SolidLine</enum>
+            </property>
+            <property name="sortingEnabled">
+             <bool>false</bool>
+            </property>
+            <property name="wordWrap">
+             <bool>true</bool>
+            </property>
+            <property name="cornerButtonEnabled">
+             <bool>true</bool>
+            </property>
+            <property name="rowCount">
+             <number>12</number>
+            </property>
+            <property name="columnCount">
+             <number>2</number>
+            </property>
+            <property name="supportedDragActions">
+             <set>Qt::CopyAction|Qt::MoveAction</set>
+            </property>
+            <attribute name="horizontalHeaderVisible">
+             <bool>true</bool>
+            </attribute>
+            <attribute name="horizontalHeaderCascadingSectionResizes">
+             <bool>false</bool>
+            </attribute>
+            <attribute name="horizontalHeaderMinimumSectionSize">
+             <number>21</number>
+            </attribute>
+            <attribute name="horizontalHeaderDefaultSectionSize">
+             <number>170</number>
+            </attribute>
+            <attribute name="horizontalHeaderHighlightSections">
+             <bool>true</bool>
+            </attribute>
+            <attribute name="horizontalHeaderShowSortIndicator" stdset="0">
+             <bool>false</bool>
+            </attribute>
+            <attribute name="horizontalHeaderStretchLastSection">
+             <bool>false</bool>
+            </attribute>
+            <attribute name="verticalHeaderVisible">
+             <bool>false</bool>
+            </attribute>
+            <attribute name="verticalHeaderCascadingSectionResizes">
+             <bool>false</bool>
+            </attribute>
+            <attribute name="verticalHeaderMinimumSectionSize">
+             <number>21</number>
+            </attribute>
+            <attribute name="verticalHeaderDefaultSectionSize">
+             <number>22</number>
+            </attribute>
+            <attribute name="verticalHeaderHighlightSections">
+             <bool>true</bool>
+            </attribute>
+            <attribute name="verticalHeaderShowSortIndicator" stdset="0">
+             <bool>false</bool>
+            </attribute>
+            <attribute name="verticalHeaderStretchLastSection">
+             <bool>false</bool>
+            </attribute>
+            <row />
+            <row />
+            <row />
+            <row />
+            <row />
+            <row />
+            <row />
+            <row />
+            <row />
+            <row />
+            <row />
+            <row />
+            <column>
+             <property name="text">
+              <string>项目</string>
+             </property>
+            </column>
+            <column>
+             <property name="text">
+              <string>数值</string>
+             </property>
+            </column>
+            <item row="0" column="0">
+             <property name="text">
+              <string>VOC预警</string>
+             </property>
+            </item>
+            <item row="0" column="1">
+             <property name="text">
+              <string>●</string>
+             </property>
+             <property name="foreground">
+              <brush brushstyle="SolidPattern">
+               <color alpha="255">
+                <red>70</red>
+                <green>235</green>
+                <blue>130</blue>
+               </color>
+              </brush>
+             </property>
+            </item>
+            <item row="1" column="0">
+             <property name="text">
+              <string>H2预警</string>
+             </property>
+            </item>
+            <item row="1" column="1">
+             <property name="text">
+              <string>●</string>
+             </property>
+             <property name="foreground">
+              <brush brushstyle="SolidPattern">
+               <color alpha="255">
+                <red>70</red>
+                <green>235</green>
+                <blue>130</blue>
+               </color>
+              </brush>
+             </property>
+            </item>
+            <item row="2" column="0">
+             <property name="text">
+              <string>烟感预警</string>
+             </property>
+            </item>
+            <item row="2" column="1">
+             <property name="text">
+              <string>●</string>
+             </property>
+             <property name="foreground">
+              <brush brushstyle="SolidPattern">
+               <color alpha="255">
+                <red>70</red>
+                <green>235</green>
+                <blue>130</blue>
+               </color>
+              </brush>
+             </property>
+            </item>
+            <item row="3" column="0">
+             <property name="text">
+              <string>火情已故障</string>
+             </property>
+            </item>
+            <item row="3" column="1">
+             <property name="text">
+              <string>●</string>
+             </property>
+             <property name="foreground">
+              <brush brushstyle="SolidPattern">
+               <color alpha="255">
+                <red>70</red>
+                <green>235</green>
+                <blue>130</blue>
+               </color>
+              </brush>
+             </property>
+            </item>
+            <item row="4" column="0">
+             <property name="text">
+              <string>灭火装置启动</string>
+             </property>
+            </item>
+            <item row="4" column="1">
+             <property name="text">
+              <string>●</string>
+             </property>
+             <property name="foreground">
+              <brush brushstyle="SolidPattern">
+               <color alpha="255">
+                <red>70</red>
+                <green>235</green>
+                <blue>130</blue>
+               </color>
+              </brush>
+             </property>
+            </item>
+            <item row="5" column="0">
+             <property name="text">
+              <string>传感器1故障</string>
+             </property>
+            </item>
+            <item row="5" column="1">
+             <property name="text">
+              <string>●</string>
+             </property>
+             <property name="foreground">
+              <brush brushstyle="SolidPattern">
+               <color alpha="255">
+                <red>70</red>
+                <green>235</green>
+                <blue>130</blue>
+               </color>
+              </brush>
+             </property>
+            </item>
+            <item row="6" column="0">
+             <property name="text">
+              <string>温度传感器2异常</string>
+             </property>
+            </item>
+            <item row="6" column="1">
+             <property name="text">
+              <string>●</string>
+             </property>
+             <property name="foreground">
+              <brush brushstyle="SolidPattern">
+               <color alpha="255">
+                <red>70</red>
+                <green>235</green>
+                <blue>130</blue>
+               </color>
+              </brush>
+             </property>
+            </item>
+            <item row="7" column="0">
+             <property name="text">
+              <string>VOC传感器异常</string>
+             </property>
+            </item>
+            <item row="7" column="1">
+             <property name="text">
+              <string>●</string>
+             </property>
+             <property name="foreground">
+              <brush brushstyle="SolidPattern">
+               <color alpha="255">
+                <red>70</red>
+                <green>235</green>
+                <blue>130</blue>
+               </color>
+              </brush>
+             </property>
+            </item>
+            <item row="8" column="0">
+             <property name="text">
+              <string>CO传感器异常</string>
+             </property>
+            </item>
+            <item row="8" column="1">
+             <property name="text">
+              <string>●</string>
+             </property>
+             <property name="foreground">
+              <brush brushstyle="SolidPattern">
+               <color alpha="255">
+                <red>70</red>
+                <green>235</green>
+                <blue>130</blue>
+               </color>
+              </brush>
+             </property>
+            </item>
+            <item row="9" column="0">
+             <property name="text">
+              <string>H2传感器异常</string>
+             </property>
+            </item>
+            <item row="9" column="1">
+             <property name="text">
+              <string>●</string>
+             </property>
+             <property name="foreground">
+              <brush brushstyle="SolidPattern">
+               <color alpha="255">
+                <red>70</red>
+                <green>235</green>
+                <blue>130</blue>
+               </color>
+              </brush>
+             </property>
+            </item>
+            <item row="10" column="0">
+             <property name="text">
+              <string>硬件故障</string>
+             </property>
+            </item>
+            <item row="10" column="1">
+             <property name="text">
+              <string>●</string>
+             </property>
+             <property name="foreground">
+              <brush brushstyle="SolidPattern">
+               <color alpha="255">
+                <red>70</red>
+                <green>235</green>
+                <blue>130</blue>
+               </color>
+              </brush>
+             </property>
+            </item>
+           </widget>
+          </item>
+          <property name="leftMargin">
+           <number>4</number>
+          </property>
+          <property name="topMargin">
+           <number>4</number>
+          </property>
+          <property name="rightMargin">
+           <number>4</number>
+          </property>
+          <property name="bottomMargin">
+           <number>4</number>
+          </property>
+         </layout>
+        </widget>
+       </item>
+       <property name="leftMargin">
+        <number>0</number>
+       </property>
+       <property name="topMargin">
+        <number>0</number>
+       </property>
+       <property name="rightMargin">
+        <number>0</number>
+       </property>
+       <property name="bottomMargin">
+        <number>0</number>
+       </property>
+      </layout>
+     </item>
+     <item>
+      <widget class="QGroupBox" name="coolRun">
+       <property name="enabled">
+        <bool>true</bool>
+       </property>
+       <property name="geometry">
+        <rect>
+         <x>647</x>
+         <y>33</y>
+         <width>626</width>
+         <height>945</height>
+        </rect>
+       </property>
+       <property name="sizePolicy">
+        <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
+         <horstretch>0</horstretch>
+         <verstretch>0</verstretch>
+        </sizepolicy>
+       </property>
+       <property name="minimumSize">
+        <size>
+         <width>0</width>
+         <height>0</height>
+        </size>
+       </property>
+       <property name="maximumSize">
+        <size>
+         <width>16777215</width>
+         <height>16777215</height>
+        </size>
+       </property>
+       <property name="minimumWidth">
+        <number>0</number>
+       </property>
+       <property name="minimumHeight">
+        <number>0</number>
+       </property>
+       <property name="maximumWidth">
+        <number>16777215</number>
+       </property>
+       <property name="maximumHeight">
+        <number>16777215</number>
+       </property>
+       <property name="sizeIncrement">
+        <size>
+         <width>0</width>
+         <height>0</height>
+        </size>
+       </property>
+       <property name="baseSize">
+        <size>
+         <width>0</width>
+         <height>0</height>
+        </size>
+       </property>
+       <property name="font">
+        <font>
+         <family>Microsoft YaHei</family>
+         <pointsize>-1</pointsize>
+        </font>
+       </property>
+       <property name="cursor">
+        <cursorShape>ArrowCursor</cursorShape>
+       </property>
+       <property name="mouseTracking">
+        <bool>false</bool>
+       </property>
+       <property name="tabletTracking">
+        <bool>false</bool>
+       </property>
+       <property name="focusPolicy">
+        <enum>Qt::NoFocus</enum>
+       </property>
+       <property name="contextMenuPolicy">
+        <enum>Qt::DefaultContextMenu</enum>
+       </property>
+       <property name="acceptDrops">
+        <bool>false</bool>
+       </property>
+       <property name="windowTitle">
+        <string />
+       </property>
+       <property name="toolTip">
+        <string />
+       </property>
+       <property name="toolTipDuration">
+        <number>-1</number>
+       </property>
+       <property name="statusTip">
+        <string />
+       </property>
+       <property name="whatsThis">
+        <string />
+       </property>
+       <property name="accessibleName">
+        <string />
+       </property>
+       <property name="accessibleDescription">
+        <string />
+       </property>
+       <property name="layoutDirection">
+        <enum>Qt::LeftToRight</enum>
+       </property>
+       <property name="autoFillBackground">
+        <bool>false</bool>
+       </property>
+       <property name="styleSheet">
+        <string notr="true" />
+       </property>
+       <property name="locale">
+        <locale language="Chinese" country="China" />
+       </property>
+       <property name="inputMethodHints">
+        <set>Qt::ImhNone</set>
+       </property>
+       <property name="title">
+        <string>运行数据</string>
+       </property>
+       <property name="alignment">
+        <set>Qt::AlignLeft|Qt::AlignLeading</set>
+       </property>
+       <property name="flat">
+        <bool>false</bool>
+       </property>
+       <property name="checkable">
+        <bool>false</bool>
+       </property>
+       <property name="checked">
+        <bool>false</bool>
+       </property>
+       <layout class="QVBoxLayout" name="coolRun_vl" stretch="0">
+        <property name="spacing">
+         <number>6</number>
+        </property>
+        <property name="sizeConstraint">
+         <enum>QLayout::SetDefaultConstraint</enum>
+        </property>
+        <item>
+         <widget class="QTableWidget" name="cool_run">
+          <property name="enabled">
+           <bool>true</bool>
+          </property>
+          <property name="geometry">
+           <rect>
+            <x>5</x>
+            <y>15</y>
+            <width>616</width>
+            <height>925</height>
+           </rect>
+          </property>
+          <property name="sizePolicy">
+           <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+            <horstretch>0</horstretch>
+            <verstretch>0</verstretch>
+           </sizepolicy>
+          </property>
+          <property name="minimumSize">
+           <size>
+            <width>0</width>
+            <height>0</height>
+           </size>
+          </property>
+          <property name="maximumSize">
+           <size>
+            <width>16777215</width>
+            <height>16777215</height>
+           </size>
+          </property>
+          <property name="minimumWidth">
+           <number>0</number>
+          </property>
+          <property name="minimumHeight">
+           <number>0</number>
+          </property>
+          <property name="maximumWidth">
+           <number>16777215</number>
+          </property>
+          <property name="maximumHeight">
+           <number>16777215</number>
+          </property>
+          <property name="sizeIncrement">
+           <size>
+            <width>0</width>
+            <height>0</height>
+           </size>
+          </property>
+          <property name="baseSize">
+           <size>
+            <width>0</width>
+            <height>0</height>
+           </size>
+          </property>
+          <property name="font">
+           <font>
+            <family>Microsoft YaHei</family>
+            <pointsize>-1</pointsize>
+           </font>
+          </property>
+          <property name="cursor" stdset="0">
+           <cursorShape>ArrowCursor</cursorShape>
+          </property>
+          <property name="mouseTracking">
+           <bool>false</bool>
+          </property>
+          <property name="tabletTracking">
+           <bool>false</bool>
+          </property>
+          <property name="focusPolicy">
+           <enum>Qt::StrongFocus</enum>
+          </property>
+          <property name="contextMenuPolicy">
+           <enum>Qt::DefaultContextMenu</enum>
+          </property>
+          <property name="acceptDrops">
+           <bool>false</bool>
+          </property>
+          <property name="windowTitle">
+           <string />
+          </property>
+          <property name="toolTip">
+           <string />
+          </property>
+          <property name="toolTipDuration">
+           <number>-1</number>
+          </property>
+          <property name="statusTip">
+           <string />
+          </property>
+          <property name="whatsThis">
+           <string />
+          </property>
+          <property name="accessibleName">
+           <string />
+          </property>
+          <property name="accessibleDescription">
+           <string />
+          </property>
+          <property name="layoutDirection">
+           <enum>Qt::LeftToRight</enum>
+          </property>
+          <property name="autoFillBackground">
+           <bool>false</bool>
+          </property>
+          <property name="styleSheet">
+           <string notr="true" />
+          </property>
+          <property name="locale">
+           <locale language="Chinese" country="China" />
+          </property>
+          <property name="inputMethodHints">
+           <set>Qt::ImhNone</set>
+          </property>
+          <property name="frameShape">
+           <enum>QFrame::StyledPanel</enum>
+          </property>
+          <property name="frameShadow">
+           <enum>QFrame::Sunken</enum>
+          </property>
+          <property name="lineWidth">
+           <number>1</number>
+          </property>
+          <property name="midLineWidth">
+           <number>0</number>
+          </property>
+          <property name="frameRect">
+           <rect>
+            <x>0</x>
+            <y>0</y>
+            <width>616</width>
+            <height>925</height>
+           </rect>
+          </property>
+          <property name="verticalScrollBarPolicy">
+           <enum>Qt::ScrollBarAlwaysOff</enum>
+          </property>
+          <property name="horizontalScrollBarPolicy">
+           <enum>Qt::ScrollBarAlwaysOff</enum>
+          </property>
+          <property name="sizeAdjustPolicy">
+           <enum>QAbstractScrollArea::AdjustIgnored</enum>
+          </property>
+          <property name="autoScroll">
+           <bool>true</bool>
+          </property>
+          <property name="autoScrollMargin">
+           <number>16</number>
+          </property>
+          <property name="editTriggers">
+           <set>QAbstractItemView::NoEditTriggers</set>
+          </property>
+          <property name="tabKeyNavigation">
+           <bool>true</bool>
+          </property>
+          <property name="showDropIndicator" stdset="0">
+           <bool>true</bool>
+          </property>
+          <property name="dragEnabled">
+           <bool>false</bool>
+          </property>
+          <property name="dragDropOverwriteMode">
+           <bool>true</bool>
+          </property>
+          <property name="dragDropMode">
+           <enum>QAbstractItemView::NoDragDrop</enum>
+          </property>
+          <property name="defaultDropAction">
+           <enum>Qt::IgnoreAction</enum>
+          </property>
+          <property name="alternatingRowColors">
+           <bool>true</bool>
+          </property>
+          <property name="selectionMode">
+           <enum>QAbstractItemView::ExtendedSelection</enum>
+          </property>
+          <property name="selectionBehavior">
+           <enum>QAbstractItemView::SelectRows</enum>
+          </property>
+          <property name="iconSize">
+           <size>
+            <width>-1</width>
+            <height>-1</height>
+           </size>
+          </property>
+          <property name="textElideMode">
+           <enum>Qt::ElideRight</enum>
+          </property>
+          <property name="verticalScrollMode">
+           <enum>QAbstractItemView::ScrollPerItem</enum>
+          </property>
+          <property name="horizontalScrollMode">
+           <enum>QAbstractItemView::ScrollPerItem</enum>
+          </property>
+          <property name="updateThreshold">
+           <number>200</number>
+          </property>
+          <property name="keyboardSearchFlags">
+           <set>Qt::MatchStartsWith|Qt::MatchWrap</set>
+          </property>
+          <property name="showGrid">
+           <bool>true</bool>
+          </property>
+          <property name="gridStyle">
+           <enum>Qt::SolidLine</enum>
+          </property>
+          <property name="sortingEnabled">
+           <bool>false</bool>
+          </property>
+          <property name="wordWrap">
+           <bool>true</bool>
+          </property>
+          <property name="cornerButtonEnabled">
+           <bool>true</bool>
+          </property>
+          <property name="rowCount">
+           <number>13</number>
+          </property>
+          <property name="columnCount">
+           <number>3</number>
+          </property>
+          <property name="supportedDragActions">
+           <set>Qt::CopyAction|Qt::MoveAction</set>
+          </property>
+          <attribute name="horizontalHeaderVisible">
+           <bool>true</bool>
+          </attribute>
+          <attribute name="horizontalHeaderCascadingSectionResizes">
+           <bool>false</bool>
+          </attribute>
+          <attribute name="horizontalHeaderMinimumSectionSize">
+           <number>21</number>
+          </attribute>
+          <attribute name="horizontalHeaderDefaultSectionSize">
+           <number>170</number>
+          </attribute>
+          <attribute name="horizontalHeaderHighlightSections">
+           <bool>true</bool>
+          </attribute>
+          <attribute name="horizontalHeaderShowSortIndicator" stdset="0">
+           <bool>false</bool>
+          </attribute>
+          <attribute name="horizontalHeaderStretchLastSection">
+           <bool>false</bool>
+          </attribute>
+          <attribute name="verticalHeaderVisible">
+           <bool>false</bool>
+          </attribute>
+          <attribute name="verticalHeaderCascadingSectionResizes">
+           <bool>false</bool>
+          </attribute>
+          <attribute name="verticalHeaderMinimumSectionSize">
+           <number>21</number>
+          </attribute>
+          <attribute name="verticalHeaderDefaultSectionSize">
+           <number>22</number>
+          </attribute>
+          <attribute name="verticalHeaderHighlightSections">
+           <bool>true</bool>
+          </attribute>
+          <attribute name="verticalHeaderShowSortIndicator" stdset="0">
+           <bool>false</bool>
+          </attribute>
+          <attribute name="verticalHeaderStretchLastSection">
+           <bool>false</bool>
+          </attribute>
+          <row />
+          <row />
+          <row />
+          <row />
+          <row />
+          <row />
+          <row />
+          <row />
+          <row />
+          <row />
+          <row />
+          <row />
+          <row />
+          <column>
+           <property name="text">
+            <string>运行数据</string>
+           </property>
+          </column>
+          <column>
+           <property name="text">
+            <string>数值</string>
+           </property>
+          </column>
+          <column>
+           <property name="text">
+            <string>单位</string>
+           </property>
+          </column>
+          <item row="0" column="0">
+           <property name="text">
+            <string>制冷点</string>
+           </property>
+          </item>
+          <item row="0" column="1">
+           <property name="text">
+            <string>25.00</string>
+           </property>
+          </item>
+          <item row="1" column="0">
+           <property name="text">
+            <string>加热点</string>
+           </property>
+          </item>
+          <item row="1" column="1">
+           <property name="text">
+            <string>2.00</string>
+           </property>
+          </item>
+          <item row="2" column="0">
+           <property name="text">
+            <string>制冷回差</string>
+           </property>
+          </item>
+          <item row="2" column="1">
+           <property name="text">
+            <string>2.00</string>
+           </property>
+          </item>
+          <item row="3" column="0">
+           <property name="text">
+            <string>加热回差</string>
+           </property>
+          </item>
+          <item row="3" column="1">
+           <property name="text">
+            <string>2.00</string>
+           </property>
+          </item>
+          <item row="4" column="0">
+           <property name="text">
+            <string>水泵档位适配</string>
+           </property>
+          </item>
+          <item row="4" column="1">
+           <property name="text">
+            <string>0</string>
+           </property>
+          </item>
+          <item row="5" column="0">
+           <property name="text">
+            <string>出水温度</string>
+           </property>
+          </item>
+          <item row="5" column="1">
+           <property name="text">
+            <string>25.00</string>
+           </property>
+          </item>
+          <item row="6" column="0">
+           <property name="text">
+            <string>回水温度</string>
+           </property>
+          </item>
+          <item row="6" column="1">
+           <property name="text">
+            <string>25.00</string>
+           </property>
+          </item>
+          <item row="7" column="0">
+           <property name="text">
+            <string>环境温度</string>
+           </property>
+          </item>
+          <item row="7" column="1">
+           <property name="text">
+            <string>25.00</string>
+           </property>
+          </item>
+          <item row="8" column="0">
+           <property name="text">
+            <string>回水压力</string>
+           </property>
+          </item>
+          <item row="8" column="1">
+           <property name="text">
+            <string>2.50</string>
+           </property>
+          </item>
+          <item row="9" column="0">
+           <property name="text">
+            <string>出水压力</string>
+           </property>
+          </item>
+          <item row="9" column="1">
+           <property name="text">
+            <string>2.50</string>
+           </property>
+          </item>
+          <item row="10" column="0">
+           <property name="text">
+            <string>压缩机运行转速</string>
+           </property>
+          </item>
+          <item row="10" column="1">
+           <property name="text">
+            <string>0</string>
+           </property>
+          </item>
+          <item row="11" column="0">
+           <property name="text">
+            <string>水泵运行状态</string>
+           </property>
+          </item>
+          <item row="11" column="1">
+           <property name="text">
+            <string>停止</string>
+           </property>
+          </item>
+          <item row="12" column="0">
+           <property name="text">
+            <string>压缩机停机状态</string>
+           </property>
+          </item>
+          <item row="12" column="1">
+           <property name="text">
+            <string>停止</string>
+           </property>
+          </item>
+         </widget>
+        </item>
+        <property name="leftMargin">
+         <number>4</number>
+        </property>
+        <property name="topMargin">
+         <number>4</number>
+        </property>
+        <property name="rightMargin">
+         <number>4</number>
+        </property>
+        <property name="bottomMargin">
+         <number>4</number>
+        </property>
+       </layout>
+      </widget>
+     </item>
+     <item>
+      <layout class="QVBoxLayout" name="cool_right" stretch="0,0">
+       <property name="spacing">
+        <number>10</number>
+       </property>
+       <property name="sizeConstraint">
+        <enum>QLayout::SetDefaultConstraint</enum>
+       </property>
+       <item>
+        <widget class="QGroupBox" name="coolSet">
+         <property name="enabled">
+          <bool>true</bool>
+         </property>
+         <property name="geometry">
+          <rect>
+           <x>1283</x>
+           <y>33</y>
+           <width>625</width>
+           <height>468</height>
+          </rect>
+         </property>
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
+         <property name="minimumSize">
+          <size>
+           <width>0</width>
+           <height>0</height>
+          </size>
+         </property>
+         <property name="maximumSize">
+          <size>
+           <width>16777215</width>
+           <height>16777215</height>
+          </size>
+         </property>
+         <property name="minimumWidth">
+          <number>0</number>
+         </property>
+         <property name="minimumHeight">
+          <number>0</number>
+         </property>
+         <property name="maximumWidth">
+          <number>16777215</number>
+         </property>
+         <property name="maximumHeight">
+          <number>16777215</number>
+         </property>
+         <property name="sizeIncrement">
+          <size>
+           <width>0</width>
+           <height>0</height>
+          </size>
+         </property>
+         <property name="baseSize">
+          <size>
+           <width>0</width>
+           <height>0</height>
+          </size>
+         </property>
+         <property name="font">
+          <font>
+           <family>Microsoft YaHei</family>
+           <pointsize>-1</pointsize>
+          </font>
+         </property>
+         <property name="cursor">
+          <cursorShape>ArrowCursor</cursorShape>
+         </property>
+         <property name="mouseTracking">
+          <bool>false</bool>
+         </property>
+         <property name="tabletTracking">
+          <bool>false</bool>
+         </property>
+         <property name="focusPolicy">
+          <enum>Qt::NoFocus</enum>
+         </property>
+         <property name="contextMenuPolicy">
+          <enum>Qt::DefaultContextMenu</enum>
+         </property>
+         <property name="acceptDrops">
+          <bool>false</bool>
+         </property>
+         <property name="windowTitle">
+          <string />
+         </property>
+         <property name="toolTip">
+          <string />
+         </property>
+         <property name="toolTipDuration">
+          <number>-1</number>
+         </property>
+         <property name="statusTip">
+          <string />
+         </property>
+         <property name="whatsThis">
+          <string />
+         </property>
+         <property name="accessibleName">
+          <string />
+         </property>
+         <property name="accessibleDescription">
+          <string />
+         </property>
+         <property name="layoutDirection">
+          <enum>Qt::LeftToRight</enum>
+         </property>
+         <property name="autoFillBackground">
+          <bool>false</bool>
+         </property>
+         <property name="styleSheet">
+          <string notr="true" />
+         </property>
+         <property name="locale">
+          <locale language="Chinese" country="China" />
+         </property>
+         <property name="inputMethodHints">
+          <set>Qt::ImhNone</set>
+         </property>
+         <property name="title">
+          <string>运行设定</string>
+         </property>
+         <property name="alignment">
+          <set>Qt::AlignLeft|Qt::AlignLeading</set>
+         </property>
+         <property name="flat">
+          <bool>false</bool>
+         </property>
+         <property name="checkable">
+          <bool>false</bool>
+         </property>
+         <property name="checked">
+          <bool>false</bool>
+         </property>
+         <layout class="QVBoxLayout" name="coolSet_vl" stretch="0">
+          <property name="spacing">
+           <number>6</number>
+          </property>
+          <property name="sizeConstraint">
+           <enum>QLayout::SetDefaultConstraint</enum>
+          </property>
+          <item>
+           <widget class="QTableWidget" name="cool_set">
+            <property name="enabled">
+             <bool>true</bool>
+            </property>
+            <property name="geometry">
+             <rect>
+              <x>5</x>
+              <y>15</y>
+              <width>615</width>
+              <height>448</height>
+             </rect>
+            </property>
+            <property name="sizePolicy">
+             <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+              <horstretch>0</horstretch>
+              <verstretch>0</verstretch>
+             </sizepolicy>
+            </property>
+            <property name="minimumSize">
+             <size>
+              <width>0</width>
+              <height>0</height>
+             </size>
+            </property>
+            <property name="maximumSize">
+             <size>
+              <width>16777215</width>
+              <height>16777215</height>
+             </size>
+            </property>
+            <property name="minimumWidth">
+             <number>0</number>
+            </property>
+            <property name="minimumHeight">
+             <number>0</number>
+            </property>
+            <property name="maximumWidth">
+             <number>16777215</number>
+            </property>
+            <property name="maximumHeight">
+             <number>16777215</number>
+            </property>
+            <property name="sizeIncrement">
+             <size>
+              <width>0</width>
+              <height>0</height>
+             </size>
+            </property>
+            <property name="baseSize">
+             <size>
+              <width>0</width>
+              <height>0</height>
+             </size>
+            </property>
+            <property name="font">
+             <font>
+              <family>Microsoft YaHei</family>
+              <pointsize>-1</pointsize>
+             </font>
+            </property>
+            <property name="cursor" stdset="0">
+             <cursorShape>ArrowCursor</cursorShape>
+            </property>
+            <property name="mouseTracking">
+             <bool>false</bool>
+            </property>
+            <property name="tabletTracking">
+             <bool>false</bool>
+            </property>
+            <property name="focusPolicy">
+             <enum>Qt::StrongFocus</enum>
+            </property>
+            <property name="contextMenuPolicy">
+             <enum>Qt::DefaultContextMenu</enum>
+            </property>
+            <property name="acceptDrops">
+             <bool>false</bool>
+            </property>
+            <property name="windowTitle">
+             <string />
+            </property>
+            <property name="toolTip">
+             <string />
+            </property>
+            <property name="toolTipDuration">
+             <number>-1</number>
+            </property>
+            <property name="statusTip">
+             <string />
+            </property>
+            <property name="whatsThis">
+             <string />
+            </property>
+            <property name="accessibleName">
+             <string />
+            </property>
+            <property name="accessibleDescription">
+             <string />
+            </property>
+            <property name="layoutDirection">
+             <enum>Qt::LeftToRight</enum>
+            </property>
+            <property name="autoFillBackground">
+             <bool>false</bool>
+            </property>
+            <property name="styleSheet">
+             <string notr="true" />
+            </property>
+            <property name="locale">
+             <locale language="Chinese" country="China" />
+            </property>
+            <property name="inputMethodHints">
+             <set>Qt::ImhNone</set>
+            </property>
+            <property name="frameShape">
+             <enum>QFrame::StyledPanel</enum>
+            </property>
+            <property name="frameShadow">
+             <enum>QFrame::Sunken</enum>
+            </property>
+            <property name="lineWidth">
+             <number>1</number>
+            </property>
+            <property name="midLineWidth">
+             <number>0</number>
+            </property>
+            <property name="frameRect">
+             <rect>
+              <x>0</x>
+              <y>0</y>
+              <width>615</width>
+              <height>448</height>
+             </rect>
+            </property>
+            <property name="verticalScrollBarPolicy">
+             <enum>Qt::ScrollBarAlwaysOff</enum>
+            </property>
+            <property name="horizontalScrollBarPolicy">
+             <enum>Qt::ScrollBarAlwaysOff</enum>
+            </property>
+            <property name="sizeAdjustPolicy">
+             <enum>QAbstractScrollArea::AdjustIgnored</enum>
+            </property>
+            <property name="autoScroll">
+             <bool>true</bool>
+            </property>
+            <property name="autoScrollMargin">
+             <number>16</number>
+            </property>
+            <property name="editTriggers">
+             <set>QAbstractItemView::NoEditTriggers</set>
+            </property>
+            <property name="tabKeyNavigation">
+             <bool>true</bool>
+            </property>
+            <property name="showDropIndicator" stdset="0">
+             <bool>true</bool>
+            </property>
+            <property name="dragEnabled">
+             <bool>false</bool>
+            </property>
+            <property name="dragDropOverwriteMode">
+             <bool>true</bool>
+            </property>
+            <property name="dragDropMode">
+             <enum>QAbstractItemView::NoDragDrop</enum>
+            </property>
+            <property name="defaultDropAction">
+             <enum>Qt::IgnoreAction</enum>
+            </property>
+            <property name="alternatingRowColors">
+             <bool>true</bool>
+            </property>
+            <property name="selectionMode">
+             <enum>QAbstractItemView::ExtendedSelection</enum>
+            </property>
+            <property name="selectionBehavior">
+             <enum>QAbstractItemView::SelectRows</enum>
+            </property>
+            <property name="iconSize">
+             <size>
+              <width>-1</width>
+              <height>-1</height>
+             </size>
+            </property>
+            <property name="textElideMode">
+             <enum>Qt::ElideRight</enum>
+            </property>
+            <property name="verticalScrollMode">
+             <enum>QAbstractItemView::ScrollPerItem</enum>
+            </property>
+            <property name="horizontalScrollMode">
+             <enum>QAbstractItemView::ScrollPerItem</enum>
+            </property>
+            <property name="updateThreshold">
+             <number>200</number>
+            </property>
+            <property name="keyboardSearchFlags">
+             <set>Qt::MatchStartsWith|Qt::MatchWrap</set>
+            </property>
+            <property name="showGrid">
+             <bool>true</bool>
+            </property>
+            <property name="gridStyle">
+             <enum>Qt::SolidLine</enum>
+            </property>
+            <property name="sortingEnabled">
+             <bool>false</bool>
+            </property>
+            <property name="wordWrap">
+             <bool>true</bool>
+            </property>
+            <property name="cornerButtonEnabled">
+             <bool>true</bool>
+            </property>
+            <property name="rowCount">
+             <number>5</number>
+            </property>
+            <property name="columnCount">
+             <number>2</number>
+            </property>
+            <property name="supportedDragActions">
+             <set>Qt::CopyAction|Qt::MoveAction</set>
+            </property>
+            <attribute name="horizontalHeaderVisible">
+             <bool>true</bool>
+            </attribute>
+            <attribute name="horizontalHeaderCascadingSectionResizes">
+             <bool>false</bool>
+            </attribute>
+            <attribute name="horizontalHeaderMinimumSectionSize">
+             <number>21</number>
+            </attribute>
+            <attribute name="horizontalHeaderDefaultSectionSize">
+             <number>140</number>
+            </attribute>
+            <attribute name="horizontalHeaderHighlightSections">
+             <bool>true</bool>
+            </attribute>
+            <attribute name="horizontalHeaderShowSortIndicator" stdset="0">
+             <bool>false</bool>
+            </attribute>
+            <attribute name="horizontalHeaderStretchLastSection">
+             <bool>false</bool>
+            </attribute>
+            <attribute name="verticalHeaderVisible">
+             <bool>false</bool>
+            </attribute>
+            <attribute name="verticalHeaderCascadingSectionResizes">
+             <bool>false</bool>
+            </attribute>
+            <attribute name="verticalHeaderMinimumSectionSize">
+             <number>21</number>
+            </attribute>
+            <attribute name="verticalHeaderDefaultSectionSize">
+             <number>22</number>
+            </attribute>
+            <attribute name="verticalHeaderHighlightSections">
+             <bool>true</bool>
+            </attribute>
+            <attribute name="verticalHeaderShowSortIndicator" stdset="0">
+             <bool>false</bool>
+            </attribute>
+            <attribute name="verticalHeaderStretchLastSection">
+             <bool>false</bool>
+            </attribute>
+            <row />
+            <row />
+            <row />
+            <row />
+            <row />
+            <column>
+             <property name="text">
+              <string>运行设定</string>
+             </property>
+            </column>
+            <column>
+             <property name="text">
+              <string>数值</string>
+             </property>
+            </column>
+            <item row="0" column="0">
+             <property name="text">
+              <string>系统开关机</string>
+             </property>
+            </item>
+            <item row="0" column="1">
+             <property name="text">
+              <string>on</string>
+             </property>
+            </item>
+            <item row="1" column="0">
+             <property name="text">
+              <string>运行模式</string>
+             </property>
+            </item>
+            <item row="2" column="0">
+             <property name="text">
+              <string>控制温度适配</string>
+             </property>
+            </item>
+            <item row="3" column="0">
+             <property name="text">
+              <string>制冷点</string>
+             </property>
+            </item>
+            <item row="4" column="0">
+             <property name="text">
+              <string>加热点</string>
+             </property>
+            </item>
+           </widget>
+          </item>
+          <property name="leftMargin">
+           <number>4</number>
+          </property>
+          <property name="topMargin">
+           <number>4</number>
+          </property>
+          <property name="rightMargin">
+           <number>4</number>
+          </property>
+          <property name="bottomMargin">
+           <number>4</number>
+          </property>
+         </layout>
+        </widget>
+       </item>
+       <item>
+        <widget class="QGroupBox" name="coolAlarm">
+         <property name="enabled">
+          <bool>true</bool>
+         </property>
+         <property name="geometry">
+          <rect>
+           <x>1283</x>
+           <y>511</y>
+           <width>625</width>
+           <height>467</height>
+          </rect>
+         </property>
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
+         <property name="minimumSize">
+          <size>
+           <width>0</width>
+           <height>0</height>
+          </size>
+         </property>
+         <property name="maximumSize">
+          <size>
+           <width>16777215</width>
+           <height>16777215</height>
+          </size>
+         </property>
+         <property name="minimumWidth">
+          <number>0</number>
+         </property>
+         <property name="minimumHeight">
+          <number>0</number>
+         </property>
+         <property name="maximumWidth">
+          <number>16777215</number>
+         </property>
+         <property name="maximumHeight">
+          <number>16777215</number>
+         </property>
+         <property name="sizeIncrement">
+          <size>
+           <width>0</width>
+           <height>0</height>
+          </size>
+         </property>
+         <property name="baseSize">
+          <size>
+           <width>0</width>
+           <height>0</height>
+          </size>
+         </property>
+         <property name="font">
+          <font>
+           <family>Microsoft YaHei</family>
+           <pointsize>-1</pointsize>
+          </font>
+         </property>
+         <property name="cursor">
+          <cursorShape>ArrowCursor</cursorShape>
+         </property>
+         <property name="mouseTracking">
+          <bool>false</bool>
+         </property>
+         <property name="tabletTracking">
+          <bool>false</bool>
+         </property>
+         <property name="focusPolicy">
+          <enum>Qt::NoFocus</enum>
+         </property>
+         <property name="contextMenuPolicy">
+          <enum>Qt::DefaultContextMenu</enum>
+         </property>
+         <property name="acceptDrops">
+          <bool>false</bool>
+         </property>
+         <property name="windowTitle">
+          <string />
+         </property>
+         <property name="toolTip">
+          <string />
+         </property>
+         <property name="toolTipDuration">
+          <number>-1</number>
+         </property>
+         <property name="statusTip">
+          <string />
+         </property>
+         <property name="whatsThis">
+          <string />
+         </property>
+         <property name="accessibleName">
+          <string />
+         </property>
+         <property name="accessibleDescription">
+          <string />
+         </property>
+         <property name="layoutDirection">
+          <enum>Qt::LeftToRight</enum>
+         </property>
+         <property name="autoFillBackground">
+          <bool>false</bool>
+         </property>
+         <property name="styleSheet">
+          <string notr="true" />
+         </property>
+         <property name="locale">
+          <locale language="Chinese" country="China" />
+         </property>
+         <property name="inputMethodHints">
+          <set>Qt::ImhNone</set>
+         </property>
+         <property name="title">
+          <string>告警信息</string>
+         </property>
+         <property name="alignment">
+          <set>Qt::AlignLeft|Qt::AlignLeading</set>
+         </property>
+         <property name="flat">
+          <bool>false</bool>
+         </property>
+         <property name="checkable">
+          <bool>false</bool>
+         </property>
+         <property name="checked">
+          <bool>false</bool>
+         </property>
+         <layout class="QVBoxLayout" name="coolAlarm_vl" stretch="0">
+          <property name="spacing">
+           <number>6</number>
+          </property>
+          <property name="sizeConstraint">
+           <enum>QLayout::SetDefaultConstraint</enum>
+          </property>
+          <item>
+           <widget class="QTableWidget" name="cool_alarm">
+            <property name="enabled">
+             <bool>true</bool>
+            </property>
+            <property name="geometry">
+             <rect>
+              <x>5</x>
+              <y>15</y>
+              <width>615</width>
+              <height>447</height>
+             </rect>
+            </property>
+            <property name="sizePolicy">
+             <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+              <horstretch>0</horstretch>
+              <verstretch>0</verstretch>
+             </sizepolicy>
+            </property>
+            <property name="minimumSize">
+             <size>
+              <width>0</width>
+              <height>0</height>
+             </size>
+            </property>
+            <property name="maximumSize">
+             <size>
+              <width>16777215</width>
+              <height>16777215</height>
+             </size>
+            </property>
+            <property name="minimumWidth">
+             <number>0</number>
+            </property>
+            <property name="minimumHeight">
+             <number>0</number>
+            </property>
+            <property name="maximumWidth">
+             <number>16777215</number>
+            </property>
+            <property name="maximumHeight">
+             <number>16777215</number>
+            </property>
+            <property name="sizeIncrement">
+             <size>
+              <width>0</width>
+              <height>0</height>
+             </size>
+            </property>
+            <property name="baseSize">
+             <size>
+              <width>0</width>
+              <height>0</height>
+             </size>
+            </property>
+            <property name="font">
+             <font>
+              <family>Microsoft YaHei</family>
+              <pointsize>-1</pointsize>
+             </font>
+            </property>
+            <property name="cursor" stdset="0">
+             <cursorShape>ArrowCursor</cursorShape>
+            </property>
+            <property name="mouseTracking">
+             <bool>false</bool>
+            </property>
+            <property name="tabletTracking">
+             <bool>false</bool>
+            </property>
+            <property name="focusPolicy">
+             <enum>Qt::StrongFocus</enum>
+            </property>
+            <property name="contextMenuPolicy">
+             <enum>Qt::DefaultContextMenu</enum>
+            </property>
+            <property name="acceptDrops">
+             <bool>false</bool>
+            </property>
+            <property name="windowTitle">
+             <string />
+            </property>
+            <property name="toolTip">
+             <string />
+            </property>
+            <property name="toolTipDuration">
+             <number>-1</number>
+            </property>
+            <property name="statusTip">
+             <string />
+            </property>
+            <property name="whatsThis">
+             <string />
+            </property>
+            <property name="accessibleName">
+             <string />
+            </property>
+            <property name="accessibleDescription">
+             <string />
+            </property>
+            <property name="layoutDirection">
+             <enum>Qt::LeftToRight</enum>
+            </property>
+            <property name="autoFillBackground">
+             <bool>false</bool>
+            </property>
+            <property name="styleSheet">
+             <string notr="true" />
+            </property>
+            <property name="locale">
+             <locale language="Chinese" country="China" />
+            </property>
+            <property name="inputMethodHints">
+             <set>Qt::ImhNone</set>
+            </property>
+            <property name="frameShape">
+             <enum>QFrame::StyledPanel</enum>
+            </property>
+            <property name="frameShadow">
+             <enum>QFrame::Sunken</enum>
+            </property>
+            <property name="lineWidth">
+             <number>1</number>
+            </property>
+            <property name="midLineWidth">
+             <number>0</number>
+            </property>
+            <property name="frameRect">
+             <rect>
+              <x>0</x>
+              <y>0</y>
+              <width>615</width>
+              <height>447</height>
+             </rect>
+            </property>
+            <property name="verticalScrollBarPolicy">
+             <enum>Qt::ScrollBarAlwaysOff</enum>
+            </property>
+            <property name="horizontalScrollBarPolicy">
+             <enum>Qt::ScrollBarAlwaysOff</enum>
+            </property>
+            <property name="sizeAdjustPolicy">
+             <enum>QAbstractScrollArea::AdjustIgnored</enum>
+            </property>
+            <property name="autoScroll">
+             <bool>true</bool>
+            </property>
+            <property name="autoScrollMargin">
+             <number>16</number>
+            </property>
+            <property name="editTriggers">
+             <set>QAbstractItemView::NoEditTriggers</set>
+            </property>
+            <property name="tabKeyNavigation">
+             <bool>true</bool>
+            </property>
+            <property name="showDropIndicator" stdset="0">
+             <bool>true</bool>
+            </property>
+            <property name="dragEnabled">
+             <bool>false</bool>
+            </property>
+            <property name="dragDropOverwriteMode">
+             <bool>true</bool>
+            </property>
+            <property name="dragDropMode">
+             <enum>QAbstractItemView::NoDragDrop</enum>
+            </property>
+            <property name="defaultDropAction">
+             <enum>Qt::IgnoreAction</enum>
+            </property>
+            <property name="alternatingRowColors">
+             <bool>true</bool>
+            </property>
+            <property name="selectionMode">
+             <enum>QAbstractItemView::ExtendedSelection</enum>
+            </property>
+            <property name="selectionBehavior">
+             <enum>QAbstractItemView::SelectRows</enum>
+            </property>
+            <property name="iconSize">
+             <size>
+              <width>-1</width>
+              <height>-1</height>
+             </size>
+            </property>
+            <property name="textElideMode">
+             <enum>Qt::ElideRight</enum>
+            </property>
+            <property name="verticalScrollMode">
+             <enum>QAbstractItemView::ScrollPerItem</enum>
+            </property>
+            <property name="horizontalScrollMode">
+             <enum>QAbstractItemView::ScrollPerItem</enum>
+            </property>
+            <property name="updateThreshold">
+             <number>200</number>
+            </property>
+            <property name="keyboardSearchFlags">
+             <set>Qt::MatchStartsWith|Qt::MatchWrap</set>
+            </property>
+            <property name="showGrid">
+             <bool>true</bool>
+            </property>
+            <property name="gridStyle">
+             <enum>Qt::SolidLine</enum>
+            </property>
+            <property name="sortingEnabled">
+             <bool>false</bool>
+            </property>
+            <property name="wordWrap">
+             <bool>true</bool>
+            </property>
+            <property name="cornerButtonEnabled">
+             <bool>true</bool>
+            </property>
+            <property name="rowCount">
+             <number>16</number>
+            </property>
+            <property name="columnCount">
+             <number>2</number>
+            </property>
+            <property name="supportedDragActions">
+             <set>Qt::CopyAction|Qt::MoveAction</set>
+            </property>
+            <attribute name="horizontalHeaderVisible">
+             <bool>true</bool>
+            </attribute>
+            <attribute name="horizontalHeaderCascadingSectionResizes">
+             <bool>false</bool>
+            </attribute>
+            <attribute name="horizontalHeaderMinimumSectionSize">
+             <number>21</number>
+            </attribute>
+            <attribute name="horizontalHeaderDefaultSectionSize">
+             <number>170</number>
+            </attribute>
+            <attribute name="horizontalHeaderHighlightSections">
+             <bool>true</bool>
+            </attribute>
+            <attribute name="horizontalHeaderShowSortIndicator" stdset="0">
+             <bool>false</bool>
+            </attribute>
+            <attribute name="horizontalHeaderStretchLastSection">
+             <bool>false</bool>
+            </attribute>
+            <attribute name="verticalHeaderVisible">
+             <bool>false</bool>
+            </attribute>
+            <attribute name="verticalHeaderCascadingSectionResizes">
+             <bool>false</bool>
+            </attribute>
+            <attribute name="verticalHeaderMinimumSectionSize">
+             <number>21</number>
+            </attribute>
+            <attribute name="verticalHeaderDefaultSectionSize">
+             <number>22</number>
+            </attribute>
+            <attribute name="verticalHeaderHighlightSections">
+             <bool>true</bool>
+            </attribute>
+            <attribute name="verticalHeaderShowSortIndicator" stdset="0">
+             <bool>false</bool>
+            </attribute>
+            <attribute name="verticalHeaderStretchLastSection">
+             <bool>false</bool>
+            </attribute>
+            <row />
+            <row />
+            <row />
+            <row />
+            <row />
+            <row />
+            <row />
+            <row />
+            <row />
+            <row />
+            <row />
+            <row />
+            <row />
+            <row />
+            <row />
+            <row />
+            <column>
+             <property name="text">
+              <string>告警信息</string>
+             </property>
+            </column>
+            <column>
+             <property name="text">
+              <string>数值</string>
+             </property>
+            </column>
+            <item row="0" column="0">
+             <property name="text">
+              <string>出水高温</string>
+             </property>
+            </item>
+            <item row="0" column="1">
+             <property name="text">
+              <string>0</string>
+             </property>
+             <property name="foreground">
+              <brush brushstyle="SolidPattern">
+               <color alpha="255">
+                <red>154</red>
+                <green>184</green>
+                <blue>216</blue>
+               </color>
+              </brush>
+             </property>
+            </item>
+            <item row="1" column="0">
+             <property name="text">
+              <string>出水低温</string>
+             </property>
+            </item>
+            <item row="1" column="1">
+             <property name="text">
+              <string>0</string>
+             </property>
+             <property name="foreground">
+              <brush brushstyle="SolidPattern">
+               <color alpha="255">
+                <red>154</red>
+                <green>184</green>
+                <blue>216</blue>
+               </color>
+              </brush>
+             </property>
+            </item>
+            <item row="2" column="0">
+             <property name="text">
+              <string>出水温度传感器故障</string>
+             </property>
+            </item>
+            <item row="2" column="1">
+             <property name="text">
+              <string>0</string>
+             </property>
+             <property name="foreground">
+              <brush brushstyle="SolidPattern">
+               <color alpha="255">
+                <red>154</red>
+                <green>184</green>
+                <blue>216</blue>
+               </color>
+              </brush>
+             </property>
+            </item>
+            <item row="3" column="0">
+             <property name="text">
+              <string>回水温度传感器故障</string>
+             </property>
+            </item>
+            <item row="3" column="1">
+             <property name="text">
+              <string>0</string>
+             </property>
+             <property name="foreground">
+              <brush brushstyle="SolidPattern">
+               <color alpha="255">
+                <red>154</red>
+                <green>184</green>
+                <blue>216</blue>
+               </color>
+              </brush>
+             </property>
+            </item>
+            <item row="4" column="0">
+             <property name="text">
+              <string>出水回水压差低</string>
+             </property>
+            </item>
+            <item row="4" column="1">
+             <property name="text">
+              <string>0</string>
+             </property>
+             <property name="foreground">
+              <brush brushstyle="SolidPattern">
+               <color alpha="255">
+                <red>154</red>
+                <green>184</green>
+                <blue>216</blue>
+               </color>
+              </brush>
+             </property>
+            </item>
+            <item row="5" column="0">
+             <property name="text">
+              <string>压缩机通信异常</string>
+             </property>
+            </item>
+            <item row="5" column="1">
+             <property name="text">
+              <string>0</string>
+             </property>
+             <property name="foreground">
+              <brush brushstyle="SolidPattern">
+               <color alpha="255">
+                <red>154</red>
+                <green>184</green>
+                <blue>216</blue>
+               </color>
+              </brush>
+             </property>
+            </item>
+            <item row="6" column="0">
+             <property name="text">
+              <string>系统高压设定</string>
+             </property>
+            </item>
+            <item row="6" column="1">
+             <property name="text">
+              <string>0</string>
+             </property>
+             <property name="foreground">
+              <brush brushstyle="SolidPattern">
+               <color alpha="255">
+                <red>154</red>
+                <green>184</green>
+                <blue>216</blue>
+               </color>
+              </brush>
+             </property>
+            </item>
+            <item row="7" column="0">
+             <property name="text">
+              <string>系统低压设定</string>
+             </property>
+            </item>
+            <item row="7" column="1">
+             <property name="text">
+              <string>0</string>
+             </property>
+             <property name="foreground">
+              <brush brushstyle="SolidPattern">
+               <color alpha="255">
+                <red>154</red>
+                <green>184</green>
+                <blue>216</blue>
+               </color>
+              </brush>
+             </property>
+            </item>
+            <item row="8" column="0">
+             <property name="text">
+              <string>排气过热度设定</string>
+             </property>
+            </item>
+            <item row="8" column="1">
+             <property name="text">
+              <string>0</string>
+             </property>
+             <property name="foreground">
+              <brush brushstyle="SolidPattern">
+               <color alpha="255">
+                <red>154</red>
+                <green>184</green>
+                <blue>216</blue>
+               </color>
+              </brush>
+             </property>
+            </item>
+            <item row="9" column="0">
+             <property name="text">
+              <string>压缩机过载启动设定</string>
+             </property>
+            </item>
+            <item row="9" column="1">
+             <property name="text">
+              <string>0</string>
+             </property>
+             <property name="foreground">
+              <brush brushstyle="SolidPattern">
+               <color alpha="255">
+                <red>154</red>
+                <green>184</green>
+                <blue>216</blue>
+               </color>
+              </brush>
+             </property>
+            </item>
+            <item row="10" column="0">
+             <property name="text">
+              <string>压缩机启动频率设定</string>
+             </property>
+            </item>
+            <item row="10" column="1">
+             <property name="text">
+              <string>0</string>
+             </property>
+             <property name="foreground">
+              <brush brushstyle="SolidPattern">
+               <color alpha="255">
+                <red>154</red>
+                <green>184</green>
+                <blue>216</blue>
+               </color>
+              </brush>
+             </property>
+            </item>
+            <item row="11" column="0">
+             <property name="text">
+              <string>压缩机蒸发压力设定</string>
+             </property>
+            </item>
+            <item row="11" column="1">
+             <property name="text">
+              <string>0</string>
+             </property>
+             <property name="foreground">
+              <brush brushstyle="SolidPattern">
+               <color alpha="255">
+                <red>154</red>
+                <green>184</green>
+                <blue>216</blue>
+               </color>
+              </brush>
+             </property>
+            </item>
+            <item row="12" column="0">
+             <property name="text">
+              <string>压缩机冷凝压力设定</string>
+             </property>
+            </item>
+            <item row="12" column="1">
+             <property name="text">
+              <string>0</string>
+             </property>
+             <property name="foreground">
+              <brush brushstyle="SolidPattern">
+               <color alpha="255">
+                <red>154</red>
+                <green>184</green>
+                <blue>216</blue>
+               </color>
+              </brush>
+             </property>
+            </item>
+            <item row="13" column="0">
+             <property name="text">
+              <string>环境温度传感器异常</string>
+             </property>
+            </item>
+            <item row="13" column="1">
+             <property name="text">
+              <string>0</string>
+             </property>
+             <property name="foreground">
+              <brush brushstyle="SolidPattern">
+               <color alpha="255">
+                <red>154</red>
+                <green>184</green>
+                <blue>216</blue>
+               </color>
+              </brush>
+             </property>
+            </item>
+            <item row="14" column="0">
+             <property name="text">
+              <string>压缩机启动频率</string>
+             </property>
+            </item>
+            <item row="14" column="1">
+             <property name="text">
+              <string>0</string>
+             </property>
+             <property name="foreground">
+              <brush brushstyle="SolidPattern">
+               <color alpha="255">
+                <red>154</red>
+                <green>184</green>
+                <blue>216</blue>
+               </color>
+              </brush>
+             </property>
+            </item>
+            <item row="15" column="0">
+             <property name="text">
+              <string>缺相逆相故障</string>
+             </property>
+            </item>
+            <item row="15" column="1">
+             <property name="text">
+              <string>0</string>
+             </property>
+             <property name="foreground">
+              <brush brushstyle="SolidPattern">
+               <color alpha="255">
+                <red>154</red>
+                <green>184</green>
+                <blue>216</blue>
+               </color>
+              </brush>
+             </property>
+            </item>
+           </widget>
+          </item>
+          <property name="leftMargin">
+           <number>4</number>
+          </property>
+          <property name="topMargin">
+           <number>4</number>
+          </property>
+          <property name="rightMargin">
+           <number>4</number>
+          </property>
+          <property name="bottomMargin">
+           <number>4</number>
+          </property>
+         </layout>
+        </widget>
+       </item>
+       <property name="leftMargin">
+        <number>0</number>
+       </property>
+       <property name="topMargin">
+        <number>0</number>
+       </property>
+       <property name="rightMargin">
+        <number>0</number>
+       </property>
+       <property name="bottomMargin">
+        <number>0</number>
+       </property>
+      </layout>
+     </item>
+     <property name="leftMargin">
+      <number>0</number>
+     </property>
+     <property name="topMargin">
+      <number>0</number>
+     </property>
+     <property name="rightMargin">
+      <number>0</number>
+     </property>
+     <property name="bottomMargin">
+      <number>0</number>
+     </property>
+    </layout>
+   </item>
+   <property name="leftMargin">
+    <number>12</number>
+   </property>
+   <property name="topMargin">
+    <number>10</number>
+   </property>
+   <property name="rightMargin">
+    <number>12</number>
+   </property>
+   <property name="bottomMargin">
+    <number>10</number>
+   </property>
+  </layout>
+  <property name="font">
+   <font>
+    <family>Microsoft YaHei</family>
+    <pointsize>10</pointsize>
+   </font>
+  </property>
+  <property name="styleSheet">
+   <string>
+QWidget {
+    background: #071a40;
+    color: #d7ebff;
+    font-family: 'Microsoft YaHei','Noto Sans CJK SC','WenQuanYi Zen Hei','SimSun',sans-serif;
+    font-size: 13px;
+}
+QMainWindow, QDialog {
+    background: #071a40;
+    color: #d7ebff;
+}
+QStackedWidget {
+    background: transparent;
+}
+QFrame#header {
+    background: #0a2860; border-bottom: 2px solid #2d6bb0;
+}
+QFrame#footer {
+    background: #082252;
+    border-top: 1px solid #2d6bb0;
+}
+QFrame#loginBanner {
+    background: #0a2860;
+    border: 1px solid #2d6bb0;
+    border-radius: 4px;
+}
+QFrame#alarmBannerAlarm {
+    background: #4a1020;
+    border: 1px solid #ff5f5f;
+    border-radius: 4px;
+}
+QFrame#alarmBannerWarn {
+    background: #4a3908;
+    border: 1px solid #ffe65a;
+    border-radius: 4px;
+}
+QFrame#alarmBannerNormal {
+    background: #0a2a5e;
+    border: 1px solid #46eb82;
+    border-radius: 4px;
+}
+QGroupBox {
+    background: #0a2a5e;
+    border: 1px solid #2d6bb0;
+    
+    border-radius: 4px;
+    margin-top: 10px;
+}
+QGroupBox::title {
+    subcontrol-origin: margin;
+    left: 10px;
+    padding: 0 6px;
+    color: #78dcff;
+    font-weight: bold;
+    background: transparent;
+}
+QPushButton {
+    background: #16488f;
+    border: 1px solid #497dbd;
+    border-radius: 3px;
+    color: #f5faff;
+    padding: 6px 9px;
+    font-size: 13px;
+}
+QPushButton:hover { background: #1d5aa8; }
+QPushButton:checked {
+    background: #c98a00;
+    border-color: #ffe65a;
+    color: #ffffff;
+    font-weight: bold;
+}
+QPushButton:disabled {
+    background: #0c254f;
+    border-color: #264672;
+    color: #5e7a9c;
+}
+QPushButton#userBtn, QPushButton#themeBtn {
+    background: #0e316e;
+    border: 1px solid #78dcff;
+    border-radius: 3px;
+    color: #d7ebff;
+    padding: 5px 10px;
+    font-size: 12px;
+}
+QPushButton#userBtn:hover, QPushButton#themeBtn:hover {
+    background: #1d5aa8;
+}
+QPushButton#btnPrimary, QPushButton#btnAck {
+    background: #1962b8;
+    border: 1px solid #78dcff;
+    border-radius: 3px;
+    color: #ffffff;
+    font-weight: bold;
+    padding: 6px 14px;
+}
+QPushButton#btnPrimary:hover, QPushButton#btnAck:hover {
+    background: #2176d8;
+}
+QPushButton#btnReset {
+    background: #c98a00;
+    border: 1px solid #ffe65a;
+    border-radius: 3px;
+    color: #ffffff;
+    font-weight: bold;
+}
+QPushButton#exitBtn, QPushButton#btnDanger {
+    background: #7a1f2b;
+    border: 1px solid #ff5f5f;
+    border-radius: 3px;
+    color: #ffffff;
+    padding: 5px 12px;
+    font-size: 12px;
+    font-weight: bold;
+}
+QPushButton#exitBtn:hover, QPushButton#btnDanger:hover {
+    background: #a32838;
+}
+QMenu {
+    background: #0a2a5e;
+    color: #d7ebff;
+    border: 1px solid #2d6bb0;
+    border-radius: 3px;
+    padding: 4px 0;
+}
+QMenu::item { padding: 6px 20px; background: transparent; }
+QMenu::item:selected { background: #1d5aa8; color: #f5faff; }
+QMenu::separator { height: 1px; background: #2d6bb0; margin: 4px 8px; }
+QTableWidget {
+    background: #0a2a5e;
+    gridline-color: #497dbd;
+    color: #d7ebff;
+    alternate-background-color: #0e316e;
+    selection-background-color: #16488f;
+    selection-color: #ffffff;
+    border: 1px solid #2d6bb0;
+    border-radius: 3px;
+}
+QHeaderView::section {
+    background: #16488f;
+    color: #78dcff;
+    border: 1px solid #497dbd;
+    padding: 3px;
+    font-weight: bold;
+}
+QLineEdit, QComboBox, QDateTimeEdit, QDoubleSpinBox, QSpinBox {
+    background: #0e316e;
+    color: #f5faff;
+    border: 1px solid #497dbd;
+    border-radius: 3px;
+    padding: 3px 6px;
+    min-height: 22px;
+}
+QLineEdit:focus, QComboBox:focus, QDateTimeEdit:focus, QDoubleSpinBox:focus, QSpinBox:focus {
+    border: 1px solid #78dcff;
+}
+QLineEdit:disabled, QComboBox:disabled, QDateTimeEdit:disabled, QDoubleSpinBox:disabled, QSpinBox:disabled {
+    background: #0c254f;
+    color: #5e7a9c;
+    border-color: #264672;
+}
+QComboBox QAbstractItemView {
+    background: #0a2a5e;
+    color: #d7ebff;
+    selection-background-color: #16488f;
+    selection-color: #ffffff;
+    border: 1px solid #2d6bb0;
+}
+QTabWidget::pane {
+    border: 1px solid #2d6bb0;
+    background: #0a2a5e;
+    border-radius: 4px;
+}
+QTabBar::tab {
+    background: #0e316e;
+    color: #9ab8d8;
+    border: 1px solid #2d6bb0;
+    padding: 6px 18px;
+    margin-right: 4px;
+    border-top-left-radius: 3px;
+    border-top-right-radius: 3px;
+    font-weight: bold;
+}
+QTabBar::tab:selected {
+    background: #16488f;
+    color: #78dcff;
+    border-bottom-color: #16488f;
+}
+QTabBar::tab:hover { background: #1d5aa8; color: #f5faff; }
+QSlider::groove:horizontal { background: #0e316e; height: 6px; border-radius: 3px; }
+QSlider::handle:horizontal { background: #78dcff; width: 14px; margin:-4px 0; border-radius: 3px; }
+QCheckBox, QRadioButton { color: #d7ebff; spacing: 5px; background: transparent; }
+QCheckBox:disabled, QRadioButton:disabled { color: #5e7a9c; }
+QTextEdit { background: #0e316e; color: #d7ebff; border: 1px solid #2d6bb0; border-radius: 3px; }
+QProgressBar { background: #0e316e; border: 1px solid #2d6bb0; border-radius: 5px; text-align: center; color: #d7ebff; }
+QProgressBar::chunk { background: #46eb82; border-radius: 4px; }
+QLabel { background: transparent; }
+QLabel#title { color: #78dcff; font-size: 21px; font-weight: bold; }
+QLabel#subtitle { color: #9ab8d8; font-size: 11px; }
+QLabel#ov_power, QLabel#cms_state, QLabel#bms_state_txt { color: #ffe65a; font-size: 26px; font-weight: bold; }
+QLabel#status { color: #46eb82; font-size: 13px; }
+
+
+#pageCooling { background: #071a40; color: #d7ebff; }
+</string>
+  </property>
+ </widget>
+ <connections />
+ <resources />
+</ui>

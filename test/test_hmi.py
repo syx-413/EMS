@@ -249,8 +249,10 @@ class HmiTests(unittest.TestCase):
         page.section_buttons[1].click()
         table = page.users_table
         self.assertEqual(table.rowCount(), len(self.db.list_users()))
-        self.assertIn("当前登录", table.item(0, 0).text())
-        self.assertEqual(table.item(0, 3).text(), "已启用")
+        account, state = table.item(0, 0), table.item(0, 3)
+        assert account is not None and state is not None
+        self.assertIn("当前登录", account.text())
+        self.assertEqual(state.text(), "已启用")
         page.set_user(self.db.get_user("viewer"))
         self.assertTrue(table.isHidden())
         self.assertEqual(table.rowCount(), 0)
@@ -354,6 +356,305 @@ class HmiTests(unittest.TestCase):
                 self.assertEqual(light.on, w.w[f"led_{key}"].on)
                 self.assertEqual(light.toolTip(), w.w[f"led_{key}"].toolTip())
             page.bms_sim.click()
+
+    def test_display_editing_is_gated_and_saved_per_device(self):
+        from app.ui.point_view import PointEditor
+        w = self.window
+        w.show()
+        p = w.settings_page.point_page
+        self.assertFalse(p.edit_mode.isChecked())
+        self.assertFalse(p.edit.isEnabled())
+        self.assertFalse(p.import_button.isEnabled())
+        w._goto(8)
+        w.settings_page.section_buttons[-1].click()
+        p.edit_mode.click()
+        for i, name in enumerate(("PCS", "BMS", "CMS"), 1):
+            w._goto(i)
+            self.assertTrue(w.point_views[name].display_button.isVisible())
+
+        def customize():
+            editor = QApplication.activeModalWidget()
+            assert isinstance(editor, PointEditor)
+            editor.column_checks["字长"].click()
+            editor._item(0, 0).setCheckState(Qt.CheckState.Unchecked)
+            editor._item(1, 2).setText("自定义名称")
+            editor.save()
+
+        QTimer.singleShot(0, customize)
+        w.point_views["CMS"].display_button.click()
+        p.edit_mode.click()
+        self.assertTrue(w.point_views["CMS"].display_button.isHidden())
+        p.edit_mode.click()
+        w.current_user = self.db.get_user("viewer")
+        w._apply_permissions()
+        self.assertFalse(p.edit_mode.isEnabled())
+        self.assertFalse(p.edit_mode.isChecked())
+        self.assertTrue(w.point_views["CMS"].display_button.isHidden())
+        w._exit_authorized = True
+        w.close()
+        restored = self.make_window()
+        self.assertFalse(restored.settings_page.point_page.edit_mode.isChecked())
+        cms = restored.point_views["CMS"]
+        self.assertTrue(cms.table.isColumnHidden(5))
+        self.assertEqual(cms.displayed[0].name, "自定义名称")
+        self.assertEqual(len(cms.displayed), 19)
+        self.assertFalse(restored.point_views["PCS"].table.isColumnHidden(5))
+
+    def test_point_editor_import_manual_and_restart(self):
+        from app.ui.point_view import PointEditor
+        w = self.window
+        w.show()
+        w._goto(1)
+        view = w.point_views["PCS"]
+        path = self.path / "test.csv"
+        path.write_text("地址,定义(),数据类型,单位,字长,HMI描述(3x/4x),倍率\n1,A相电压,int16,V,1,3x,0.1\n", encoding="utf-8-sig")
+
+        def replace():
+            box = QApplication.activeModalWidget()
+            assert isinstance(box, QMessageBox)
+            next(b for b in box.buttons() if b.text() == "替换草稿").click()
+
+        def edit():
+            dialog = QApplication.activeModalWidget()
+            assert isinstance(dialog, PointEditor)
+            with patch("app.ui.point_view.QFileDialog.getOpenFileName", return_value=(str(path), "")):
+                QTimer.singleShot(0, replace)
+                dialog.load_csv()
+            dialog.insert(["2", "B相", "int16", "V", "1", "3x", "0.1"], "手动", False)
+            dialog.insert(["3", "C相", "int16", "V", "1", "3x", "0.1"], "手动", True)
+            dialog.table.setCurrentCell(2, 2)
+            dialog.move(-1)
+            dialog.save()
+
+        QTimer.singleShot(0, edit)
+        w._goto(8)
+        w.settings_page.section_buttons[-1].click()
+        w.settings_page.point_page.edit_mode.click()
+        w.settings_page.point_page.edit.click()
+        w._goto(1)
+        w._refresh()
+        self.assertTrue(view.original.isVisible())
+        self.assertEqual(view.table.rowCount(), 2)
+        self.assertEqual(view.table.item(0, 8).text(), "CSV")
+        self.assertEqual(view.table.item(1, 1).text(), "C相")
+        self.assertEqual(view.table.item(0, 2).text(), "230")
+        w.close()
+        restored = self.make_window()
+        saved = restored.point_views["PCS"]
+        self.assertFalse(saved.toggle.isChecked())
+        self.assertEqual(len(saved.points), 3)
+        self.assertEqual(len(saved.displayed), 2)
+        self.assertFalse(restored.point_views["CMS"].toggle.isChecked())
+        restored.current_user = self.db.get_user("viewer")
+        restored._apply_permissions()
+        self.assertFalse(restored.settings_page.point_page.edit.isEnabled())
+        self.assertFalse(restored.settings_page.point_page.import_button.isEnabled())
+
+    def test_point_bits_and_dashboard(self):
+        from app.ui.dashboard import BindingDialog
+        from app.ui.point_view import BitEditor, PointEditor
+        from PySide6.QtTest import QTest
+        from PySide6.QtCore import QPoint, Qt
+        w = self.window
+        w.show()
+        w._goto(8)
+        page = w.settings_page.point_page
+        self.assertFalse(page.design.isEnabled())
+        page.edit_mode.click()
+
+        def configure_bit():
+            dialog = QApplication.activeModalWidget()
+            assert isinstance(dialog, BitEditor)
+            for col, text in enumerate(("自定义位", "断开", "接通"), 2):
+                cell = dialog.table.item(15, col)
+                assert cell is not None
+                cell.setText(text)
+            check = dialog.table.item(1, 0)
+            assert check is not None
+            check.setCheckState(Qt.CheckState.Unchecked)
+            dialog.apply()
+
+        def edit():
+            dialog = QApplication.activeModalWidget()
+            assert isinstance(dialog, PointEditor)
+            dialog.table.setCurrentCell(19, 2)
+            QTimer.singleShot(0, configure_bit)
+            dialog.edit_bits()
+            dialog.save()
+
+        def bind_lamp():
+            dialog = QApplication.activeModalWidget()
+            assert isinstance(dialog, BindingDialog)
+            dialog.point.setCurrentIndex(19)
+            dialog.mode.setCurrentIndex(16)
+            dialog.apply()
+
+        def bind_value():
+            dialog = QApplication.activeModalWidget()
+            assert isinstance(dialog, BindingDialog)
+            dialog.point.setCurrentIndex(0)
+            dialog.apply()
+
+        QTimer.singleShot(0, edit)
+        page.edit.click()
+        page.design.click()
+        self.app.processEvents()
+        original = w.point_views["PCS"]
+        self.assertTrue(original.original.isVisible())
+        designer = original.designer
+        QTimer.singleShot(0, bind_value)
+        designer.add()
+        QTimer.singleShot(0, bind_lamp)
+        designer.add()
+        canvas = original.canvas
+        for pos in ("center", "corner"):
+            rect = canvas.bounds(canvas.tiles[1])
+            start = rect.center().toPoint() if pos == "center" else rect.bottomRight().toPoint() - QPoint(4, 4)
+            end = start + QPoint(42, 30)
+            QTest.mousePress(canvas, Qt.MouseButton.LeftButton, pos=start)
+            QTest.mouseMove(canvas, end)
+            QTest.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=end)
+        designer.save()
+        w.close()
+        restored = self.make_window()
+        restored.show()
+        restored._goto(1)
+        view = restored.point_views["PCS"]
+        self.assertFalse(restored.settings_page.point_page.design.isEnabled())
+        self.assertTrue(view.original.isVisible())
+        self.assertFalse(view.canvas.editing)
+        self.assertTrue(view.canvas.isVisible())
+        value, lamp = view.canvas.tiles
+        self.assertGreater(lamp.x, 255)
+        self.assertGreater(lamp.width, 220)
+        view.display({("3x", 20): -32767, ("3x", 1): 2300}, "测试")
+        self.assertEqual(lamp.reading(view.canvas.sources, view.canvas.registers)[1:], ("接通", True))
+        self.assertEqual(value.reading(view.canvas.sources, view.canvas.registers)[1], "230 V")
+        restored.settings_page.point_page.edit_mode.click()
+        view.toggle.click()
+        view.table.setCurrentCell(19, 2)
+        self.assertTrue(view.bits_box.isVisible())
+        self.assertEqual(view.table.item(19, 2).text(), "0x8001")
+        self.assertIn("BIT15  自定义位  ·  接通", view.bit_labels[14].text())
+        view.display({("3x", 20): 0}, "测试")
+        self.assertIn("断开", view.bit_labels[14].text())
+        view.display({}, "测试")
+        self.assertIn("—", view.bit_labels[14].text())
+        self.assertEqual(lamp.reading(view.canvas.sources, {})[1:], ("—", None))
+        self.assertEqual(lamp.reading({}, {})[1], "绑定失效")
+
+    def test_original_bit_labels(self):
+        from app.ui.point_view import BitEditor, PointEditor
+        w = self.window
+        w.show()
+        w.settings_page.point_page.edit_mode.click()
+
+        def configure():
+            dialog = QApplication.activeModalWidget()
+            assert isinstance(dialog, BitEditor)
+            for col, text in ((2, "自定义反馈"), (4, "已触发")):
+                item = dialog.table.item(0, col)
+                assert item is not None
+                item.setText(text)
+            editor = dialog.parentWidget()
+            assert isinstance(editor, PointEditor)
+            dialog.apply()
+            QTimer.singleShot(0, editor.save)
+
+        for device, index, key in (("PCS", 1, ("3x", 20)), ("CMS", 3, ("4x", 42618))):
+            w._goto(index)
+            view = w.point_views[device]
+            QTimer.singleShot(10, configure)
+            view.designer.edit_bits(key)
+            self.assertTrue(view.original.isVisible())
+            if device == "PCS":
+                w.pcs_config = PcsConfig(port="TEST", collecting=True)
+                w.pcs_data = PcsData(raw=[0] * 19 + [1] + [0] * 46)
+                w._pcs_dirty = True
+                w._refresh()
+                self.assertIn("自定义反馈 · 已触发", w.pcs_monitor.words.item(5, 1).toolTip())
+            else:
+                w.cms_config = CmsConfig(collecting=True, simulate=True)
+                w.cms_data = CmsData(raw=[0] * 17 + [1, 0, 0])
+                w._cms_dirty = True
+                w._refresh()
+                self.assertEqual(w.w["cms_warn"].item(0, 1).text(), "自定义反馈")
+                self.assertEqual(w.w["cms_warn"].item(0, 2).toolTip(), "已触发")
+
+    def test_original_device_layout(self):
+        from app.ui.dashboard import BindingDialog
+        from PySide6.QtTest import QTest
+        from PySide6.QtCore import QPoint, Qt
+        w = self.window
+        w.show()
+        w._goto(1)
+        view = w.point_views["PCS"]
+        designer = view.designer
+        self.assertTrue(view.original.isVisible())
+        self.assertTrue(view.toggle.isHidden())
+        w.settings_page.point_page.edit_mode.click()
+        self.app.processEvents()
+
+        def change():
+            dialog = QApplication.activeModalWidget()
+            assert isinstance(dialog, BindingDialog)
+            dialog.point.setCurrentIndex(9)
+            dialog.title.setText("测试频率")
+            dialog.unit.setText("mHz")
+            dialog.scale.setText("100")
+            dialog.apply()
+
+        QTimer.singleShot(0, change)
+        designer.edit_row("pcs_table", 0)
+        w._refresh()
+        table = w.w["pcs_table"]
+        self.assertEqual(table.item(0, 0).text(), "测试频率")
+        self.assertEqual(table.item(0, 1).text(), str(round(w.core.freq_hz * 10) * 100))
+        self.assertEqual(table.item(0, 2).text(), "mHz")
+        grip = next(g for g, target in designer.handles.items() if target == ("pcsRun", True))
+        before = w.w["pcsRun"].height()
+        QTest.mousePress(grip, Qt.MouseButton.LeftButton, pos=QPoint(5, 5))
+        QTest.mouseMove(grip, QPoint(5, -40))
+        QTest.mouseRelease(grip, Qt.MouseButton.LeftButton, pos=QPoint(5, 5))
+        self.assertLess(w.w["pcsRun"].height(), before)
+        designer.save()
+        designer.reset()
+        w._refresh()
+        self.assertEqual(table.item(0, 0).text(), "输出A相电压")
+        w.settings_page.point_page.edit_mode.click()
+        w._refresh()
+        self.assertEqual(table.item(0, 0).text(), "测试频率")
+        self.assertFalse(grip.isVisible())
+        w.close()
+        restored = self.make_window()
+        restored.show()
+        restored._goto(1)
+        self.app.processEvents()
+        restored._refresh()
+        self.assertEqual(restored.w["pcs_table"].item(0, 0).text(), "测试频率")
+        self.assertIn("pcsRun", restored.point_views["PCS"].designer.rects)
+
+    def test_bms_and_cms_point_sources(self):
+        w = self.window
+        w.show()
+        w._goto(2)
+        bms = w.point_views["BMS"]
+        bms.toggle.click()
+        w._refresh()
+        self.assertEqual(float(bms.table.item(3, 2).text()), w.core.soc_pct)
+        w.bms_simulate = False
+        w._refresh()
+        self.assertEqual(bms.table.item(3, 2).text(), "—")
+        w._goto(3)
+        cms = w.point_views["CMS"]
+        cms.toggle.click()
+        w.cms_config = CmsConfig(collecting=True, simulate=True)
+        w.cms_data = CmsData(raw=[0] * 4 + [0xFFFF] + [0] * 15)
+        w._refresh()
+        self.assertEqual(cms.table.item(4, 2).text(), "-1")
+        w.cms_data = None
+        w._refresh()
+        self.assertEqual(cms.table.item(4, 2).text(), "—")
 
     def test_serial_actions(self):
         w = self.window

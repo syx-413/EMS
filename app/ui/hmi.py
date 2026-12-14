@@ -14,6 +14,7 @@ import json
 import logging
 import math
 import sqlite3
+import struct
 from contextlib import nullcontext
 from dataclasses import replace
 from pathlib import Path
@@ -30,6 +31,9 @@ from PySide6.QtWidgets import (
 from .ui_ems_hmi import Ui_MainWindow
 from .hmi_widgets import Led
 from .plan_chart import PlanChart
+from .device_layout import DeviceLayout
+from .point_view import DevicePoints, PointEditor
+from ..core.point_table import BMS_FIELDS
 from .trend_chart import DEFAULT_SECONDS
 from .theme import (
     build_qss, current_theme, install_glass_backdrop, list_themes,
@@ -57,7 +61,7 @@ from ..core.ems_core import (
     ST_CHARGE, ST_DISCHARGE, ST_FAULT,
     STATE_NAME, MODE_NAME, alarm_text,
 )
-from protocols.cms_modbus import POINTS, WARN_BITS, ALARM_BITS, CmsData
+from protocols.cms_modbus import POINTS, REG_START as CMS_START, WARN_BITS, ALARM_BITS, CmsData
 from protocols.pcs_modbus import PcsData, REG_COUNT as PCS_REG_COUNT, REGISTERS_BY_ADDRESS
 #----------------- 全局常量 -----------------
 # 顺序对应 stack 的页索引。保留原八页索引，系统配置追加在日志页后。
@@ -494,6 +498,13 @@ class HmiWindow(QMainWindow):
             for column in columns:
                 header.setSectionResizeMode(column, QHeaderView.ResizeMode.Stretch)
 
+        self.point_views = {}
+        for device in ("PCS", "BMS", "CMS"):
+            view = DevicePoints(device, self.w, self.db.get_setting(f"points.{device}"),
+                                self.db.get_setting(f"points.{device}.columns"))
+            view.display_button.clicked.connect(lambda checked=False, name=device: self._edit_points(device=name))
+            self.point_views[device] = view
+
         # 第 8 页：日志管理（动态挂载，保持 ui/ems_hmi.ui 与 Qt Designer 兼容）
         self.log_page = LogManagePage(
             db=self.db,
@@ -514,6 +525,7 @@ class HmiWindow(QMainWindow):
         self.w["navBtn7"] = nav7
 
         self.settings_page = SettingsPage(
+            point_views=self.point_views,
             get_users=self.db.list_users,
             get_config=lambda: self.cms_config,
             get_pcs_config=lambda: self.pcs_config,
@@ -521,6 +533,11 @@ class HmiWindow(QMainWindow):
             parent=self.w["stack"],
         )
         self.w["stack"].addWidget(self.settings_page)
+        for view in self.point_views.values():
+            view.designer = DeviceLayout(self, view)
+        self.settings_page.point_page.design.clicked.connect(self._design_dashboard)
+        self.settings_page.point_page.edit.clicked.connect(lambda: self._edit_points())
+        self.settings_page.point_page.import_button.clicked.connect(lambda: self._edit_points(True))
         self.settings_page.bms_apply_requested.connect(self._on_bms_settings_applied)
         self.settings_page.bms_sim.clicked.connect(self._on_bms_sim)
         self.settings_page.freq_sim.clicked.connect(self._on_sim)
@@ -548,7 +565,7 @@ class HmiWindow(QMainWindow):
         nav8.setObjectName("navBtn8")
         nav8.setCheckable(True)
         nav8.setShortcut("Ctrl+9")
-        nav8.setToolTip("串口配置、用户管理、模拟数据、主题配置与运行趋势（Ctrl+9）")
+        nav8.setToolTip("串口配置、用户管理、模拟数据、主题配置、运行趋势与点表配置（Ctrl+9）")
         hl.insertWidget(hl.indexOf(nav7) + 1, nav8)
         self.w["navBtn8"] = nav8
 
@@ -1017,6 +1034,52 @@ class HmiWindow(QMainWindow):
             ]
             if errors and self._probe_config is None:
                 self.settings_page.show_status("    ".join(errors), "error")
+
+    def _design_dashboard(self):
+        page = self.settings_page.point_page
+        if not self._is_admin() or not page.edit_mode.isChecked():
+            return
+        view = self.point_views[page.device.currentText()]
+        view.toggle.setChecked(False)
+        self._goto(("PCS", "BMS", "CMS").index(view.device) + 1)
+
+    def _edit_points(self, import_file=False, device=None, bit_key=None):
+        page = self.settings_page.point_page
+        if not self._is_admin() or not page.edit_mode.isChecked():
+            return
+        view = self.point_views[device or page.device.currentText()]
+        display_only = device and bit_key is None
+        editor = PointEditor(view.device, view.points, self, display_columns=view.columns if display_only else None)
+        try:
+            if bit_key:
+                row = next(i for i, p in enumerate(view.points) if p.key == bit_key)
+                editor.table.setCurrentCell(row, 2)
+                QTimer.singleShot(0, editor.edit_bits)
+            if import_file:
+                QTimer.singleShot(0, editor.load_csv)
+            if editor.exec() != QDialog.DialogCode.Accepted or not self._is_admin() or not page.edit_mode.isChecked():
+                return
+            points = editor.result_points
+            columns = ([name for name, check in editor.column_checks.items() if check.isChecked()]
+                       if display_only else view.columns)
+            try:
+                self.db.set_settings({f"points.{view.device}": view.serialize(points),
+                                      f"points.{view.device}.columns": ",".join(columns)})
+            except sqlite3.Error as exc:
+                QMessageBox.warning(self, "保存失败", f"点表未更改：{exc}")
+                return
+            view.set_columns(columns)
+            view.show_points(points)
+            self._pcs_dirty = self._cms_dirty = True
+            view.invalid = False
+            view.toggle.setChecked(False)
+            page.device.setCurrentText(view.device)
+            page.refresh()
+            page.count.setText(f"已保存 · 共 {len(points)} 项，显示 {len(view.displayed)} 项")
+            self._log_op("点表管理", "保存显示点表", view.device,
+                         f"共 {len(points)} 项，显示 {len(view.displayed)} 项")
+        finally:
+            editor.deleteLater()
 
     def _sync_bms_mode(self) -> None:
         """没有 BMS 协议时，关闭模拟显示后不能把示例值当作设备读数。"""
@@ -1809,12 +1872,17 @@ class HmiWindow(QMainWindow):
     # ---------------- 数据刷新 ----------------
     def _refresh_pcs_display(self, c, volt: float, comm_ok: bool) -> None:
         """串口模式只消费新快照，模拟模式按当前仿真值刷新测量表和故障表。"""
+        view = self.point_views["PCS"]
         table = self.w["pcs_table"]
         fault_table = self.w["pcs_fault"]
         if self.pcs_config.collecting:
+            if view.original.isVisible() or view.isVisible():
+                raw = self.pcs_data.raw if self.pcs_data else []
+                view.display({("3x", i): word for i, word in enumerate(raw, 1)},
+                             "串口在线" if raw else "串口无数据")
             if self._pcs_dirty:
                 self.pcs_monitor.display(
-                    self.pcs_config.port, self.pcs_data, self.pcs_last_error, self.pcs_stats,
+                    self.pcs_config.port, self.pcs_data, self.pcs_last_error, self.pcs_stats, view.canvas.sources,
                 )
                 self._pcs_dirty = False
             return
@@ -1822,6 +1890,13 @@ class HmiWindow(QMainWindow):
         # 模拟页按三相均分、功率因数为 1 估算电流幅值。充放电方向由有功功率的符号表示。
         current = abs(c.power_kw) * 1000.0 / (3.0 * volt)
         values = [volt, volt, volt, current, current, current, c.power_kw, 0.0, c.freq_hz]
+        if view.original.isVisible() or view.isVisible():
+            registers = {}
+            for address, value in zip((1, 2, 3, 4, 5, 6, 7, 8, 10), values):
+                word = round(value / REGISTERS_BY_ADDRESS[address].scale)
+                if -32768 <= word <= 32767:
+                    registers["3x", address] = word
+            view.display(registers, "本地仿真")
         units = ["V", "V", "V", "A", "A", "A", "kW", "kVar", "Hz"]
         names = [
             "输出A相电压", "输出B相电压", "输出C相电压", "输出A相电流", "输出B相电流",
@@ -1916,6 +1991,18 @@ class HmiWindow(QMainWindow):
                     set_cell(self.w["cms_alarm"], row, column, f"BIT{bit}")
                     set_cell(self.w["cms_alarm"], row, column + 1, ALARM_BITS[bit])
                     set_indicator(self.w["cms_alarm"], row, column + 2, None, "未知")
+        # 自定义位名称只影响显示，预警和报警仍由协议掩码决定。
+        sources = self.point_views["CMS"].canvas.sources
+        for offset, key in ((17, "cms_warn"), (18, "cms_alarm")):
+            source = sources.get(("4x", CMS_START + offset))
+            if not source or not source[0].bits:
+                continue
+            table = self.w[key]
+            for bit, name, low, high, _ in source[1]:
+                row, col = bit % 8, 3 * (bit // 8)
+                set_cell(table, row, col + 1, name)
+                if d is not None:
+                    table.item(row, col + 2).setToolTip(high if d.raw[offset] & (1 << bit) else low)
         self.w["cms_stat"].setText(f"采集: {self.cms_stats}")
 
     def _refresh(self):
@@ -1994,11 +2081,11 @@ class HmiWindow(QMainWindow):
             bc = c.power_kw * 1000.0 / bv
             vals = [bv,bc,25.0+abs(c.power_kw)*0.03,c.soc_pct,98.0,9999.0,
                     3.30+c.soc_pct*0.004,25.0,c.soc_pct,1.8,0.012,c.power_kw]
-            units = ["V","A","℃","%","%","KΩ","V","℃","%","℃","V","kW"]
-            names = ["簇组电压","簇组电流","簇组模块温度","簇组SOC","簇组SOH","簇组绝缘电阻",
-                     "簇平均单体电压","簇平均单体温度","簇组SOE","单体温度极差值",
-                     "单体电压极差值","簇实时充放电功率"]
-            for i, (n, v, u) in enumerate(zip(names, vals, units)):
+            view = self.point_views["BMS"]
+            if view.original.isVisible() or view.isVisible():
+                words = struct.unpack(">24H", struct.pack(">12f", *vals))
+                view.display({("3x", i): word for i, word in enumerate(words, 1)}, "本地仿真")
+            for i, ((n, u), v) in enumerate(zip(BMS_FIELDS, vals)):
                 set_cell(self.w["bms_table"], i, 0, n)
                 set_cell(self.w["bms_table"], i, 1, f"{v:.3f}" if i in (6,10) else f"{v:.2f}")
                 set_cell(self.w["bms_table"], i, 2, u)
@@ -2011,9 +2098,22 @@ class HmiWindow(QMainWindow):
             self.w["bms_soc"].setValue(int(c.soc_pct))
             self.w["bms_state_txt"].setText(st_name)
 
+        elif self.point_views["BMS"].stack.isVisible():
+            self.point_views["BMS"].display({}, "模拟已关闭，未接入采集")
+
+        view = self.point_views["CMS"]
+        if view.original.isVisible() or view.isVisible():
+            raw = self.cms_data.raw if self.cms_data and self.cms_config.collecting else []
+            source = "模拟" if self.cms_config.simulate else "串口"
+            view.display({("4x", i): word for i, word in enumerate(raw, CMS_START)},
+                         source + (" · 已采集" if raw else " · 无数据"))
         if self._cms_dirty:
             self._refresh_cms_display()
             self._cms_dirty = False
+
+        for view in self.point_views.values():
+            if view.original.isVisible():
+                view.designer.render()
 
         # 液冷页只模拟功率变化对温度的影响。读数顺序与 _init_tables 中的运行数据行一致。
         temp = 25.0 + abs(c.power_kw) * 0.02

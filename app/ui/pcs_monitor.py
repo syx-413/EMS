@@ -120,7 +120,7 @@ class PcsMonitor(QWidget):
         text = item.toolTip() if item and self.words.currentColumn() > 0 else ""
         self.detail.setText(text or "选择状态字或故障字可查看表地址和置位说明。")
 
-    def display(self, port: str, data: PcsData | None, error: str, stats: str) -> None:
+    def display(self, port: str, data: PcsData | None, error: str, stats: str, sources=None) -> None:
         """用同一份采集快照刷新四个区域。无有效帧时清空读数并显示等待或中断原因。"""
         th = current_theme()
         if data is None:
@@ -168,6 +168,9 @@ class PcsMonitor(QWidget):
                     text = f"0x{word:04X}"
                     bits = data.active_bits(address)
                     names = "、".join(f"BIT{i} {name}" for i, name in bits.items())
+                    source = sources.get(("3x", address)) if sources else None
+                    if source and source[0].bits:
+                        names = "、".join(f"BIT{i} {source[1][i][1]} · {source[1][i][3]}" for i in bits)
                     tip += "\n" + (names or "无置位")
                     if address in FAULT_ADDRESSES:
                         color = th.red if any(v != "预留" for v in bits.values()) else (th.yellow if word else th.text)

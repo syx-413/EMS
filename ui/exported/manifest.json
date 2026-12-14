@@ -1,0 +1,156 @@
+{
+  "theme": "dark_blue",
+  "theme_name": "深蓝工业",
+  "forms": [
+    {
+      "file": "page_overview.ui",
+      "title": "总览",
+      "preview": "previews/page_overview.png",
+      "widgets": 46
+    },
+    {
+      "file": "page_pcs.ui",
+      "title": "PCS",
+      "preview": "previews/page_pcs.png",
+      "widgets": 14
+    },
+    {
+      "file": "page_bms.ui",
+      "title": "BMS",
+      "preview": "previews/page_bms.png",
+      "widgets": 15
+    },
+    {
+      "file": "page_cms.ui",
+      "title": "CMS",
+      "preview": "previews/page_cms.png",
+      "widgets": 23
+    },
+    {
+      "file": "page_cooling_fire.ui",
+      "title": "液冷消防",
+      "preview": "previews/page_cooling_fire.png",
+      "widgets": 11
+    },
+    {
+      "file": "page_communication_io.ui",
+      "title": "通讯/IO状态",
+      "preview": "previews/page_communication_io.png",
+      "widgets": 10
+    },
+    {
+      "file": "page_strategy.ui",
+      "title": "充放电策略",
+      "preview": "previews/page_strategy.png",
+      "widgets": 31
+    },
+    {
+      "file": "page_logs.ui",
+      "title": "日志管理",
+      "preview": "previews/page_logs.png",
+      "widgets": 48
+    },
+    {
+      "file": "logs_operations_tab.ui",
+      "title": "操作日志标签页",
+      "preview": "previews/logs_operations_tab.png",
+      "widgets": 23
+    },
+    {
+      "file": "logs_system_tab.ui",
+      "title": "系统与告警日志标签页",
+      "preview": "previews/logs_system_tab.png",
+      "widgets": 21
+    },
+    {
+      "file": "ems_hmi_full.ui",
+      "title": "完整主界面（八页）",
+      "preview": "previews/ems_hmi_full.png",
+      "widgets": 220
+    },
+    {
+      "file": "cms_settings_dialog.ui",
+      "title": "CMS 串口配置弹窗",
+      "preview": "previews/cms_settings_dialog.png",
+      "widgets": 27
+    },
+    {
+      "file": "cms_settings_panel.ui",
+      "title": "CMS 串口配置面板",
+      "preview": "previews/cms_settings_panel.png",
+      "widgets": 25
+    },
+    {
+      "file": "alarm_center_dialog.ui",
+      "title": "告警与警告处理中心",
+      "preview": "previews/alarm_center_dialog.png",
+      "widgets": 12
+    },
+    {
+      "file": "login_dialog.ui",
+      "title": "用户登录",
+      "preview": "previews/login_dialog.png",
+      "widgets": 13
+    },
+    {
+      "file": "switch_user_dialog.ui",
+      "title": "切换用户",
+      "preview": "previews/switch_user_dialog.png",
+      "widgets": 13
+    },
+    {
+      "file": "change_password_dialog.ui",
+      "title": "修改密码",
+      "preview": "previews/change_password_dialog.png",
+      "widgets": 11
+    },
+    {
+      "file": "user_manage_dialog.ui",
+      "title": "用户管理",
+      "preview": "previews/user_manage_dialog.png",
+      "widgets": 9
+    },
+    {
+      "file": "user_add_dialog.ui",
+      "title": "新增用户",
+      "preview": "previews/user_add_dialog.png",
+      "widgets": 17
+    },
+    {
+      "file": "user_edit_dialog.ui",
+      "title": "编辑用户",
+      "preview": "previews/user_edit_dialog.png",
+      "widgets": 12
+    },
+    {
+      "file": "reset_password_dialog.ui",
+      "title": "重置密码",
+      "preview": "previews/reset_password_dialog.png",
+      "widgets": 9
+    },
+    {
+      "file": "admin_auth_dialog.ui",
+      "title": "管理员授权验证",
+      "preview": "previews/admin_auth_dialog.png",
+      "widgets": 11
+    },
+    {
+      "file": "alarm_notification.ui",
+      "title": "告警通知卡片",
+      "preview": "previews/alarm_notification.png",
+      "widgets": 6
+    },
+    {
+      "file": "warning_notification.ui",
+      "title": "警告通知卡片",
+      "preview": "previews/warning_notification.png",
+      "widgets": 6
+    },
+    {
+      "file": "recovered_notification.ui",
+      "title": "已恢复告警通知卡片",
+      "preview": "previews/recovered_notification.png",
+      "widgets": 6
+    }
+  ]
+}
