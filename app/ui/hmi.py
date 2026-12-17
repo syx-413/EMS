@@ -258,8 +258,6 @@ class HmiWindow(QMainWindow):
         self._saved_plan = self.core.plan_kw.copy()
         self._saved_controls = {key: getattr(self.core, key) for key in PARAM_WIDGETS}
         self._sync_strategy_inputs()
-        self.w["cms_comm"].setWordWrap(True)
-        self.w["cms_comm"].setTextFormat(Qt.TextFormat.PlainText)
         self._bind_events()
         self._apply_permissions()
         self._apply_theme(current_theme().key, persist=False)
@@ -415,7 +413,9 @@ class HmiWindow(QMainWindow):
             self.w[name] = getattr(self.ui, name)
 
         # 清除 .ui 里硬编码的顶栏/底栏内联样式，使全局主题 QSS 生效
-        self.w["pageOverview_title"].setText("总览  /  EMS 仿真接线图与趋势 · 实测数据请查看 PCS 和 CMS 页")
+        for name, widget in self.w.items():
+            if name.startswith("page") and name.endswith("_title"):
+                widget.hide()
         self._sync_bms_mode()
         self.w["header"].setStyleSheet("")
         self.w["footer"].setStyleSheet("")
@@ -432,8 +432,8 @@ class HmiWindow(QMainWindow):
             "cms_data1": [170, 80, 55], "cms_data2": [170, 80, 55],
             "cms_warn": [42, 300, 46, 42, 300, 46],
             "cms_alarm": [42, 300, 46, 42, 300, 46],
-            "cool_fire": [170, 70], "cool_run": [170, 90, 60],
-            "cool_set": [140, 80], "cool_alarm": [170, 60],
+            "cool_fire": [170, 150], "cool_run": [170, 90, 60],
+            "cool_set": [140, 150], "cool_alarm": [170, 60],
             "io_comm": [220, 70], "io_di": [240, 70], "io_do": [250, 70],
             "st_plan": [170, 90, 170, 90, 170, 90],
         }
@@ -452,6 +452,8 @@ class HmiWindow(QMainWindow):
                 header.setSectionResizeMode(column, QHeaderView.ResizeMode.ResizeToContents)
             for column in (1, 4):
                 header.setSectionResizeMode(column, QHeaderView.ResizeMode.Stretch)
+
+        self._layout_cooling_page()
 
         plan = self.w["st_plan"]
         plan.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
@@ -508,6 +510,13 @@ class HmiWindow(QMainWindow):
                                 self.db.get_setting(f"points.{device}.columns"))
             view.display_button.clicked.connect(lambda checked=False, name=device: self._edit_points(device=name))
             self.point_views[device] = view
+
+        # 将运行状态并入工具栏，数据表使用原右侧说明栏的空间。
+        cms_header = self.point_views["CMS"].header
+        cms_header.insertWidget(0, QLabel("系统运行状态"))
+        cms_header.insertWidget(1, self.ui.cms_state)
+        for widget in (self.ui.cmsStateBox, self.ui.cms_fault, self.ui.cmsProtocol, self.ui.cms_comm):
+            widget.hide()
 
         # 第 8 页：日志管理（动态挂载，保持 ui/ems_hmi.ui 与 Qt Designer 兼容）
         self.log_page = LogManagePage(
@@ -616,7 +625,11 @@ class HmiWindow(QMainWindow):
         self.alarm_popup.notification_requested.connect(self.alarm_notifications.notify)
         self.alarm_popup.records_changed.connect(self.alarm_notifications.refresh_states)
         self.alarm_notifications.details_requested.connect(self.alarm_popup.open_record)
-        self.alarm_popup.chk_auto_popup.toggled.connect(self.alarm_notifications.set_enabled)
+        enabled = self.db.get_setting("alarm.cards", "1") != "0"
+        self.alarm_notifications.set_enabled(enabled)
+        for check in (self.settings_page.notification_check, self.alarm_popup.chk_auto_popup):
+            check.setChecked(enabled)
+            check.toggled.connect(self._save_notification_cards)
         self.alarm_popup.acknowledged.connect(self._on_alarms_acked)
         self.alarm_popup.btn_reset.setText("模拟故障复位")
         self.alarm_popup.btn_reset.setToolTip("仅复位 EMS 模拟通信故障，不向设备写入任何指令")
@@ -638,6 +651,45 @@ class HmiWindow(QMainWindow):
         super().resizeEvent(event)
         self.w["subtitle"].setVisible(self.width() >= 1550)
 
+    def _layout_cooling_page(self) -> None:
+        """左侧集中液冷参数，右侧集中消防和告警。"""
+        ui = self.ui
+        ui.cool_h.removeWidget(ui.coolRun)
+        ui.cool_left.removeWidget(ui.coolFire)
+        ui.cool_right.removeWidget(ui.coolSet)
+        ui.cool_left.removeWidget(ui.cool_alarm_level)
+        ui.cool_left.addWidget(ui.coolRun, 2)
+        ui.cool_left.addWidget(ui.coolSet, 1)
+        ui.cool_right.insertWidget(0, ui.coolFire, 4)
+        ui.cool_right.setStretch(1, 3)
+        ui.coolFire_vl.insertWidget(0, ui.cool_alarm_level)
+        ui.cool_fire.setRowCount(11)
+        ui.cool_alarm.setRowCount(8)
+        ui.cool_left.setSpacing(4)
+        ui.cool_right.setSpacing(4)
+        ui.cool_h.setStretch(0, 4)
+        ui.cool_h.setStretch(1, 5)
+        ui.cool_alarm.setColumnCount(4)
+        ui.cool_alarm.setColumnWidth(3, 60)
+        ui.cool_alarm.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
+        ui.cool_alarm.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectItems)
+        for box, title, table, labels in (
+            (ui.coolFire, "消防系统", ui.cool_fire, ["监测项目", "状态"]),
+            (ui.coolSet, "液冷运行设定", ui.cool_set, ["设定项目", "设定值"]),
+            (ui.coolRun, "液冷运行数据", ui.cool_run, ["运行参数", "数值", "单位"]),
+            (ui.coolAlarm, "液冷告警信息", ui.cool_alarm, ["告警项目", "数值"] * 2),
+        ):
+            box.setTitle(title)
+            box.layout().setContentsMargins(6, 9, 6, 6)
+            table.setHorizontalHeaderLabels(labels)
+            table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+            table.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
+            height = ui.cms_data1.verticalHeader().defaultSectionSize()
+            table.verticalHeader().setDefaultSectionSize(height)
+            table.setMinimumHeight(height * table.rowCount() + max(32, table.horizontalHeader().sizeHint().height())
+                                   + 2 * table.frameWidth())
+            table.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+
     def _init_tables(self):
         """初始化静态表项和计划值。切换主题时也会调用，必须使用当前计划而非初始值。"""
         for device in ("PCS", "BMS"):
@@ -656,6 +708,7 @@ class HmiWindow(QMainWindow):
                 "传感器1故障","温度传感器2异常","VOC传感器异常","CO传感器异常",
                 "H2传感器异常","硬件故障"]
         t = self.w["cool_fire"]
+        t.setRowCount(len(fire))
         for i, s in enumerate(fire):
             set_cell(t, i, 0, s); set_cell(t, i, 1, "●", _t().green)
         run = ["制冷点","加热点","制冷回差","加热回差","水泵档位适配","出水温度",
@@ -664,18 +717,33 @@ class HmiWindow(QMainWindow):
         t = self.w["cool_run"]
         for i, s in enumerate(run):
             set_cell(t, i, 0, s)
+            if i in (0, 1, 2, 3, 5, 6, 7):
+                set_cell(t, i, 2, "℃")
         st = ["系统开关机","运行模式","控制温度适配","制冷点","加热点"]
         t = self.w["cool_set"]
         for i, s in enumerate(st):
             set_cell(t, i, 0, s)
+            set_cell(t, i, 1, "—", _t().muted)
         al = ["出水高温","出水低温","出水温度传感器故障","回水温度传感器故障",
               "出水回水压差低","压缩机通信异常","系统高压设定","系统低压设定",
               "排气过热度设定","压缩机过载启动设定","压缩机启动频率设定",
               "压缩机蒸发压力设定","压缩机冷凝压力设定","环境温度传感器异常",
               "压缩机启动频率","缺相逆相故障"]
         t = self.w["cool_alarm"]
-        for i, s in enumerate(al):
-            set_cell(t, i, 0, s); set_cell(t, i, 1, "0", _t().muted)
+        t.setRowCount((len(al) + 1) // 2)
+        for i, name in enumerate(al):
+            group, row = divmod(i, t.rowCount())
+            set_cell(t, row, 2 * group, name)
+            set_cell(t, row, 2 * group + 1, "0", _t().muted)
+
+        for table in (self.ui.cool_fire, self.ui.cool_set, self.ui.cool_alarm, self.ui.cool_run):
+            for row in range(table.rowCount()):
+                for column in range(1, table.columnCount()):
+                    if table is self.ui.cool_alarm and column == 2:
+                        continue
+                    if table.item(row, column) is None:
+                        set_cell(table, row, column, "")
+                    table.item(row, column).setTextAlignment(Qt.AlignmentFlag.AlignCenter)
 
         comm = ["PCS通讯状态","BMS通讯状态","液冷通讯状态","DIO通讯状态",
                 "消防通讯状态","除湿机通讯状态","水浸通讯状态","烟感通讯状态",
@@ -853,6 +921,21 @@ class HmiWindow(QMainWindow):
             )
             if self.w["stack"].currentWidget() is self.log_page:
                 self.log_page.refresh()
+
+    def _save_notification_cards(self, enabled: bool) -> None:
+        if self.alarm_popup is None:
+            return
+        try:
+            self.db.set_setting("alarm.cards", "1" if enabled else "0")
+        except sqlite3.Error as exc:
+            enabled = not enabled
+            self.settings_page.show_status(f"通知弹窗设置保存失败：{exc}", "error")
+        else:
+            self.settings_page.show_status("已开启通知卡片。" if enabled else "已关闭通知卡片。", "ok")
+        for check in (self.settings_page.notification_check, self.alarm_popup.chk_auto_popup):
+            with QSignalBlocker(check):
+                check.setChecked(enabled)
+        self.alarm_notifications.set_enabled(enabled)
 
     def _save_trend_window(self):
         seconds = self.settings_page.trend_seconds.value()
@@ -1142,7 +1225,7 @@ class HmiWindow(QMainWindow):
         for name in ("bmsRun", "bmsState", "bmsFault", "bmsBatState", "g_bms_soc", "g_bms_soh"):
             self.w[name].setVisible(self.bms_simulate)
         source = "模拟数据" if self.bms_simulate else "模拟数据已关闭，尚未接入 BMS 采集"
-        self.w["pageBMS_title"].setText(f"BMS  /  电池管理系统 · {source}")
+        self.w["navBtn2"].setToolTip(source)
 
     def _on_bms_settings_applied(self, config: object) -> None:
         if not isinstance(config, BmsConfig) or not self._require_admin("保存BMS串口预设", "BMS"):
@@ -1183,7 +1266,7 @@ class HmiWindow(QMainWindow):
         self.pcs_monitor.setVisible(real)
         for name in ("pcsRun", "pcsFault", "pcsSet", "pcsRunSet"):
             self.w[name].setVisible(not real)
-        self.w["pagePCS_title"].setText(
+        self.w["navBtn1"].setToolTip(
             "PCS  /  串口只读监测  ·  04H" if real else "PCS  /  模拟数据与控制"
         )
 
@@ -2016,8 +2099,7 @@ class HmiWindow(QMainWindow):
             self.w["cms_state"].setStyleSheet(
                 f"color:{_t().green if d.normal else (_t().red if d.run_state == '故障' else _t().yellow)};"
                 f"font-size:24px;font-weight:bold")
-            self.w["cms_fault"].setText(f"故障代码: {d.fault_code}  {d.fault_text}")
-            self.w["cms_fault"].setStyleSheet(f"color:{_t().red if d.fault_code else _t().green};font-size:12px")
+            self.ui.cms_state.setToolTip(f"故障代码: {d.fault_code}  {d.fault_text}")
             wb, ab = d.warn_bits, d.alarm_bits
             # 左侧三列显示 BIT0～7，右侧三列显示 BIT8～15。预警字与报警字各用自己的名称表。
             for row in range(8):
@@ -2035,26 +2117,21 @@ class HmiWindow(QMainWindow):
                 f"   {_time.strftime('%H:%M:%S', _time.localtime(d.timestamp))}"
                 f"   {self.cms_stats}"
             )
-            self.w["cms_comm"].setText(detail)
-            self.w["cms_comm"].setToolTip(detail)
         else:
             # 等待首帧、主动停采和实际通信中断都没有读数，只有最后一种情况需显示故障色。
             is_collecting = self.cms_config.collecting
             failed = is_collecting and bool(self.cms_last_error)
             state_text = "通信中断" if failed else ("等待响应" if is_collecting else "采集已停止")
+            self.ui.cms_state.setToolTip("")
             self.w["cms_state"].setText(state_text)
             self.w["cms_state"].setStyleSheet(
                 f"color:{_t().red if failed else _t().muted};font-size:24px;font-weight:bold"
             )
-            self.w["cms_fault"].setText("当前无有效采集数据")
-            self.w["cms_fault"].setStyleSheet(f"color:{_t().muted};font-size:12px")
             mode = "模拟数据" if self.cms_config.simulate else f"真实串口 {self.cms_config.port}"
             reason = self.cms_last_error or (
                 "请启动采集" if not is_collecting else "等待设备响应"
             )
             detail = f"{mode} | {reason} | {self.cms_stats}"
-            self.w["cms_comm"].setText(detail)
-            self.w["cms_comm"].setToolTip(detail)
             for i, (name, unit, _signed, _decimals) in enumerate(POINTS):
                 table = self.w["cms_data1"] if i < 10 else self.w["cms_data2"]
                 row = i if i < 10 else i - 10
@@ -2081,6 +2158,7 @@ class HmiWindow(QMainWindow):
                 set_cell(table, row, col + 1, name)
                 if d is not None:
                     table.item(row, col + 2).setToolTip(high if d.raw[offset] & (1 << bit) else low)
+        self.w["cms_stat"].setToolTip(detail)
         self.w["cms_stat"].setText(f"采集: {self.cms_stats}")
 
     def _refresh(self):
@@ -2203,7 +2281,7 @@ class HmiWindow(QMainWindow):
             (0, "pcs", True, not self.pcs_config.collecting,
              pcs_comm_ok if self.pcs_config.collecting else comm_ok, self.pcs_last_error, pcs_tip),
             (t.rowCount() - 1, "cms", self.cms_config.collecting,
-             self.cms_config.simulate, cms_ok, self.cms_last_error, self.w["cms_comm"].text()),
+             self.cms_config.simulate, cms_ok, self.cms_last_error, self.w["cms_stat"].toolTip()),
         ):
             if not enabled:
                 label, color = "停采", _t().muted

@@ -928,6 +928,8 @@ QComboBox QAbstractItemView {{
     selection-color: {t.table_sel_fg};
     border: 1px solid {t.border};
 }}
+QLabel#settingsHeading {{ color: {t.muted}; padding: 4px; }}
+QGroupBox#serialForm {{ border: none; margin: 0; background: transparent; }}
 QTabWidget::pane {{
     border: 1px solid {t.border};
     background: {t.panel};

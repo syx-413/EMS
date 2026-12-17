@@ -449,7 +449,7 @@ class DevicePoints(QWidget):
         title = widgets[f"page{device}_title"]
         outer.removeWidget(title)
         self.header = header = QHBoxLayout()
-        header.addWidget(title, 1)
+        header.addStretch(1)
         self.toggle = QPushButton("点表预览")
         self.toggle.setCheckable(True)
         header.addWidget(self.toggle)

@@ -7,6 +7,7 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 *.md
+!docs/EMS控制逻辑.md
 !/README-2026-12-13.md
 # 虚拟环境
 .venv/

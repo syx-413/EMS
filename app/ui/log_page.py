@@ -106,16 +106,6 @@ class LogManagePage(QWidget):
         root.setContentsMargins(12, 10, 12, 10)
         root.setSpacing(8)
 
-        # 页面标题（与其余 7 页风格一致）
-        self.lbl_title = QLabel("日志管理  /  操作审计与 SQLite 系统日志", self)
-        self.lbl_title.setAlignment(
-            Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter
-        )
-        self.lbl_title.setStyleSheet(
-            f"color:{_t().accent};font-size:16px;font-weight:bold;"
-        )
-        root.addWidget(self.lbl_title)
-
         self.tabs = QTabWidget(self)
         self.tabs.addTab(self._build_op_tab(), "操作日志")
         self.tabs.addTab(self._build_sys_tab(), "系统与告警日志")
@@ -359,11 +349,8 @@ class LogManagePage(QWidget):
         self.sys_btn_clear.setVisible(is_admin)
 
     def apply_theme(self) -> None:
-        """更新标题颜色并重建两张表中单独设置过前景色的单元格。"""
+        """更新数据库信息颜色并重建两张表中单独设置过前景色的单元格。"""
         th = _t()
-        self.lbl_title.setStyleSheet(
-            f"color:{th.accent};font-size:16px;font-weight:bold;"
-        )
         self.lbl_db_info.setStyleSheet(f"color:{th.muted};font-size:12px;")
         self._load_op_logs()
         self._load_sys_logs()

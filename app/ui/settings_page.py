@@ -6,7 +6,7 @@ from typing import Callable
 from PySide6.QtCore import QSignalBlocker, Qt, Signal
 from PySide6.QtGui import QIntValidator
 from PySide6.QtWidgets import (
-    QAbstractItemView, QCheckBox, QComboBox, QDoubleSpinBox,
+    QAbstractItemView, QCheckBox, QComboBox, QDialog, QDoubleSpinBox,
     QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QPushButton,
     QSpinBox, QStackedWidget, QTableWidget, QTableWidgetItem, QTabWidget,
     QVBoxLayout, QWidget,
@@ -34,19 +34,33 @@ def _form(box: QGroupBox) -> QFormLayout:
 def _actions(*buttons: QPushButton) -> QHBoxLayout:
     row = QHBoxLayout()
     row.setSpacing(10)
-    row.addStretch()
     for button in buttons:
         row.addWidget(button)
+    row.addStretch()
     return row
 
 
-def _serial_actions(form: QFormLayout, device: str) -> tuple[QPushButton, QPushButton, QPushButton, QPushButton]:
+def _serial_form(box: QGroupBox) -> QVBoxLayout:
+    layout = QVBoxLayout(box)
+    layout.setContentsMargins(20, 22, 20, 20)
+    layout.setSpacing(18)
+    return layout
+
+
+def _serial_actions(form: QVBoxLayout, device: str) -> tuple[QPushButton, QPushButton, QPushButton, QPushButton]:
     defaults = QPushButton("恢复默认")
     test = QPushButton("测试连接")
     disconnect = QPushButton("断开连接")
     save = QPushButton(f"保存 {device} 配置")
     save.setObjectName("btnPrimary")
-    form.addRow(_actions(defaults, test, disconnect, save))
+    actions = QHBoxLayout()
+    actions.setSpacing(10)
+    actions.addWidget(defaults)
+    actions.addStretch()
+    for button in (test, disconnect, save):
+        actions.addWidget(button)
+    form.addStretch()
+    form.addLayout(actions)
     return defaults, test, disconnect, save
 
 
@@ -74,7 +88,7 @@ def _baud_value(combo: QComboBox) -> int:
         return 0
 
 
-def _serial_fields(form: QFormLayout, port: QComboBox, function: str = "") -> tuple[QComboBox, QDoubleSpinBox, QSpinBox, QSpinBox]:
+def _serial_fields(form: QVBoxLayout, port: QComboBox, function: str = "") -> tuple[QComboBox, QDialog, QDoubleSpinBox, QSpinBox, QSpinBox]:
     baud = _baud_combo()
     station = QSpinBox()
     station.setRange(1, 247)
@@ -97,13 +111,13 @@ def _serial_fields(form: QFormLayout, port: QComboBox, function: str = "") -> tu
         ("协议参数", _hint(f"RTU / 8N1 / {function}" if function else "尚未接入")),
     )
     for index, (title, widget) in enumerate(fields):
-        row, col = divmod(index, 3)
+        row, col = divmod(index, 2)
         label = QLabel(title)
         label.setBuddy(widget)
         grid.addWidget(label, row * 2, col)
         grid.addWidget(widget, row * 2 + 1, col)
         grid.setColumnStretch(col, 1)
-    form.addRow(grid)
+    form.addLayout(grid)
     return baud, timeout, interval, station
 
 
@@ -147,28 +161,37 @@ class SettingsPage(QWidget):
         sidebar.setFixedWidth(180)
         menu = QVBoxLayout(sidebar)
         menu.setContentsMargins(10, 20, 10, 14)
-        menu.setSpacing(10)
+        menu.setSpacing(8)
         self.sections = QStackedWidget()
         self.section_buttons: list[QPushButton] = []
         self.serial_page = self._serial_page()
-        self.account_page = self._account_page()
+        self.account_dialog = self._account_dialog()
         self.source_page = self._source_page()
-        self.theme_page = self._theme_page()
-        self.trend_page = self._trend_page()
+        self.preferences_page = self._preferences_page()
         self.point_page = PointSettings(point_views)
-        for name, page in (
-            ("串口配置", self.serial_page), ("用户管理", self.account_page),
-            ("模拟数据", self.source_page), ("主题配置", self.theme_page),
-            ("运行趋势", self.trend_page), ("点表配置", self.point_page),
+        for title, entries in (
+            ("设备管理", (("串口配置", self.serial_page), ("点表配置", self.point_page),
+                          ("模拟数据", self.source_page))),
+            ("系统管理", (("系统偏好", self.preferences_page),)),
         ):
-            button = QPushButton(name)
-            button.setCheckable(True)
-            button.setMinimumHeight(42)
-            button.setAutoExclusive(True)
-            self.sections.addWidget(page)
-            button.clicked.connect(lambda checked=False, target=page: self.sections.setCurrentWidget(target))
-            self.section_buttons.append(button)
-            menu.addWidget(button)
+            heading = QLabel(title)
+            heading.setObjectName("settingsHeading")
+            menu.addWidget(heading)
+            for name, page in entries:
+                button = QPushButton(name)
+                button.setCheckable(True)
+                button.setMinimumHeight(42)
+                button.setAutoExclusive(True)
+                self.sections.addWidget(page)
+                button.clicked.connect(lambda checked=False, target=page: self.sections.setCurrentWidget(target))
+                self.section_buttons.append(button)
+                menu.addWidget(button)
+            if title == "设备管理":
+                menu.addSpacing(10)
+        self.account_btn = QPushButton("用户管理…")
+        self.account_btn.setMinimumHeight(42)
+        self.account_btn.clicked.connect(self._open_accounts)
+        menu.addWidget(self.account_btn)
         self.sections.currentChanged.connect(
             lambda: self.status_label.setVisible(self.sections.currentWidget() is not self.point_page)
         )
@@ -186,48 +209,56 @@ class SettingsPage(QWidget):
 
     def _serial_page(self) -> QWidget:
         page = QWidget()
-        row = QHBoxLayout(page)
-        row.setContentsMargins(0, 0, 0, 0)
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(14)
+        overview = QHBoxLayout()
+        overview.setSpacing(14)
+        layout.addLayout(overview)
+        row = QHBoxLayout()
+        layout.addLayout(row, 1)
         row.setSpacing(14)
         self.config_tabs = QTabWidget()
-        settings = QVBoxLayout()
-        settings.addWidget(self.config_tabs, 1)
-        row.addLayout(settings, 3)
+        row.addWidget(self.config_tabs, 2)
         self.cms_box = QGroupBox("CMS 通信参数")
         self.bms_box = QGroupBox("BMS 串口预设")
         self.pcs_box = QGroupBox("PCS 通信参数")
         self.port_combo, self.bms_port_combo, self.pcs_port_combo = QComboBox(), QComboBox(), QComboBox()
         self._ports: dict[QWidget, QComboBox] = {}
-        for name, box, combo in (
-            ("CMS", self.cms_box, self.port_combo),
-            ("BMS", self.bms_box, self.bms_port_combo),
-            ("PCS", self.pcs_box, self.pcs_port_combo),
+        for box, combo in (
+            (self.cms_box, self.port_combo),
+            (self.bms_box, self.bms_port_combo),
+            (self.pcs_box, self.pcs_port_combo),
         ):
             self._ports[box] = combo
-            self.config_tabs.addTab(box, name)
+            self.config_tabs.addTab(box, box.title())
+            box.setTitle("")
+            box.setObjectName("serialForm")
             combo.setEditable(True)
             combo.setToolTip("从右侧选择，或输入 COM3、/dev/ttyUSB0 等串口名")
             combo.currentTextChanged.connect(self._sync_port_selection)
 
-        cms = _form(self.cms_box)
+        cms = _serial_form(self.cms_box)
         self.baud_combo, self.timeout_spin, self.interval_spin, self.slave_spin = _serial_fields(
             cms, self.port_combo, "03H",
         )
         self.simulate_check = QCheckBox("使用模拟数据源（无需真实 CMS）")
         self.collecting_check = QCheckBox("启用 CMS 通信采集")
-        cms.addRow("数据源", self.simulate_check)
-        cms.addRow("采集状态", self.collecting_check)
+        options = QHBoxLayout()
+        options.addWidget(self.simulate_check)
+        options.addWidget(self.collecting_check)
+        cms.addLayout(options)
         self.defaults_btn, self.test_btn, self.disconnect_btn, self.save_btn = _serial_actions(cms, "CMS")
         self.disconnect_btn.clicked.connect(self.cms_disconnect_requested.emit)
         self.defaults_btn.clicked.connect(self._on_defaults)
         self.test_btn.clicked.connect(self._on_test)
         self.save_btn.clicked.connect(self._on_save)
 
-        bms = _form(self.bms_box)
+        bms = _serial_form(self.bms_box)
         self.bms_baud_combo, self.bms_timeout_spin, self.bms_interval_spin, self.bms_slave_spin = _serial_fields(
             bms, self.bms_port_combo,
         )
-        bms.addRow(_hint("BMS 通信协议尚未接入。此处仅保存串口参数，不占用串口，也不会启动采集。"))
+        bms.addWidget(_hint("BMS 通信协议尚未接入。此处仅保存串口参数，不占用串口，也不会启动采集。"))
         (self.bms_defaults_btn, self.bms_test_btn, self.bms_disconnect_btn,
          self.bms_save_btn) = _serial_actions(bms, "BMS")
         for button in (self.bms_test_btn, self.bms_disconnect_btn):
@@ -236,13 +267,15 @@ class SettingsPage(QWidget):
         self.bms_defaults_btn.clicked.connect(self._on_bms_defaults)
         self.bms_save_btn.clicked.connect(self._on_bms_save)
 
-        pcs = _form(self.pcs_box)
+        pcs = _serial_form(self.pcs_box)
         self.pcs_baud_combo, self.pcs_timeout_spin, self.pcs_interval_spin, self.pcs_slave_spin = _serial_fields(
             pcs, self.pcs_port_combo, "04H",
         )
         self.pcs_collecting_check = QCheckBox("启用 PCS 通信采集")
-        pcs.addRow("采集状态", self.pcs_collecting_check)
-        pcs.addRow(_hint("采集开启时，PCS 页只显示串口读数。停采后切回本地仿真。"))
+        pcs_options = QHBoxLayout()
+        pcs_options.addWidget(self.pcs_collecting_check)
+        pcs_options.addWidget(_hint("开启后仅显示串口读数，停采后切回本地仿真。"))
+        pcs.addLayout(pcs_options)
         (self.pcs_defaults_btn, self.pcs_test_btn, self.pcs_disconnect_btn,
          self.pcs_save_btn) = _serial_actions(pcs, "PCS")
         self.pcs_defaults_btn.clicked.connect(self._on_pcs_defaults)
@@ -268,11 +301,13 @@ class SettingsPage(QWidget):
         header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         self.ports_table.currentCellChanged.connect(self._on_port_selected)
         listing.addWidget(self.ports_table, 1)
+        self.empty_ports = _hint("未检测到串口\n连接设备后，请刷新串口列表。")
+        self.empty_ports.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        listing.addWidget(self.empty_ports, 1)
         self.refresh_ports_btn = QPushButton("刷新串口")
         self.refresh_ports_btn.clicked.connect(self._refresh_ports)
         listing.addWidget(self.refresh_ports_btn)
-        active = QGroupBox("当前设备配置")
-        overview = _form(active)
+
         self.cms_saved = _hint("")
         self.bms_saved = _hint("")
         self.pcs_saved = _hint("")
@@ -283,24 +318,34 @@ class SettingsPage(QWidget):
             light.setFixedSize(22, 22)
             state = QLabel("等待")
             state.setMinimumWidth(60)
+            card = QGroupBox(key.upper())
+            content = QVBoxLayout(card)
+            content.setContentsMargins(16, 14, 16, 12)
             line = QHBoxLayout()
             line.setSpacing(4)
             line.addWidget(light)
             line.addWidget(state)
-            line.addWidget(summary, 1)
-            overview.addRow(key.upper(), line)
+            line.addStretch()
+            content.addLayout(line)
+            content.addWidget(summary)
+            overview.addWidget(card, 1)
             self.comm_lights[key] = light
             self.comm_labels[key] = state
-        settings.addWidget(active)
-        row.addWidget(ports, 2)
+        row.addWidget(ports, 1)
         self.simulate_check.toggled.connect(self._update_port_state)
         self.config_tabs.currentChanged.connect(self._update_port_state)
         return page
 
-    def _account_page(self) -> QWidget:
-        page = QWidget()
+    def _open_accounts(self) -> None:
+        self._refresh_accounts()
+        self.account_dialog.open()
+
+    def _account_dialog(self) -> QDialog:
+        page = QDialog(self)
+        page.setWindowTitle("用户管理")
+        page.resize(760, 480)
         layout = QVBoxLayout(page)
-        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setContentsMargins(18, 14, 18, 16)
         account = QGroupBox("当前用户")
         form = _form(account)
         self.account_name = _hint("")
@@ -309,7 +354,8 @@ class SettingsPage(QWidget):
         form.addRow("角色权限", self.account_role)
         self.password_btn = QPushButton("修改密码")
         self.switch_btn = QPushButton("切换用户")
-        form.addRow(_actions(self.password_btn, self.switch_btn))
+        self.switch_btn.clicked.connect(page.accept)
+        form.addRow("", _actions(self.password_btn, self.switch_btn))
         layout.addWidget(account)
         management = QGroupBox("系统账号")
         accounts = QVBoxLayout(management)
@@ -331,6 +377,10 @@ class SettingsPage(QWidget):
         self.users_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         accounts.addWidget(self.users_table)
         layout.addWidget(management, 1)
+        close = QPushButton("关闭")
+        close.setDefault(True)
+        close.clicked.connect(page.reject)
+        layout.addWidget(close, 0, Qt.AlignmentFlag.AlignRight)
         return page
 
     def _refresh_accounts(self):
@@ -407,10 +457,29 @@ class SettingsPage(QWidget):
         self.pcs_summary.setText("保存后停止串口采集，切换到本地仿真。" if self.pcs_sim.isChecked()
                                  else f"保存后启动串口 {self.pcs_port_combo.currentText()} 只读采集。")
 
-    def _trend_page(self) -> QWidget:
+    def _preferences_page(self) -> QWidget:
         page = QWidget()
-        layout = QVBoxLayout(page)
+        layout = QGridLayout(page)
         layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(14)
+        layout.addWidget(self._theme_box(), 0, 0)
+        layout.addWidget(self._notification_box(), 1, 0)
+        layout.addWidget(self._trend_box(), 0, 1, 2, 1)
+        layout.setColumnStretch(0, 1)
+        layout.setColumnStretch(1, 1)
+        layout.setRowStretch(2, 1)
+        return page
+
+    def _notification_box(self) -> QGroupBox:
+        box = QGroupBox("告警通知卡片")
+        form = _form(box)
+        self.notification_check = QCheckBox("新告警出现时，在右下角弹出通知卡片")
+        form.addRow("弹窗提醒", self.notification_check)
+        form.addRow("显示方式", _hint("最多同时显示 5 张卡片，8 秒后自动收起。鼠标悬停可暂停倒计时，点击卡片可查看详情。"))
+        form.addRow("生效范围", _hint("切换后立即保存，与告警中心同步。关闭后会收起当前卡片，仍保留告警记录、未确认计数和日志。"))
+        return box
+
+    def _trend_box(self) -> QGroupBox:
         box = QGroupBox("总览 · 运行趋势")
         form = _form(box)
         self.trend_seconds = QSpinBox()
@@ -419,29 +488,23 @@ class SettingsPage(QWidget):
         self.trend_seconds.setValue(DEFAULT_SECONDS)
         self.trend_seconds.setMaximumWidth(220)
         form.addRow("显示时长", self.trend_seconds)
-        form.addRow(_hint(f"可设置 {MIN_SECONDS}–{MAX_SECONDS} 秒，默认 {DEFAULT_SECONDS} 秒。频率和功率共用时间轴，按 24 小时制显示本地时间，右端为最新采样时刻。"))
+        form.addRow("", _hint(f"可设置 {MIN_SECONDS}–{MAX_SECONDS} 秒，默认 {DEFAULT_SECONDS} 秒。频率和功率共用时间轴，按 24 小时制显示本地时间，右端为最新采样时刻。"))
         self.trend_locked = QCheckBox("锁定图表操作")
         form.addRow("操作限制", self.trend_locked)
-        form.addRow(_hint("锁定后保持实时跟随，禁用滚轮平移、拖动和暂停。"))
-        form.addRow(_hint("应用后恢复实时跟随。仅显示本次启动后采集的数据，未采集的区间留空。"))
+        form.addRow("", _hint("锁定后保持实时跟随，禁用滚轮平移、拖动和暂停。"))
+        form.addRow("", _hint("应用后恢复实时跟随。仅显示本次启动后采集的数据，未采集的区间留空。"))
         self.trend_apply = QPushButton("保存并应用")
         self.trend_apply.setObjectName("btnPrimary")
-        form.addRow(_actions(self.trend_apply))
-        layout.addWidget(box)
-        layout.addStretch()
-        return page
+        form.addRow("", _actions(self.trend_apply))
+        return box
 
-    def _theme_page(self) -> QWidget:
-        page = QWidget()
-        layout = QVBoxLayout(page)
-        layout.setContentsMargins(0, 0, 0, 0)
+    def _theme_box(self) -> QGroupBox:
         box = QGroupBox("界面主题")
         form = _form(box)
         self.theme_combo = QComboBox()
         self.theme_combo.setMaximumWidth(360)
         for theme in list_themes():
             self.theme_combo.addItem(theme.name, theme.key)
-        form.addRow(_hint("应用后立即切换界面主题，下次启动继续使用所选主题。"))
         apply = QPushButton("应用主题")
         apply.setObjectName("btnPrimary")
         apply.clicked.connect(lambda: self.theme_requested.emit(self.theme_combo.currentData()))
@@ -450,10 +513,9 @@ class SettingsPage(QWidget):
         selection.addWidget(apply)
         selection.addStretch()
         form.addRow("主题选择", selection)
+        form.addRow("", _hint("应用后立即切换界面主题，下次启动继续使用所选主题。"))
         self.theme_apply_btn = apply
-        layout.addWidget(box)
-        layout.addStretch()
-        return page
+        return box
 
     def _update_port_state(self) -> None:
         self.port_combo.setEnabled(self._can_control and not self.simulate_check.isChecked())
@@ -470,7 +532,7 @@ class SettingsPage(QWidget):
         elif count:
             hint = f"检测到 {count} 个串口，选择一行填入当前设备。"
         else:
-            hint = "未检测到串口，可在左侧手动输入端口名。"
+            hint = "也可在左侧手动输入串口名称。"
         self.port_hint.setText(hint)
         self._sync_port_selection()
 
@@ -493,6 +555,8 @@ class SettingsPage(QWidget):
 
     def _refresh_ports(self) -> None:
         ports = available_serial_ports()
+        self.empty_ports.setVisible(not ports)
+        self.ports_table.setVisible(bool(ports))
         for combo in self._ports.values():
             current = combo.currentText()
             with QSignalBlocker(combo):

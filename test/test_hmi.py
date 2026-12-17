@@ -148,6 +148,48 @@ class HmiTests(unittest.TestCase):
         self.assertEqual(w.w["io_comm"].item(0, 1).text(), "在线")
         self.assertEqual(w.w["io_comm"].item(9, 1).text(), "在线")
 
+    def test_notification_cards_sync_and_persist_without_acknowledging(self):
+        w = self.window
+        w.show()
+        w._goto(8)
+        page = w.settings_page
+        page.section_buttons[3].click()
+        self.assertIs(page.sections.currentWidget(), page.preferences_page)
+        popup = w.alarm_popup
+        self.assertTrue(page.notification_check.isChecked())
+        popup.push_alert(LEVEL_ALARM, "EMS", "测试告警一")
+        self.assertGreater(w.alarm_notifications.active_count, 0)
+        page.notification_check.click()
+        self.assertFalse(popup.auto_popup_enabled)
+        self.assertEqual(w.alarm_notifications.active_count, 0)
+        count = popup.unacked_count
+        popup.push_alert(LEVEL_ALARM, "EMS", "测试告警二")
+        self.assertEqual(popup.unacked_count, count + 1)
+        self.assertEqual(w.alarm_notifications.active_count, 0)
+        restored = self.make_window()
+        self.assertFalse(restored.settings_page.notification_check.isChecked())
+        restored.alarm_popup.chk_auto_popup.click()
+        self.assertTrue(restored.settings_page.notification_check.isChecked())
+        self.assertEqual(self.db.get_setting("alarm.cards"), "1")
+
+    def test_cooling_tables_fill_columns_and_show_all_rows(self):
+        w = self.window
+        w.resize(1366, 768)
+        w.show()
+        w._goto(4)
+        QTest.qWait(180)
+        for name, rows in (("cool_fire", 11), ("cool_set", 5), ("cool_run", 13), ("cool_alarm", 8)):
+            table = w.w[name]
+            with self.subTest(table=name):
+                self.assertEqual(table.rowCount(), rows)
+                self.assertEqual(table.rowHeight(0), w.ui.cms_data1.rowHeight(0))
+                self.assertEqual(table.horizontalHeader().length(), table.viewport().width())
+                self.assertEqual(table.verticalScrollBar().maximum(), 0)
+                self.assertTrue(table.item(rows - 1, 0).text())
+        alarms = w.ui.cool_alarm
+        self.assertEqual(len({alarms.item(row, col).text() for row in range(8) for col in (0, 2)}), 16)
+        self.assertEqual(alarms.item(7, 2).text(), "缺相逆相故障")
+
     def test_settings_shortcut_and_alarm_log_navigation(self):
         w = self.window
         p = w.settings_page
@@ -159,7 +201,7 @@ class HmiTests(unittest.TestCase):
         self.assertIs(w.w["stack"].currentWidget(), p)
         self.assertTrue(w.w["navBtn8"].isChecked())
         self.assertEqual((w.width(), w.height()), (1366, 768))
-        for index, page in enumerate((p.serial_page, p.account_page, p.source_page, p.theme_page)):
+        for index, page in enumerate((p.serial_page, p.point_page, p.source_page, p.preferences_page)):
             p.section_buttons[index].click()
             self.assertIs(p.sections.currentWidget(), page)
         w._on_alarm_view_logs(LEVEL_ALARM)
@@ -286,7 +328,12 @@ class HmiTests(unittest.TestCase):
         w = self.window
         w._goto(8)
         page = w.settings_page
-        page.section_buttons[1].click()
+        page.port_combo.setCurrentText("COM12")
+        page.account_btn.click()
+        self.assertTrue(page.account_dialog.isVisible())
+        self.assertIs(page.sections.currentWidget(), page.serial_page)
+        page.account_dialog.reject()
+        self.assertEqual(page.port_combo.currentText(), "COM12")
         table = page.users_table
         self.assertEqual(table.rowCount(), len(self.db.list_users()))
         account, state = table.item(0, 0), table.item(0, 3)
@@ -388,7 +435,7 @@ class HmiTests(unittest.TestCase):
         w = self.window
         w._goto(8)
         page = w.settings_page
-        page.section_buttons[4].click()
+        page.section_buttons[3].click()
         page.trend_seconds.setValue(120)
         page.trend_locked.setChecked(True)
         page.trend_apply.click()
@@ -462,7 +509,7 @@ class HmiTests(unittest.TestCase):
         self.assertFalse(p.edit.isEnabled())
         self.assertFalse(p.import_button.isEnabled())
         w._goto(8)
-        w.settings_page.section_buttons[-1].click()
+        w.settings_page.section_buttons[1].click()
         p.edit_mode.click()
         for i, name in enumerate(("PCS", "BMS", "CMS"), 1):
             w._goto(i)
@@ -524,7 +571,7 @@ class HmiTests(unittest.TestCase):
 
         QTimer.singleShot(0, edit)
         w._goto(8)
-        w.settings_page.section_buttons[-1].click()
+        w.settings_page.section_buttons[1].click()
         w.settings_page.point_page.edit_mode.click()
         w.settings_page.point_page.edit.click()
         w._goto(1)
@@ -1275,7 +1322,7 @@ class HmiTests(unittest.TestCase):
         self.assertFalse(p.bms_disconnect_btn.isEnabled())
         p.bms_port_combo.setCurrentText("COM7")
         p.bms_defaults_btn.click()
-        self.assertEqual(p.bms_port_combo.currentText(), "")
+        self.assertEqual(p.bms_port_combo.currentText(), BmsConfig().port)
         port = w.cms_config.port
         p.port_combo.setCurrentText("COM8")
         p.disconnect_btn.click()

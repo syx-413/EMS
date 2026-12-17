@@ -10,7 +10,7 @@ from ..storage.db import EmsDatabase
 @dataclass(frozen=True)
 class BmsConfig:
     # 端口和速率由现场填写，不能从其他设备的协议推断。
-    port: str = ""
+    port: str = "COM3"
     baudrate: int = 0
     timeout_s: float = 0.5
     interval_ms: int = 500
