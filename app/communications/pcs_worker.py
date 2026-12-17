@@ -22,14 +22,14 @@ class PcsPollResult:
 
 class PcsPollingThread(PollingThread[PcsConfig, PcsModbusClient]):
     """只读 PCS 输入寄存器。关闭采集后，模拟画面由界面层自行提供。"""
-    def __init__(self, config: PcsConfig | None = None, parent=None):
+    def __init__(self, config: PcsConfig | None = None, parent=None, *, stations=()):
         """默认配置不开启采集，线程启动后等待配置或连接测试命令。"""
-        super().__init__(config or PcsConfig(), parent)
+        super().__init__(config or PcsConfig(), parent, stations=stations)
 
     def _make_client(self, config: PcsConfig) -> PcsModbusClient:
         """使用协议约定的串口参数构造客户端，重配时重新累计成功和失败次数。"""
         return PcsModbusClient(
-            port=config.port, timeout=config.timeout_s, baudrate=config.baudrate,
+            port=config.port, timeout=config.timeout_s, baudrate=config.baudrate, slave_id=config.slave_id,
         )
 
     def _poll(self) -> PcsPollResult:

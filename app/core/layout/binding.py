@@ -1,6 +1,8 @@
 """点位解析与显示规则。缺少实时采样和无效绑定是两种不同状态。"""
 from dataclasses import dataclass, replace
 
+from ..station import point_key
+
 
 @dataclass(frozen=True)
 class PresentationSpec:
@@ -28,9 +30,14 @@ class BindingSpec:
     area: str
     address: int
     bit: int = -1
+    slave_id: int | None = None
+
+    @property
+    def key(self):
+        return point_key(self.area, self.address, self.slave_id)
 
     def error(self, sources):
-        source = sources.get((self.area, self.address))
+        source = sources.get(self.key)
         if not source:
             return "点位不存在"
         if self.bit >= 0 and source[0].words != 1:
@@ -41,7 +48,7 @@ class BindingSpec:
         error = self.error(sources)
         if error:
             return BindingValue(display.title or f"{self.area} / {self.address}", "绑定失效", error=error)
-        point, rows = sources[self.area, self.address]
+        point, rows = sources[self.key]
         raw = point.raw_word(registers)
         if self.bit < 0:
             if display.scale is not None:

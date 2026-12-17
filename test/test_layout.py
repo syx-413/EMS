@@ -47,6 +47,48 @@ class LayoutTests(unittest.TestCase):
         self.assertFalse(s.dirty("PCS"))
         self.assertEqual(s.history("PCS"), (False, False))
 
+    def test_alignment_modes_and_mixed_lock(self):
+        s = self.session
+        a = Tile("3x", 1, x=20, y=40)
+        b = Tile("3x", 2, x=500, y=300, width=160, height=60)
+        ids = {a.widget_id, b.widget_id}
+        s.add_widget("PCS", a)
+        s.add_widget("PCS", b)
+        for mode, expected in (("left", (20, 20)), ("center_x", (230, 260)), ("right", (440, 500)),
+                               ("top", (40, 40)), ("center_y", (155, 170)), ("bottom", (270, 300))):
+            with self.subTest(mode=mode):
+                s.align("PCS", ids, mode)
+                tiles = s.snapshot("PCS").widgets
+                attr = "x" if mode in ("left", "right", "center_x") else "y"
+                self.assertEqual(tuple(getattr(t, attr) for t in tiles), expected)
+                s.undo("PCS")
+        s.set_locked("PCS", {a.widget_id}, True)
+        before = s.snapshot("PCS")
+        s.align("PCS", ids, "top")
+        s.remove_widgets("PCS", ids)
+        self.assertEqual(s.snapshot("PCS"), before)
+        with self.assertRaises(ValueError):
+            DeviceLayoutConfig.decode("{}", '[{"area":"3x","address":1,"locked":1}]')
+
+    def test_status_binding_round_trip_invalid_point_and_bit(self):
+        from app.core.layout.status import StatusChannel, StatusRow
+        row = StatusRow.default("bms_fault/1")
+        row.channels[1] = StatusChannel("4x", 77, 15, "关", "开")
+        config = DeviceLayoutConfig(statuses={"bms_fault/1": row})
+        self.assertEqual(DeviceLayoutConfig.decode(*config.encode()), config)
+        self.assertEqual(len(list(config.invalid_bindings({}))), 1)
+        ch = row.channels[1]
+        key = ("4x", 77)
+        self.assertEqual(ch.read("bms_fault/1", {}, {key: 1}, {})[0], "绑定失效")
+        sources = {key: (defaults("BMS")[0], [])}
+        self.assertEqual(ch.read("bms_fault/1", sources, {key: 1}, {})[0], "绑定失效")
+        sources[key] = (defaults("PCS")[0], [])
+        self.assertEqual(ch.read("bms_fault/1", sources, {key: -32768}, {})[0], "开")
+        self.assertEqual(ch.read("bms_fault/1", sources, {}, {})[0], "—")
+        ch.bit = 16
+        with self.assertRaises(ValueError):
+            config.encode()
+
     def test_history_limit_and_noop(self):
         s = self.session
         for n in range(35):

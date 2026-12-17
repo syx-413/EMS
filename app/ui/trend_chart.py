@@ -1,7 +1,9 @@
 """总览页的频率、功率实时趋势。"""
 from __future__ import annotations
 
+from bisect import bisect_left, bisect_right
 from collections import deque
+import math
 import time
 
 from PySide6.QtCore import QEvent
@@ -15,6 +17,7 @@ DEFAULT_SECONDS = 24
 MIN_SECONDS = 5
 MAX_SECONDS = 600
 HISTORY_SECONDS = MAX_SECONDS * 2
+POWER_STEP_KW = 10
 
 
 class TimeAxis(pg.AxisItem):
@@ -91,7 +94,7 @@ class DualTrendChart(QWidget):
         self.top.hideAxis("bottom")
         self.bottom.getAxis("bottom").enableAutoSIPrefix(False)
         self.bottom.getAxis("bottom").setStyle(hideOverlappingLabels=42)
-        for plot, low, high in ((self.top, 49.4, 50.6), (self.bottom, -100, 100)):
+        for plot, low, high in ((self.top, 49.4, 50.6), (self.bottom, -POWER_STEP_KW, POWER_STEP_KW)):
             plot.setMenuEnabled(False)
             plot.hideButtons()
             view = plot.getViewBox()
@@ -104,6 +107,10 @@ class DualTrendChart(QWidget):
         self.top.getViewBox().setXLink(self.bottom.getViewBox())
         self.freq_curve = self.top.plot(antialias=True)
         self.power_curve = self.bottom.plot(antialias=True)
+        self._freq_bounds = (49.4, 50.6)
+        self._power_limit = POWER_STEP_KW
+        self.top.getViewBox().sigXRangeChanged.connect(self._fit_frequency)
+        self.bottom.getViewBox().sigXRangeChanged.connect(self._fit_power)
         self.apply_theme()
         self.set_window(DEFAULT_SECONDS)
 
@@ -178,6 +185,48 @@ class DualTrendChart(QWidget):
         if not self.live.isChecked():
             self._render()
 
+    @staticmethod
+    def _visible_values(plot, curve):
+        """回看时只使用冻结曲线在当前时间窗口内的值。"""
+        x, y = curve.getData()
+        if x is None or not len(x):
+            return []
+        left, right = plot.getViewBox().viewRange()[0]
+        start, stop = bisect_left(x, left), bisect_right(x, right)
+        values = [v for v in y[start:stop] if math.isfinite(v)]
+        # 两端可能落在相邻采样点之间，保留边界处的线段，不引入窗口外的峰值。
+        for edge, i in ((left, start), (right, stop)):
+            if 0 < i < len(x) and x[i - 1] < edge < x[i]:
+                ratio = (edge - x[i - 1]) / (x[i] - x[i - 1])
+                value = y[i - 1] + ratio * (y[i] - y[i - 1])
+                if math.isfinite(value):
+                    values.append(value)
+
+        return values
+
+    def _fit_power(self):
+        # 充放电共用对称量程，零线位置保持不变。
+        values = self._visible_values(self.bottom, self.power_curve)
+        peak = max(map(abs, values), default=0)
+        limit = max(1, math.ceil(peak / POWER_STEP_KW)) * POWER_STEP_KW
+        if limit == self._power_limit:
+            return
+        self._power_limit = limit
+        self.bottom.getViewBox().setYRange(-limit, limit, padding=0.11)
+        self.bottom.getAxis("left").setTicks([[(v, str(v)) for v in (-limit, 0, limit)]])
+
+    def _fit_frequency(self):
+        values = self._visible_values(self.top, self.freq_curve)
+        # 保留正常扫频的刻度，越界时按半赫兹扩展，避免随每个采样点抖动。
+        low, high = min(values, default=50), max(values, default=50)
+        low = math.floor(low * 2) / 2 if low < 49.4 else 49.4
+        high = math.ceil(high * 2) / 2 if high > 50.6 else 50.6
+        if (low, high) == self._freq_bounds:
+            return
+        self._freq_bounds = (low, high)
+        self.top.getViewBox().setYRange(low, high, padding=0.11)
+        self.top.getAxis("left").setTicks([[(v, f"{v:g}") for v in (low, 50, high)]])
+
     def _render(self, held=False):
         if not held:
             self.time_axis.set_anchor(self.latest_time)
@@ -192,6 +241,8 @@ class DualTrendChart(QWidget):
                 break
         offsets, frequencies, powers = zip(*reversed(samples))
         self.freq_curve.setData(offsets, frequencies)
+        self._fit_frequency()
         self.power_curve.setData(offsets, powers)
+        self._fit_power()
         self.frequency.setText(f"频率  {frequencies[-1]:.2f} Hz")
         self.power.setText(f"功率  {powers[-1]:.2f} kW")

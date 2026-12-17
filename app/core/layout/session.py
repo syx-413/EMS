@@ -52,6 +52,14 @@ class EditSession:
             config.row_bindings[key] = tile
         self.apply(device, config)
 
+    def set_status(self, device, key, status):
+        config = self.snapshot(device)
+        if status is None:
+            config.statuses.pop(key, None)
+        else:
+            config.statuses[key] = status
+        self.apply(device, config)
+
     def add_widget(self, device, tile):
         config = self.snapshot(device)
         config.widgets.append(tile)
@@ -60,6 +68,46 @@ class EditSession:
     def set_panel_rect(self, device, key, rect):
         config = self.snapshot(device)
         config.panels[key] = rect
+        self.apply(device, config)
+
+    def set_locked(self, device, ids, locked):
+        config = self.snapshot(device)
+        for tile in config.widgets:
+            if tile.widget_id in ids:
+                tile.locked = locked
+        self.apply(device, config)
+
+    def align(self, device, ids, mode):
+        """按选区外接矩形对齐。尺寸不变，居中时取整到布局坐标。"""
+        config = self.snapshot(device)
+        items = [t for t in config.widgets if t.widget_id in ids]
+        if len(items) < 2 or any(t.locked for t in items):
+            return
+        left, top = min(t.x for t in items), min(t.y for t in items)
+        right = max(t.x + t.width for t in items)
+        bottom = max(t.y + t.height for t in items)
+        for tile in items:
+            if mode == "left":
+                tile.x = left
+            elif mode == "right":
+                tile.x = right - tile.width
+            elif mode == "top":
+                tile.y = top
+            elif mode == "bottom":
+                tile.y = bottom - tile.height
+            elif mode == "center_x":
+                tile.x = (left + right - tile.width) // 2
+            elif mode == "center_y":
+                tile.y = (top + bottom - tile.height) // 2
+            else:
+                raise ValueError(mode)
+        self.apply(device, config)
+
+    def remove_widgets(self, device, ids):
+        config = self.snapshot(device)
+        if any(t.locked and t.widget_id in ids for t in config.widgets):
+            return
+        config.widgets = [t for t in config.widgets if t.widget_id not in ids]
         self.apply(device, config)
 
     def _locate(self, device, uid):
@@ -71,17 +119,19 @@ class EditSession:
 
     def update_widget(self, device, tile):
         config, index = self._locate(device, tile.widget_id)
+        if config.widgets[index].locked:
+            return
         config.widgets[index] = tile
         self.apply(device, config)
 
     def remove_widget(self, device, uid):
-        config, index = self._locate(device, uid)
-        config.widgets.pop(index)
-        self.apply(device, config)
+        self.remove_widgets(device, {uid})
 
     def reorder_widget(self, device, uid, *, front):
         config, index = self._locate(device, uid)
         widgets = config.widgets
+        if widgets[index].locked:
+            return
         widgets.insert(len(widgets) if front else 0, widgets.pop(index))
         self.apply(device, config)
 

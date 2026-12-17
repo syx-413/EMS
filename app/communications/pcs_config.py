@@ -8,6 +8,7 @@ import re
 from dataclasses import dataclass
 
 from .cms_config import CmsConfig
+from ..core.station import saved_station, valid_station
 from ..storage.db import EmsDatabase
 from protocols.pcs_modbus import BAUDRATE, SLAVE_ID
 
@@ -16,6 +17,7 @@ DEFAULT_PCS_PORT = "COM3"
 DEFAULT_PCS_TIMEOUT_S = 0.5
 DEFAULT_PCS_INTERVAL_MS = 500
 
+SETTING_SLAVE = "pcs.slave_id"
 SETTING_BAUDRATE = "pcs.baudrate"
 SETTING_PORT = "pcs.port"
 SETTING_TIMEOUT = "pcs.timeout_s"
@@ -46,7 +48,7 @@ def _read_bool(db: EmsDatabase, key: str, default: bool) -> bool:
 
 @dataclass(frozen=True)
 class PcsConfig:
-    """PCS 配置快照。串口格式和从站地址由协议点表确定。"""
+    """PCS 配置快照。串口格式由协议确定。"""
 
     port: str = DEFAULT_PCS_PORT
     baudrate: int = BAUDRATE
@@ -61,10 +63,10 @@ class PcsConfig:
         """恢复端口和轮询参数。无效配置不启动 PCS 采集。"""
         config = cls(
             port=db.get_setting(SETTING_PORT, DEFAULT_PCS_PORT).strip() or DEFAULT_PCS_PORT,
+            slave_id=saved_station(db.get_setting(SETTING_SLAVE, "1")),
             baudrate=_read_int(db, SETTING_BAUDRATE, BAUDRATE),
             timeout_s=_read_float(db, SETTING_TIMEOUT, DEFAULT_PCS_TIMEOUT_S),
             interval_ms=_read_int(db, SETTING_INTERVAL, DEFAULT_PCS_INTERVAL_MS),
-            slave_id=SLAVE_ID,
             collecting=_read_bool(db, SETTING_COLLECTING, False),
         )
         if config.validation_error():
@@ -75,6 +77,7 @@ class PcsConfig:
         """只持久化可编辑字段，保存动作本身不打开串口。"""
         db.set_settings({
             SETTING_PORT: self.port,
+            SETTING_SLAVE: str(self.slave_id),
             SETTING_BAUDRATE: str(self.baudrate),
             SETTING_TIMEOUT: str(self.timeout_s),
             SETTING_INTERVAL: str(self.interval_ms),
@@ -83,6 +86,8 @@ class PcsConfig:
 
     def validation_error(self) -> str:
         """检查串口名、时间范围和协议固定参数，空字符串表示通过。"""
+        if not valid_station(self.slave_id):
+            return "从站地址必须为 1–247 的整数。"
         if not self.port.strip():
             return "PCS 串口名称不能为空。"
         if not 0.1 <= self.timeout_s <= 10.0:
@@ -91,8 +96,6 @@ class PcsConfig:
             return "PCS 轮询周期必须在 100–60000 毫秒之间。"
         if not 300 <= self.baudrate <= 4_000_000:
             return "PCS 波特率必须在 300 至 4000000 之间。"
-        if self.slave_id != SLAVE_ID:
-            return f"PCS 从站 ID 固定为 {SLAVE_ID}。"
         return ""
 
 

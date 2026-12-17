@@ -10,6 +10,7 @@ import re
 import struct
 import unicodedata
 
+from .station import PointKey, point_key, valid_station
 from protocols.cms_modbus import ALARM_BITS, POINTS, REG_START, WARN_BITS
 from protocols.pcs_modbus import BIT_NAMES, PCS_REGISTERS
 
@@ -45,6 +46,16 @@ class Point:
     # None 跟随协议，空列表关闭解析。每项为位号、名称、零值文字、一值文字、是否显示。
     bits: list[list] | None = None
 
+    # 仅点表展开区使用。每行可另选寄存器和位号，None 表示跟随本行。
+    bit_sources: list[list | None] | None = None
+    slave_id: int | None = None
+
+    def preview_source(self, bit):
+        source = self.bit_sources[bit] if self.bit_sources else None
+        if source is None:
+            return self.key, bit
+        return tuple(source[:-1]), source[-1]
+
     def bit_rows(self, device: str) -> list[list]:
         if self.bits is not None:
             return self.bits
@@ -66,14 +77,14 @@ class Point:
 
     @property
     def key(self):
-        return self.area, self.address
+        return point_key(self.area, self.address, self.slave_id)
 
     def fields(self):
         return [str(self.address), self.name, self.kind, self.unit, str(self.words), self.area, str(self.scale)]
 
-    def read(self, registers: dict[tuple[str, int], int]) -> str:
+    def read(self, registers: dict[PointKey, int]) -> str:
         try:
-            raw = b"".join((registers[self.area, self.address + i] & 65535).to_bytes(2, "big")
+            raw = b"".join((registers[point_key(self.area, self.address + i, self.slave_id)] & 65535).to_bytes(2, "big")
                            for i in range(self.words))
         except KeyError:
             return "—"
@@ -98,7 +109,9 @@ def defaults(device: str) -> list[Point]:
     raise ValueError("未知设备")
 
 
-def parse_point(fields: list[str], source: str, visible: bool = True, bits=None) -> Point:
+def parse_point(fields: list[str], source: str, visible: bool = True, bits=None, bit_sources=None, slave_id=None) -> Point:
+    if slave_id is not None and not valid_station(slave_id):
+        raise ValueError("从站地址必须是 1–247 的整数，留空跟随设备")
     address, name, kind, unit, words, area, scale = [v.strip() for v in fields]
     if not re.fullmatch(r"(?:[0-9]{1,6}|0[xX][0-9a-fA-F]{1,4})", address):
         raise ValueError("地址应为十进制整数或 0x 开头的十六进制数")
@@ -135,7 +148,17 @@ def parse_point(fields: list[str], source: str, visible: bool = True, bits=None)
             raise ValueError("请至少选择一个显示位或关闭位解析")
     if (bits or (bits is None and unit == "按位解析")) and (size != 1 or factor != 1):
         raise ValueError("按位解析需要 16 位整数且倍率为 1")
-    return Point(number, name, kind, unit, size, area, factor, source, visible, bits)
+    if bit_sources is not None:
+        if not bits or not isinstance(bit_sources, list) or len(bit_sources) != 16:
+            raise ValueError("预览来源需要完整的 16 位配置")
+        for i, binding in enumerate(bit_sources):
+            if binding is None:
+                continue
+            if (not isinstance(binding, list) or len(binding) not in (3, 4) or binding[0] not in ("3x", "4x")
+                    or type(binding[1]) is not int or not 0 <= binding[1] <= 65535
+                    or type(binding[2]) is not int or not 0 <= binding[2] < 16):
+                raise ValueError(f"BIT{i} 的预览来源无效")
+    return Point(number, name, kind, unit, size, area, factor, source, visible, bits, bit_sources, slave_id)
 
 
 def validate(points: list[Point]):
@@ -146,6 +169,11 @@ def validate(points: list[Point]):
         if point.key in seen:
             raise ValueError(f"第 {i} 项地址重复：{point.area} / {point.address}")
         seen.add(point.key)
+    words = {p.key for p in points if p.words == 1}
+    for point in points:
+        for bit, binding in enumerate(point.bit_sources or []):
+            if binding and point.preview_source(bit)[0] not in words:
+                raise ValueError(f"{point.name} BIT{bit} 的预览来源 {binding[0]}/{binding[1]} 缺失或不是单寄存器")
     if not any(p.visible for p in points):
         raise ValueError("请至少勾选一个显示项")
 
@@ -153,6 +181,15 @@ def validate(points: list[Point]):
 def _heading(value: str) -> str:
     name = re.sub(r"\s+", "", unicodedata.normalize("NFKC", value)).upper()
     return re.sub(r"\(.*?\)$", "", name)
+
+
+def parse_station(text):
+    text = text.strip()
+    if not text:
+        return None
+    if not text.isdecimal() or len(text) > 3 or not valid_station(int(text)):
+        raise ValueError("从站地址须为 1–247 的整数，留空跟随设备")
+    return int(text)
 
 
 def import_csv(path: Path) -> list[Point]:
@@ -176,6 +213,10 @@ def import_csv(path: Path) -> list[Point]:
         names = [_heading(cell) for cell in row]
         if "地址" in names and "定义" in names:
             columns = {key: names.index(key) for key in HEADERS if key in names}
+            for alias in ("从站地址", "从站", "站号", "SLAVEID", "SLAVE_ID"):
+                if alias in names:
+                    columns["从站地址"] = names.index(alias)
+                    break
             missing = [key for key in HEADERS[:6] if key not in columns]
             if missing:
                 raise ValueError("缺少列：" + "、".join(missing))
@@ -199,7 +240,7 @@ def import_csv(path: Path) -> list[Point]:
             fields[6] = fields[6] or fields[2]
             fields[2] = "uint16" if fields[3] == "按位解析" else get("备注")
         try:
-            result.append(parse_point(fields, "CSV"))
+            result.append(parse_point(fields, "CSV", slave_id=parse_station(get("从站地址"))))
         except ValueError as exc:
             raise ValueError(f"CSV 第 {reader.line_num} 行：{exc}") from exc
         if len(result) > LIMIT:

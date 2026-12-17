@@ -4,15 +4,116 @@ from __future__ import annotations
 from dataclasses import replace
 import math
 
-from PySide6.QtCore import QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QPainter, QPen, QRegion
+from PySide6.QtCore import QPoint, QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QPainter, QPen, QRegion
 from PySide6.QtWidgets import (
-    QAbstractItemView, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout, QLabel,
+    QAbstractItemView, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel,
     QLineEdit, QMessageBox, QPushButton, QSpinBox, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
+from ..core.station import point_key, point_label
 from ..core.layout.schema import GRID, HEIGHT, WIDTH, LAMP_COLORS, LAMP_COLOR_KEYS, TableCell, Tile
-from .theme import current_theme
+from .theme import current_theme, parse_qcolor
+
+
+class DashboardTable(QGroupBox):
+    """复用设备页的原生表格样式。只渲染到画布，输入与层次仍由画布管理。"""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.hide()
+        table = self.table = QTableWidget(self)
+        table.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+        table.setWordWrap(False)
+        table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        table.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        table.setAlternatingRowColors(True)
+        table.verticalHeader().hide()
+        table.verticalHeader().setMinimumSectionSize(1)
+        table.horizontalHeader().setMinimumSectionSize(1)
+        self.columns = ()
+
+    def column_widths(self, available, reference):
+        count = len(self.columns)
+        if count == 3 and self.columns[-1] == "单位" and reference is not None:
+            header = reference.horizontalHeader()
+            widths = [reference.columnWidth(i) for i in range(count)]
+            flexible = [i for i in range(count)
+                        if header.sectionResizeMode(i) == QHeaderView.ResizeMode.Stretch]
+            if not flexible and sum(widths) <= available:
+                return widths
+            if not flexible:
+                flexible = [0]
+            remaining = available - sum(w for i, w in enumerate(widths) if i not in flexible)
+            if remaining >= 48 * len(flexible):
+                for i, col in enumerate(flexible):
+                    widths[col] = remaining // len(flexible) + int(i < remaining % len(flexible))
+                return widths
+        return [available // count + int(i < available % count) for i in range(count)]
+
+    def draw(self, painter, rect, tile, theme, sources, registers, reference):
+        rect = rect.toRect()
+        if rect.isEmpty():
+            return
+        table = self.table
+        self.ensurePolished()
+        table.ensurePolished()
+        if self.title() != tile.title:
+            self.setTitle(tile.title)
+        if self.columns != tuple(tile.columns):
+            self.columns = tuple(tile.columns)
+            table.setColumnCount(len(self.columns))
+            table.setHorizontalHeaderLabels(self.columns)
+        if table.rowCount() != len(tile.rows):
+            table.setRowCount(len(tile.rows))
+
+        # 采用当前设备测量表的实际行高。空间不足时按比例缩小，保留全部行列。
+        row_height = reference.verticalHeader().defaultSectionSize() if reference is not None else 22
+        header_height = table.horizontalHeader().sizeHint().height()
+        margin_x, margin_y = (5, 15) if tile.title else (0, 0)
+        frame = 2 * table.frameWidth()
+        min_height = header_height + row_height * len(tile.rows) + frame + margin_y + margin_x
+        scale = min(1.0, rect.height() / min_height, rect.width() / (48 * len(self.columns) + 2 * margin_x))
+        width, height = round(rect.width() / scale), round(rect.height() / scale)
+        self.resize(width, height)
+        table.setGeometry(margin_x, margin_y, width - 2 * margin_x, height - margin_y - margin_x)
+        if table.verticalHeader().defaultSectionSize() != row_height:
+            table.verticalHeader().setDefaultSectionSize(row_height)
+        for col, size in enumerate(self.column_widths(table.width() - frame, reference)):
+            if table.columnWidth(col) != size:
+                table.setColumnWidth(col, size)
+
+        for r, row in enumerate(tile.rows):
+            for c, cell in enumerate(row):
+                item = table.item(r, c)
+                if item is None:
+                    item = QTableWidgetItem()
+                    item.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+                    table.setItem(r, c, item)
+                text, active, color = cell.reading(sources, registers)
+                if active is None:
+                    color = "muted" if text == "—" else ""
+                else:
+                    color = color or ("green" if active else "muted")
+                    text = ("● " if active else "○ ") + text
+                if cell.binding_error(sources):
+                    color = "red"
+                if color in LAMP_COLOR_KEYS:
+                    item.setForeground(parse_qcolor(getattr(theme, color)))
+                elif item.data(Qt.ItemDataRole.ForegroundRole) is not None:
+                    item.setData(Qt.ItemDataRole.ForegroundRole, None)
+                if item.text() != text:
+                    item.setText(text)
+
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+        painter.setClipRect(rect)
+        painter.translate(rect.topLeft())
+        painter.scale(scale, scale)
+        target = self if tile.title else table
+        target.render(painter, QPoint())
+        painter.restore()
 
 
 class Canvas(QWidget):
@@ -20,18 +121,40 @@ class Canvas(QWidget):
     changed = Signal()
     selected = Signal()
     edit_requested = Signal(int)
+    delete_requested = Signal()
 
     def __init__(self, device, points):
         super().__init__()
         self.layer_hidden = False
         self.editing = False
-        self.current = -1
+        self.selection = set()
+        self._current = -1
         self.drag = None
         self.registers = {}
         self.device = device
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.set_points(points)
         self.tiles: list[Tile] = []
+        self.table_reference = None
+        self.table_renderer = None
+
+    @property
+    def current(self):
+        return self._current
+
+    @current.setter
+    def current(self, index):
+        self._current = index
+        self.selection = {self.tiles[index].widget_id} if index >= 0 else set()
+        self.update()
+
+    def restore_selection(self, ids):
+        self.selection = ids.intersection(t.widget_id for t in self.tiles)
+        self._current = next((i for i, t in enumerate(self.tiles) if t.widget_id in self.selection), -1)
+        self.update()
+
+    def selected_tiles(self):
+        return [t for t in self.tiles if t.widget_id in self.selection]
 
     def set_points(self, points):
         self.sources = {p.key: (p, p.bit_rows(self.device)) for p in points}
@@ -59,18 +182,24 @@ class Canvas(QWidget):
         center = Qt.AlignmentFlag.AlignCenter
         for i, tile in enumerate(self.tiles):
             rect = self.bounds(tile)
-            selected = self.editing and i == self.current
+            selected = self.editing and tile.widget_id in self.selection
             pen = QPen(QColor(theme.accent if self.editing else theme.border), 2 if selected else 1)
             if self.editing and not selected:
                 pen.setStyle(Qt.PenStyle.DashLine)
+            if tile.kind == "table":
+                if self.table_renderer is None:
+                    self.table_renderer = DashboardTable(self)
+                self.table_renderer.draw(painter, rect, tile, theme, self.sources,
+                                         self.registers, self.table_reference)
+                if self.editing:
+                    painter.setPen(pen)
+                    painter.setBrush(Qt.BrushStyle.NoBrush)
+                    painter.drawRect(rect.adjusted(1, 1, -1, -1))
+                self.paint_handle(painter, rect, tile, selected, theme)
+                continue
             painter.setPen(pen)
             painter.setBrush(QColor(theme.panel))
             painter.drawRoundedRect(rect.adjusted(1, 1, -1, -1), 5, 5)
-            if tile.kind == "table":
-                self.paint_table(painter, rect, tile, theme)
-                if selected:
-                    painter.fillRect(QRectF(rect.right() - 11, rect.bottom() - 11, 11, 11), QColor(theme.accent))
-                continue
             name, value, active = tile.reading(self.sources, self.registers)
             font = self.font()
             font.setPixelSize(max(10, min(18, int(rect.height() * .21))))
@@ -94,63 +223,20 @@ class Canvas(QWidget):
                 painter.setFont(font)
             painter.drawText(area, center, painter.fontMetrics().elidedText(
                 value, Qt.TextElideMode.ElideRight, int(area.width())))
-            if selected:
-                painter.fillRect(QRectF(rect.right() - 11, rect.bottom() - 11, 11, 11), QColor(theme.accent))
+            self.paint_handle(painter, rect, tile, selected, theme)
         painter.end()
 
-    def paint_table(self, painter, rect, tile, theme):
-        painter.save()
-        painter.setClipRect(rect.adjusted(3, 3, -3, -3))
-        inner = rect.adjusted(5, 4, -5, -4)
-        title_height = min(24.0, inner.height() * 0.16) if tile.title else 0.0
-        header_height = min(24.0, max(15.0, inner.height() * 0.15))
-        row_height = max(1.0, (inner.height() - title_height - header_height) / len(tile.rows))
-        column_width = inner.width() / len(tile.columns)
-        font = self.font()
-        font.setPixelSize(max(8, min(13, int(row_height * .58))))
-        painter.setFont(font)
-        top = inner.top()
-        if title_height:
-            painter.setPen(QColor(theme.text))
-            bold = QFont(font)
-            bold.setBold(True)
-            painter.setFont(bold)
-            painter.drawText(QRectF(inner.left(), top, inner.width(), title_height),
-                             Qt.AlignmentFlag.AlignCenter, tile.title)
-            top += title_height
+    def paint_handle(self, painter, rect, tile, selected, theme):
+        if self.editing and tile.locked:
+            badge = QRectF(rect.right() - 37, rect.top() + 3, 34, 18)
+            painter.fillRect(badge, QColor(theme.bg))
+            painter.setPen(QColor(theme.yellow))
+            font = self.font()
+            font.setPixelSize(11)
             painter.setFont(font)
-        header_bg = QColor(theme.accent)
-        header_bg.setAlpha(90)
-        painter.fillRect(QRectF(inner.left(), top, inner.width(), header_height), header_bg)
-        painter.setPen(QPen(QColor(theme.border), 1))
-        for column, name in enumerate(tile.columns):
-            cell = QRectF(inner.left() + column * column_width, top, column_width, header_height)
-            painter.drawRect(cell)
-            text = painter.fontMetrics().elidedText(name, Qt.TextElideMode.ElideRight, int(cell.width()) - 6)
-            painter.drawText(cell.adjusted(3, 0, -3, 0), Qt.AlignmentFlag.AlignCenter, text)
-        top += header_height
-        for row_index, row in enumerate(tile.rows):
-            row_bg = QColor(theme.panel if row_index % 2 == 0 else theme.bg)
-            painter.fillRect(QRectF(inner.left(), top + row_index * row_height, inner.width(), row_height), row_bg)
-            for column, cell_model in enumerate(row):
-                cell_rect = QRectF(inner.left() + column * column_width, top + row_index * row_height,
-                                   column_width, row_height)
-                painter.setPen(QPen(QColor(theme.border), 1))
-                painter.drawRect(cell_rect)
-                value, active, chosen = cell_model.reading(self.sources, self.registers)
-                color = theme.text
-                if active is not None:
-                    color = chosen if chosen in LAMP_COLOR_KEYS else ("green" if active else "muted")
-                    value = ("● " if active else "○ ") + value
-                elif chosen in LAMP_COLOR_KEYS:
-                    color = chosen
-                if cell_model.binding_error(self.sources):
-                    color = theme.red
-                painter.setPen(QColor(getattr(theme, color) if color in LAMP_COLOR_KEYS else color))
-                text = painter.fontMetrics().elidedText(value, Qt.TextElideMode.ElideRight,
-                                                        int(cell_rect.width()) - 8)
-                painter.drawText(cell_rect.adjusted(4, 0, -4, 0), Qt.AlignmentFlag.AlignVCenter, text)
-        painter.restore()
+            painter.drawText(badge, Qt.AlignmentFlag.AlignCenter, "锁定")
+        elif selected and len(self.selection) == 1:
+            painter.fillRect(QRectF(rect.right() - 11, rect.bottom() - 11, 11, 11), QColor(theme.accent))
 
     def mouseDoubleClickEvent(self, event):
         if self.editing and event.button() == Qt.MouseButton.LeftButton:
@@ -172,19 +258,35 @@ class Canvas(QWidget):
             tile = self.tiles[i]
             rect = self.bounds(tile)
             if rect.contains(pos):
-                resize = (rect.right() - pos.x() < 15 and rect.bottom() - pos.y() < 15)
-                self.drag = (pos, QPointF(tile.x, tile.y), tile.width, tile.height, resize)
-                self.current = i
                 self.selected.emit()
-                self.update()
+                self.drag = None
+                if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
+                    self.restore_selection(self.selection ^ {tile.widget_id})
+                    return
+                if tile.widget_id not in self.selection:
+                    self.current = i
+                self._current = i
+                items = self.selected_tiles()
+                if any(t.locked for t in items):
+                    self.current = i
+                    return
+                resize = (len(items) == 1 and rect.right() - pos.x() < 15 and rect.bottom() - pos.y() < 15)
+                self.drag = (pos, tile.width, tile.height, resize, [(t, t.x, t.y) for t in items])
                 return
         self.current = -1
-        self.update()
+
+    @staticmethod
+    def move_group(origins, dx, dy):
+        # 共用同一位移，触及画布边缘时保持控件相对位置。
+        dx = max(-min(x for _, x, _ in origins), min(dx, min(WIDTH - x - t.width for t, x, _ in origins)))
+        dy = max(-min(y for _, _, y in origins), min(dy, min(HEIGHT - y - t.height for t, _, y in origins)))
+        for tile, x, y in origins:
+            tile.x, tile.y = x + dx, y + dy
 
     def mouseMoveEvent(self, event):
         if not self.drag or self.current < 0:
             return
-        pos, origin, width, height, resize = self.drag
+        pos, width, height, resize, origins = self.drag
         delta = event.position() - pos
         dx = round(delta.x() * WIDTH / self.width())
         dy = round(delta.y() * HEIGHT / self.height())
@@ -199,44 +301,52 @@ class Canvas(QWidget):
             tile.width = min(WIDTH - tile.x, max(100, tile.width))
             tile.height = min(HEIGHT - tile.y, max(60, tile.height))
         else:
-            tile.x = max(0, min(WIDTH - width, int(origin.x()) + dx))
-            tile.y = max(0, min(HEIGHT - height, int(origin.y()) + dy))
             if snap:
-                tile.x = round(tile.x / GRID) * GRID
-                tile.y = round(tile.y / GRID) * GRID
-            tile.x = max(0, min(WIDTH - tile.width, tile.x))
-            tile.y = max(0, min(HEIGHT - tile.height, tile.y))
+                x, y = next((x, y) for t, x, y in origins if t is tile)
+                dx = round((x + dx) / GRID) * GRID - x
+                dy = round((y + dy) / GRID) * GRID - y
+            self.move_group(origins, dx, dy)
         self.sync_mask()
 
     def mouseReleaseEvent(self, event):
         if self.drag:
+            start, width, height, _, origins = self.drag
             self.drag = None
-            self.changed.emit()
+            tile = self.tiles[self.current]
+            if ((width, height) != (tile.width, tile.height)
+                    or any((t.x, t.y) != (x, y) for t, x, y in origins)):
+                self.changed.emit()
+            elif event.position() == start:
+                self.restore_selection({tile.widget_id})
 
     def keyPressEvent(self, event):
         if not self.editing or not 0 <= self.current < len(self.tiles):
             super().keyPressEvent(event)
             return
-        tile = self.tiles[self.current]
         key = event.key()
-        if key in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
-            self.tiles.pop(self.current)
+        if key == Qt.Key.Key_Escape:
+            if self.drag:
+                _, width, height, _, origins = self.drag
+                tile = self.tiles[self.current]
+                tile.width, tile.height = width, height
+                self.move_group(origins, 0, 0)
+                self.drag = None
+                self.sync_mask()
             self.current = -1
-            self.sync_mask()
-            self.changed.emit()
             return
-        if key not in (Qt.Key.Key_Left, Qt.Key.Key_Right, Qt.Key.Key_Up, Qt.Key.Key_Down):
-            super().keyPressEvent(event)
+        items = self.selected_tiles()
+        if not items or self.drag or any(t.locked for t in items):
+            return
+        if key in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
+            self.delete_requested.emit()
             return
         step = GRID if event.modifiers() & Qt.KeyboardModifier.ShiftModifier else 1
-        if key == Qt.Key.Key_Left:
-            tile.x = max(0, tile.x - step)
-        elif key == Qt.Key.Key_Right:
-            tile.x = min(WIDTH - tile.width, tile.x + step)
-        elif key == Qt.Key.Key_Up:
-            tile.y = max(0, tile.y - step)
-        else:
-            tile.y = min(HEIGHT - tile.height, tile.y + step)
+        offsets = {Qt.Key.Key_Left: (-step, 0), Qt.Key.Key_Right: (step, 0),
+                   Qt.Key.Key_Up: (0, -step), Qt.Key.Key_Down: (0, step)}
+        if key not in offsets:
+            super().keyPressEvent(event)
+            return
+        self.move_group([(t, t.x, t.y) for t in items], *offsets[key])
         self.sync_mask()
         self.changed.emit()
 
@@ -311,9 +421,9 @@ class BindingDialog(QDialog):
         self.point.blockSignals(True)
         self.point.clear()
         for p, _ in self.sources.values():
-            text = f"{p.area} {p.address} {p.name}".casefold()
+            text = f"{point_label(p.key)} {p.area} {p.address} {p.name}".casefold()
             if not query or query in text:
-                self.point.addItem(f"{p.area} / {p.address}   {p.name}", p.key)
+                self.point.addItem(f"{point_label(p.key)}   {p.name}", p.key)
         if not self.row:
             self.point.addItem("固定文本", None)
         index = self.find_point(selected) if selected is not None else -1
@@ -368,9 +478,11 @@ class BindingDialog(QDialog):
             except ValueError:
                 self.note.setText("请填写有效的非零倍率。")
                 return
-        area, address = self.point.currentData() or ("3x", 0)
+        key = self.point.currentData() or ("3x", 0)
+        area, address = key[:2]
         color = self.color.currentData() or "green"
-        self.tile = replace(self.tile, area=area, address=address, bit=self.mode.currentIndex() - 1,
+        self.tile = replace(self.tile, area=area, address=address, slave_id=key[2] if len(key) == 3 else None,
+                            bit=self.mode.currentIndex() - 1,
                             static=static, title=title, unit=self.unit.text().strip() if self.unit.isEnabled() else "",
                             scale=scale, alarm=color == "red", color=color)
         self.accept()
@@ -480,7 +592,7 @@ class TableDialog(QDialog):
                     value = cell.text or "（空）"
                 else:
                     mode = f"BIT{cell.bit} 状态灯" if cell.bit >= 0 else "数值"
-                    value = f"{cell.area} / {cell.address}  ·  {mode}"
+                    value = f"{point_label(point_key(cell.area, cell.address, cell.slave_id))}  ·  {mode}"
                 item = QTableWidgetItem(value)
                 item.setToolTip(value)
                 self.table.setItem(row_index, column, item)
@@ -494,7 +606,7 @@ class TableDialog(QDialog):
 
     def edit_cell(self, row, column):
         cell = self.rows[row][column]
-        tile = Tile(cell.area, cell.address, bit=cell.bit, title=cell.text, width=220, height=90,
+        tile = Tile(cell.area, cell.address, slave_id=cell.slave_id, bit=cell.bit, title=cell.text, width=220, height=90,
                     alarm=cell.color == "red", unit=cell.unit, scale=cell.scale,
                     static=cell.static, color=cell.color)
         dialog = BindingDialog(self.canvas, tile)
@@ -505,6 +617,7 @@ class TableDialog(QDialog):
             text=tile.title if tile.static else "",
             area=tile.area,
             address=tile.address,
+            slave_id=tile.slave_id,
             bit=tile.bit,
             unit=tile.unit,
             scale=tile.scale,

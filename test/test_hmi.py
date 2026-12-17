@@ -229,6 +229,45 @@ class HmiTests(unittest.TestCase):
         replacement.settings_page.bms_sim.click()
         self.assertFalse(replacement.w["bmsRun"].isHidden())
 
+    def test_station_configuration_and_point_selection(self):
+        from app.ui.point_view import PointEditor
+        from app.ui.dashboard import Tile, BindingDialog
+        w = self.window
+        page = w.settings_page
+        w._goto(8)
+        page.slave_spin.setValue(2)
+        page.save_btn.click()
+        page.pcs_slave_spin.setValue(7)
+        page.pcs_save_btn.click()
+        page.bms_port_combo.setCurrentText("COM8")
+        page.bms_baud_combo.setCurrentText("9600")
+        page.bms_slave_spin.setValue(12)
+        page.bms_save_btn.click()
+        self.assertEqual(CmsConfig.load(w.db).slave_id, 2)
+        self.assertEqual(PcsConfig.load(w.db).slave_id, 7)
+        self.assertEqual(BmsConfig.load(w.db).slave_id, 12)
+        page.pcs_defaults_btn.click()
+        self.assertEqual(page.pcs_slave_spin.value(), 1)
+        view = w.point_views["PCS"]
+        editor = PointEditor("PCS", view.points[:1], w)
+        editor.insert(view.points[0].fields(), "手动", True)
+        editor.table.item(1, 9).setText("9")
+        editor.save()
+        self.assertTrue(w._save_points(view, editor.result_points, view.columns))
+        dialog = BindingDialog(view.canvas, Tile("3x", 1, slave_id=9))
+        dialog.apply()
+        self.assertEqual(dialog.tile.key, ("3x", 1, 9))
+        w._on_pcs_station(w.pcs_worker.revision - 1, 9, [1999] * 66)
+        self.assertNotIn(9, w._station_frames["PCS"])
+        w._on_pcs_station(w.pcs_worker.revision, 9, [1234] * 66)
+        w._display_channel(view, w.pcs_config, [2300] * 66, "测试")
+        self.assertEqual(view.table.item(0, 2).text(), "230")
+        self.assertEqual(view.table.item(1, 2).text(), "123.4")
+        w._on_pcs_station(w.pcs_worker.revision, 9, None)
+        w._display_channel(view, w.pcs_config, [2300] * 66, "测试")
+        self.assertEqual(view.table.item(1, 2).text(), "—")
+        self.assertEqual(self.make_window().point_views["PCS"].points[1].slave_id, 9)
+
     def test_pcs_baudrate(self):
         w = self.window
         w._goto(8)
@@ -271,6 +310,62 @@ class HmiTests(unittest.TestCase):
                 left, right = plot.getViewBox().viewRange()[0]
                 self.assertAlmostEqual(right, 0, delta=0.01)
                 self.assertAlmostEqual(right - left, 24, delta=0.01)
+
+    def test_frequency_axis_follows_visible_window(self):
+        chart = self.window.w["trend_chart"]
+        chart.data.clear()
+        chart.set_window(40, locked=True)
+        view = chart.top.getViewBox()
+        normal = view.viewRange()[1]
+        power = chart.bottom.getViewBox().viewRange()[1]
+        with patch("app.ui.trend_chart.time.monotonic", side_effect=[0, 1, 2, 3, 44, 45]):
+            chart.push(50.35, 10)
+            self.assertEqual(view.viewRange()[1], normal)
+            chart.push(48, 10)
+            self.assertLess(view.viewRange()[1][0], 48)
+            chart.push(52, 10)
+            self.assertGreater(view.viewRange()[1][1], 52)
+            chart.push(50, 10)
+            chart.push(50, 10)
+            self.assertEqual(view.viewRange()[1], normal)
+            chart.set_window(40)
+            chart.live.click()
+            chart.bottom.getViewBox().setXRange(-44, -4, padding=0)
+            self.assertLess(view.viewRange()[1][0], 48)
+            self.assertGreater(view.viewRange()[1][1], 52)
+            chart.push(47, 10)
+            self.assertGreater(view.viewRange()[1][0], 47)
+            chart.live.click()
+            self.assertLess(view.viewRange()[1][0], 47)
+            self.assertEqual(chart.bottom.getViewBox().viewRange()[1], power)
+
+    def test_power_axis_follows_visible_window(self):
+        chart = self.window.w["trend_chart"]
+        chart.data.clear()
+        chart.set_window(40, locked=True)
+        view = chart.bottom.getViewBox()
+        with patch("app.ui.trend_chart.time.monotonic", side_effect=[0, 1, 2, 3, 44, 45]):
+            chart.push(50, 10)
+            small = view.viewRange()[1]
+            self.assertTrue(10 < small[1] < 20)
+            chart.push(50, -155)
+            low, high = view.viewRange()[1]
+            self.assertLess(low, -155)
+            self.assertAlmostEqual(low, -high)
+            chart.push(50, 234)
+            self.assertGreater(view.viewRange()[1][1], 234)
+            chart.push(50, 0)
+            chart.push(50, 0)
+            self.assertEqual(view.viewRange()[1], small)
+            chart.set_window(40)
+            chart.live.click()
+            view.setXRange(-44, -4, padding=0)
+            history = view.viewRange()[1]
+            self.assertGreater(history[1], 234)
+            chart.push(50, -400)
+            self.assertEqual(view.viewRange()[1], history)
+            chart.live.click()
+            self.assertLess(view.viewRange()[1][0], -400)
 
     def test_trend_clock_across_midnight_and_pause(self):
         chart = self.window.w["trend_chart"]
@@ -580,6 +675,75 @@ class HmiTests(unittest.TestCase):
         self.assertTrue(designer.dirty)
         self.assertTrue(designer.save_button.isEnabled())
 
+    def test_layout_multi_select_drag_align_lock_delete(self):
+        from PySide6.QtWidgets import QMenu
+        from app.ui.dashboard import Tile
+        from app.core.layout.schema import WIDTH
+
+        w = self.window
+        w.show()
+        w._goto(1)
+        view = w.point_views["PCS"]
+        designer = view.designer
+        designer.enter_button.click()
+        canvas = view.canvas
+        canvas.tiles = [Tile("3x", 1), Tile("3x", 2, x=410, y=190)]
+        canvas.sync_mask()
+        designer.mark_dirty()
+        self.app.processEvents()
+
+        def center(i):
+            return canvas.bounds(canvas.tiles[i]).center().toPoint()
+
+        def menu_action(name):
+            def choose(menu, pos):
+                for action in menu.actions():
+                    if action.text() == name:
+                        return action
+                    if action.menu():
+                        for sub in action.menu().actions():
+                            if sub.text() == name:
+                                return sub
+                self.fail(name)
+
+            class TestMenu(QMenu):
+                exec = choose
+
+            with patch("app.ui.device_layout.QMenu", TestMenu):
+                designer.tile_menu(center(0))
+
+        QTest.mouseClick(canvas, Qt.MouseButton.LeftButton, pos=center(0))
+        QTest.mouseClick(canvas, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.ControlModifier, center(1))
+        self.assertEqual(len(canvas.selection), 2)
+        start = center(0)
+        end = start + QPoint(canvas.width(), 0)
+        QTest.mousePress(canvas, Qt.MouseButton.LeftButton, pos=start)
+        QTest.mouseMove(canvas, end)
+        QTest.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=end)
+        first, second = canvas.tiles
+        self.assertEqual(second.x + second.width, WIDTH)
+        self.assertEqual(second.x - first.x, 400)
+        designer.undo()
+        self.assertEqual([t.x for t in canvas.tiles], [10, 410])
+        self.assertEqual(len(canvas.selection), 2)
+        menu_action("顶端对齐")
+        self.assertEqual([t.y for t in canvas.tiles], [10, 10])
+        designer.undo()
+        self.assertEqual([t.y for t in canvas.tiles], [10, 190])
+        menu_action("锁定选中控件")
+        designer.save()
+        QTest.keyClick(canvas, Qt.Key.Key_Right)
+        QTest.keyClick(canvas, Qt.Key.Key_Delete)
+        self.assertEqual([t.x for t in canvas.tiles], [10, 410])
+        self.assertFalse(designer.dirty)
+        saved = w.layout_controller.repository.load(["PCS"]).devices["PCS"]
+        self.assertEqual([t.locked for t in saved.widgets], [True, True])
+        menu_action("解锁选中控件")
+        QTest.keyClick(canvas, Qt.Key.Key_Delete)
+        self.assertFalse(canvas.tiles)
+        designer.undo()
+        self.assertEqual(len(canvas.tiles), 2)
+
     def test_layout_outline_row_edit_and_panel_geometry(self):
         from app.ui.layout_tools import PanelDialog
 
@@ -746,6 +910,39 @@ class HmiTests(unittest.TestCase):
         self.assertFalse(page.edit_mode.isChecked())
         self.assertEqual(view.canvas.tiles[0].title, "保存测试")
 
+    def test_custom_table_matches_device_table_in_both_themes(self):
+        from app.ui.dashboard import TableCell, Tile
+
+        w = self.window
+        w.resize(1366, 768)
+        w.show()
+        self.addCleanup(w._apply_theme, current_theme().key, False)
+        for theme in ("dark_blue", "light"):
+            w._apply_theme(theme, persist=False)
+            for page, device in enumerate(("PCS", "BMS", "CMS"), 1):
+                w._goto(page)
+                w._refresh()
+                self.app.processEvents()
+                canvas = w.point_views[device].canvas
+                reference = canvas.table_reference
+                rows = [[TableCell(text=reference.item(r, c).text()) for c in range(3)] for r in range(3)]
+                canvas.resize(1000, 600)
+                tile = Tile("3x", 1, width=reference.width(), height=200, kind="table",
+                            columns=[reference.horizontalHeaderItem(i).text() for i in range(3)], rows=rows)
+                canvas.tiles = [tile]
+                canvas.sync_mask()
+                image = canvas.grab().toImage()
+                table = canvas.table_renderer.table
+                self.assertEqual(table.rowHeight(0), reference.rowHeight(0))
+                self.assertEqual(table.horizontalHeader().height(), reference.horizontalHeader().height())
+                self.assertEqual([table.columnWidth(i) for i in range(3)],
+                                 [reference.columnWidth(i) for i in range(3)])
+                # 相同表头、内容和宽度下，对照原表的表头、网格及交替行。
+                original = reference.grab().toImage()
+                height = reference.viewport().y() + 3 * reference.rowHeight(0)
+                self.assertEqual(image.copy(tile.x, tile.y, tile.width, height),
+                                 original.copy(0, 0, tile.width, height), (theme, device))
+
     def test_custom_table_control_saves_and_reads(self):
         from app.ui.dashboard import TableCell, TableDialog, Tile
 
@@ -791,6 +988,167 @@ class HmiTests(unittest.TestCase):
         self.assertEqual(restored.rows[0][1].bit, 2)
         view.canvas.resize(1000, 600)
         self.assertFalse(view.canvas.grab().isNull())
+
+    def test_bit_preview_edit_rebind_and_reload(self):
+        from app.ui.point_view import BitEditor, PointEditor
+        w = self.window
+        w.show()
+        w._goto(3)
+        view = w.point_views["CMS"]
+        view.designer.enter_button.click()
+        view.toggle.click()
+        w.cms_config = CmsConfig(collecting=True, simulate=True)
+        w.cms_data = CmsData(raw=[0] * 17 + [0, 4, 0])
+        w._cms_dirty = True
+        w._refresh()
+        view.table.setCurrentCell(17, 2)
+        self.app.processEvents()
+
+        def change():
+            dialog = QApplication.activeModalWidget()
+            assert isinstance(dialog, BitEditor)
+            table = dialog.table
+            table.item(0, 0).setCheckState(Qt.CheckState.Unchecked)
+            table.item(1, 2).setText("测试反馈")
+            table.item(1, 3).setText("未动作")
+            table.item(1, 4).setText("已动作")
+            register = table.cellWidget(1, 5)
+            register.setCurrentIndex(next(i for i in range(register.count())
+                                          if register.itemData(i) == ("4x", 42619)))
+            table.cellWidget(1, 6).setCurrentIndex(2)
+            dialog.apply()
+
+        QTimer.singleShot(0, change)
+        QTest.mouseDClick(view.bit_labels[1], Qt.MouseButton.LeftButton)
+        self.assertEqual(view.table.currentRow(), 17)
+        self.assertTrue(view.toggle.isChecked())
+        self.assertIn("测试反馈  ·  已动作", view.bit_labels[0].text())
+        self.assertIn("42619 BIT2", view.bit_labels[0].text())
+        self.assertEqual(w.w["cms_warn"].item(1, 2).toolTip(), "未动作")
+        self.assertFalse(view.designer.dirty)
+        editor = PointEditor("CMS", view.points, w)
+        self.assertEqual(editor.point_at(17), view.points[17])
+        editor.deleteLater()
+        restored = self.make_window().point_views["CMS"]
+        self.assertEqual(restored.points[17], view.points[17])
+        restored.table.setCurrentCell(17, 2)
+        restored.display({("4x", 42619): 0}, "测试")
+        self.assertIn("未动作", restored.bit_labels[0].text())
+        restored.display({}, "离线")
+        self.assertIn("测试反馈  ·  —", restored.bit_labels[0].text())
+
+    def test_bit_edit_shortcuts_and_permissions(self):
+        w = self.window
+        w.show()
+        w._goto(3)
+        table = w.w["cms_warn"]
+        with patch("app.ui.hmi.BitEditor") as editor:
+            editor.return_value.exec.return_value = QDialog.DialogCode.Rejected
+            table.cellDoubleClicked.emit(2, 4)
+            editor.assert_not_called()
+            w.point_views["CMS"].designer.enter_button.click()
+            pos = table.visualItemRect(table.item(2, 4)).center()
+            QTest.mouseClick(table.viewport(), Qt.MouseButton.LeftButton, pos=pos)
+            QTest.mouseDClick(table.viewport(), Qt.MouseButton.LeftButton, pos=pos)
+            editor.return_value.table.setCurrentCell.assert_called_once_with(10, 2)
+            self.assertEqual(editor.call_args.args[0].address, 42618)
+            w.pcs_monitor.words.cellDoubleClicked.emit(5, 1)
+            self.assertEqual(editor.call_args.args[0].address, 20)
+            self.assertEqual(editor.call_count, 2)
+
+    def test_pcs_fault_left_right_binding_and_restore(self):
+        from app.ui.status_binding import StatusBindingDialog
+        w = self.window
+        w.show()
+        w._goto(1)
+        view = w.point_views["PCS"]
+        d = view.designer
+        table = w.w["pcs_fault"]
+        d.enter_button.click()
+        self.app.processEvents()
+
+        def configure():
+            dialog = QApplication.activeModalWidget()
+            assert isinstance(dialog, StatusBindingDialog)
+            dialog.title.setText("右侧故障")
+            editor = dialog.editors[0]
+            editor.source.setCurrentIndex(next(i for i in range(editor.source.count())
+                                               if editor.source.itemData(i) == ("3x", 20)))
+            editor.bit.setCurrentIndex(15)
+            editor.low.setText("复归")
+            editor.high.setText("触发")
+            editor.high_color.setCurrentIndex(editor.high_color.findData("yellow"))
+            dialog.apply()
+
+        QTimer.singleShot(0, configure)
+        QTest.mouseDClick(table.viewport(), Qt.MouseButton.LeftButton,
+                          pos=table.visualItemRect(table.item(0, 3)).center())
+        w._refresh()
+        self.assertEqual(table.item(0, 0).text(), "EPO故障")
+        self.assertEqual(table.item(0, 2).text(), "右侧故障")
+        self.assertEqual(table.item(0, 3).text(), "—")
+        for word, expected in ((0, "复归"), (32768, "触发")):
+            view.display({("3x", 20): word}, "测试")
+            d.render()
+            self.assertEqual(table.item(0, 3).text(), expected)
+        self.assertEqual(table.item(0, 3).foreground().color().name(), current_theme().yellow.lower())
+        d.undo()
+        self.assertEqual(table.item(0, 2).text(), "系统火警故障")
+        d.redo()
+        d.mark_dirty()
+        self.assertTrue(d.save())
+        d.reset()
+        self.assertEqual(table.item(0, 2).text(), "系统火警故障")
+        d.restore()
+        self.assertEqual(table.item(0, 2).text(), "右侧故障")
+        restored = self.make_window()
+        self.assertEqual(restored.w["pcs_fault"].item(0, 2).text(), "右侧故障")
+        self.assertEqual(restored.w["pcs_fault"].item(0, 3).text(), "—")
+
+    def test_bms_binding_state_and_severity_are_independent(self):
+        from app.ui.status_binding import StatusBindingDialog
+        w = self.window
+        w.show()
+        w._goto(2)
+        view = w.point_views["BMS"]
+        d = view.designer
+        d.enter_button.click()
+        self.app.processEvents()
+        fault = w.w["bms_fault"]
+        state = w.w["bms_state"]
+        original_alarm = w.core.alarm
+
+        def configure():
+            dialog = QApplication.activeModalWidget()
+            assert isinstance(dialog, StatusBindingDialog)
+            editor = dialog.editors[-1]
+            if len(dialog.editors) == 3:
+                assert dialog.tabs.currentIndex() == 2
+                dialog.title.setText("电压保护")
+            else:
+                dialog.title.setText("运行反馈")
+            assert not any(isinstance(editor.source.itemData(i), tuple) for i in range(editor.source.count()))
+            editor.source.setCurrentIndex(editor.source.findData("comm"))
+            editor.low.setText("断开")
+            editor.high.setText("闭合")
+            dialog.apply()
+
+        for table, col in ((state, 0), (fault, 3)):
+            QTimer.singleShot(0, configure)
+            QTest.mouseDClick(table.viewport(), Qt.MouseButton.LeftButton,
+                              pos=table.visualItemRect(table.item(0, col)).center())
+        w._refresh()
+        self.assertEqual(w.core.alarm, original_alarm)
+        self.assertEqual(state.item(0, 0).text(), "运行反馈")
+        self.assertEqual(state.item(0, 1).text(), "断开")
+        self.assertEqual([fault.item(0, i).text() for i in range(4)], ["电压保护", "●", "●", "断开"])
+        d.undo()
+        self.assertEqual(fault.item(0, 0).text(), "电压欠压")
+        self.assertEqual(state.item(0, 0).text(), "运行反馈")
+        d.redo()
+        d.save()
+        restored = self.make_window()
+        self.assertEqual(restored.w["bms_fault"].item(0, 3).text(), "断开")
 
     def test_original_bit_labels(self):
         from app.ui.point_view import BitEditor, PointEditor
@@ -1430,6 +1788,27 @@ class HmiTests(unittest.TestCase):
             self.assertIn("模拟磁盘已满", warning.call_args.args[2])
 
     # 交替创建、切换主题并销毁窗口，检查配置页选中状态及 Qt 对象生命周期。
+    def test_glass_filter_late_events_and_paint_cache(self):
+        from app.ui.theme import THEME_GLASS_DARK, install_glass_backdrop
+
+        dialog = QDialog(self.window)
+        backdrop = install_glass_backdrop(dialog)
+        with patch("app.ui.theme.current_theme", return_value=THEME_GLASS_DARK):
+            dialog.resize(320, 200)
+            dialog.grab()
+            cached = backdrop._cache_pm
+            self.assertIsNotNone(cached)
+            dialog.grab()
+            self.assertIs(backdrop._cache_pm, cached)
+            dialog.resize(360, 240)
+            dialog.grab()
+            self.assertEqual(backdrop._cache_pm.size(), dialog.size())
+            # 模拟 Python 已清空实例属性，Qt 尚未移除事件过滤器。
+            backdrop.__dict__.clear()
+            for kind in (QEvent.Type.Hide, QEvent.Type.Paint, QEvent.Type.Destroy):
+                self.assertFalse(backdrop.eventFilter(dialog, QEvent(kind)))
+        dialog.deleteLater()
+
     def test_repeated_theme_switches_and_window_destruction(self):
         for theme in ("light", "dark_blue", "light", "dark_blue"):
             w = self.make_window(auto_cleanup=False)

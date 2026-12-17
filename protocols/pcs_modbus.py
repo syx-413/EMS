@@ -1,6 +1,6 @@
 """PCS Modbus RTU 输入寄存器点表与只读采集。
 
-从站地址 1，串口 9600 / 8N1，功能码 04H，表地址 1–66。
+默认从站地址 1，串口 9600 / 8N1，功能码 04H，表地址 1–66。
 状态位和故障位见 docs/PCS通信协议.xlsx 的 M–P 列与 S–V 列。
 两组 IO 位定义都标为 ACDC1，在归属明确前只展示原始值和位号。
 """
@@ -223,10 +223,13 @@ class PcsData:
 class PcsModbusClient:
     """PCS 专用只读客户端，仅使用 04H 读取输入寄存器。"""
 
-    def __init__(self, port: str = "COM3", timeout: float = 0.5, baudrate: int = BAUDRATE):
+    def __init__(self, port: str = "COM3", timeout: float = 0.5, baudrate: int = BAUDRATE, slave_id: int = SLAVE_ID):
         """保存串口参数，直至第一次 read_all 才连接。timeout 的单位为秒。"""
         self.port = port
         self.timeout = timeout
+        if type(slave_id) is not int or not 1 <= slave_id <= 247:
+            raise ValueError("从站地址必须为 1–247 的整数")
+        self.slave_id = slave_id
         self.baudrate = baudrate
         self.last_error = ""
         self._ctx: Optional[ModbusRtu] = None
@@ -239,7 +242,7 @@ class PcsModbusClient:
             return True
         try:
             ctx = ModbusRtu(self.port, self.baudrate, PARITY, BYTESIZE, STOPBITS)
-            ctx.set_slave(SLAVE_ID)
+            ctx.set_slave(self.slave_id)
             ctx.set_response_timeout(self.timeout)
             ctx.connect()
         except (ModbusError, ValueError) as exc:
@@ -273,6 +276,22 @@ class PcsModbusClient:
         ctx = self._ctx
         if ctx is not None:
             ctx.cancel_read()
+
+    def read_station(self, slave_id: int) -> list[int] | None:
+        """借用已打开的通道只读附加站，主站点统计和错误信息保持独立。"""
+        ctx = self._ctx
+        if ctx is None or not ctx.connected:
+            return None
+        if type(slave_id) is not int or not 1 <= slave_id <= 247:
+            raise ValueError("从站地址必须为 1–247 的整数")
+        try:
+            ctx.set_slave(slave_id)
+            ctx.flush()
+            return ctx.read_input_registers(REG_START, REG_COUNT)
+        except ModbusError:
+            return None
+        finally:
+            ctx.set_slave(self.slave_id)
 
     def close(self) -> None:
         """释放端口和上下文，不清除当前客户端的统计数据。"""

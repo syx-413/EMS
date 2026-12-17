@@ -3,7 +3,9 @@ from dataclasses import asdict, dataclass, field
 from uuid import uuid4
 import json
 
+from ..station import point_key, point_label, valid_station
 from .binding import BindingSpec, PresentationSpec
+from .status import StatusChannel, StatusRow
 
 WIDTH, HEIGHT = 1000, 600
 MAX_ITEMS = 100
@@ -28,11 +30,14 @@ class TableCell:
     scale: float | None = None
     static: bool = True
     color: str = ""
+    slave_id: int | None = None
 
     def binding_error(self, sources):
-        return "" if self.static else BindingSpec(self.area, self.address, self.bit).error(sources)
+        return "" if self.static else BindingSpec(self.area, self.address, self.bit, self.slave_id).error(sources)
 
     def valid(self):
+        if self.slave_id is not None and not valid_station(self.slave_id):
+            return False
         return (self.area in ("3x", "4x") and isinstance(self.text, str) and len(self.text) <= 64
                 and isinstance(self.unit, str) and len(self.unit) <= 32
                 and isinstance(self.static, bool)
@@ -45,7 +50,7 @@ class TableCell:
     def reading(self, sources, registers):
         if self.static:
             return self.text, None, self.color
-        value = BindingSpec(self.area, self.address, self.bit).evaluate(
+        value = BindingSpec(self.area, self.address, self.bit, self.slave_id).evaluate(
             sources, registers, PresentationSpec("", self.unit, self.scale, self.color))
         return value.text, value.active, self.color
 
@@ -69,6 +74,8 @@ class Tile:
     columns: list[str] = field(default_factory=list)
     rows: list[list[TableCell]] = field(default_factory=list)
     widget_id: str = field(default_factory=lambda: uuid4().hex)
+    locked: bool = False
+    slave_id: int | None = None
 
     def __post_init__(self):
         if self.kind == "table" and isinstance(self.rows, list):
@@ -77,13 +84,15 @@ class Tile:
 
     @property
     def key(self):
-        return self.area, self.address
+        return point_key(self.area, self.address, self.slave_id)
 
     def binding_error(self, sources):
-        return "" if self.static else BindingSpec(self.area, self.address, self.bit).error(sources)
+        return "" if self.static else BindingSpec(self.area, self.address, self.bit, self.slave_id).error(sources)
 
     def valid(self):
-        common = (self.kind in ("value", "table") and self.area in ("3x", "4x")
+        if self.slave_id is not None and not valid_station(self.slave_id):
+            return False
+        common = (isinstance(self.locked, bool) and self.kind in ("value", "table") and self.area in ("3x", "4x")
                 and isinstance(self.title, str) and len(self.title) <= 64
                 and isinstance(self.static, bool) and isinstance(self.unit, str) and len(self.unit) <= 32
                 and isinstance(self.color, str) and (not self.color or self.color in LAMP_COLOR_KEYS)
@@ -113,7 +122,7 @@ class Tile:
             return self.title or "自定义表格", "表格", None
         if self.static:
             return "", self.title, None
-        value = BindingSpec(self.area, self.address, self.bit).evaluate(
+        value = BindingSpec(self.area, self.address, self.bit, self.slave_id).evaluate(
             sources, registers, PresentationSpec(self.title, self.unit, self.scale, self.color, self.alarm))
         return value.title, value.text, value.active
 
@@ -126,6 +135,7 @@ class DeviceLayoutConfig:
     panels: dict[str, list[float]] = field(default_factory=dict)
     row_bindings: dict[str, Tile] = field(default_factory=dict)
     widgets: list[Tile] = field(default_factory=list)
+    statuses: dict[str, StatusRow] = field(default_factory=dict)
 
     def validate(self):
         for rect in self.panels.values():
@@ -136,6 +146,8 @@ class DeviceLayoutConfig:
             name, _, index = key.partition("/")
             if not name or not index.isdecimal() or len(index) > 6 or tile.kind != "value" or not tile.valid():
                 raise ValueError("测量行绑定无效")
+        for key, status in self.statuses.items():
+            status.validate(key, LAMP_COLOR_KEYS)
         ids = set()
         if len(self.widgets) > MAX_ITEMS:
             raise ValueError("控件过多")
@@ -157,13 +169,16 @@ class DeviceLayoutConfig:
             raise ValueError("不支持的布局版本")
         config = cls(data.get("panels", {}),
                      {k: Tile(**v) for k, v in data.get("rows", {}).items()},
-                     [Tile(**v) for v in items])
+                     [Tile(**v) for v in items],
+                     {k: StatusRow(v.get("title"), [StatusChannel(**c) for c in v.get("channels", [])])
+                      for k, v in data.get("statuses", {}).items()})
         config.validate()
         return config
 
     def encode(self):
         self.validate()
         layout = {"version": VERSION, "panels": self.panels,
+                  "statuses": {k: asdict(v) for k, v in self.statuses.items()},
                   "rows": {k: asdict(v) for k, v in self.row_bindings.items()}}
         return (json.dumps(layout, ensure_ascii=False),
                 json.dumps([asdict(t) for t in self.widgets], ensure_ascii=False))
@@ -172,8 +187,13 @@ class DeviceLayoutConfig:
         def check(label, item):
             error = item.binding_error(sources)
             if error:
-                yield f"{label} · {item.area}/{item.address} · {error}"
+                yield f"{label} · {point_label(point_key(item.area, item.address, item.slave_id))} · {error}"
 
+        for status in self.statuses.values():
+            for ch in status.channels:
+                error = ch.binding_error(sources)
+                if error:
+                    yield f"{status.title} · {point_label(point_key(ch.source, ch.address, ch.slave_id))} BIT{ch.bit} · {error}"
         for key, tile in self.row_bindings.items():
             yield from check(key, tile)
         for i, tile in enumerate(self.widgets, 1):

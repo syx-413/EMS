@@ -9,6 +9,7 @@ from typing import Generic, TypeVar
 
 from PySide6.QtCore import QThread, Signal
 
+from ..core.station import valid_station
 from .cms_config import CmsConfig
 from .pcs_config import PcsConfig
 from protocols.cms_modbus import CmsModbusClient
@@ -33,6 +34,7 @@ class _Configure(Generic[Config]):
     """正式切换配置的请求，携带发起时的版本号以便跳过过期请求。"""
     config: Config
     revision: int
+    stations: tuple[int, ...]
 
 
 @dataclass(frozen=True)
@@ -45,9 +47,10 @@ class PollingThread(QThread, Generic[Config, Client]):
     """配置和测试命令可唤醒等待中的线程。旧配置的在途结果由版本号隔离。"""
 
     polled = Signal(object)
+    station_polled = Signal(int, int, object)
     probe_result = Signal(object)
 
-    def __init__(self, config: Config, parent=None):
+    def __init__(self, config: Config, parent=None, *, stations=()):
         """创建命令队列和初始客户端。客户端到第一次读取时才打开串口。"""
         super().__init__(parent)
         self._config: Config = config
@@ -58,6 +61,24 @@ class PollingThread(QThread, Generic[Config, Client]):
         # revision 表示界面最新请求，_active_revision 表示工作线程已应用的配置。两者在换端口时可能短暂不同。
         self.revision = 0
         self._active_revision = 0
+        self._stations = self._extra_stations(config, stations)
+        self._next_station = 0
+
+    @staticmethod
+    def _extra_stations(config, stations):
+        if isinstance(config, CmsConfig) and config.simulate:
+            return ()
+        return tuple(sorted({s for s in stations if valid_station(s) and s != config.slave_id}))
+
+    def _poll_extra(self):
+        # 每次默认站采集后轮转一个附加站，避免多个离线站连续超时阻塞主设备。
+        if not self._stations or self._stop_event.is_set() or self._active_revision != self.revision:
+            return
+        station = self._stations[self._next_station]
+        self._next_station = (self._next_station + 1) % len(self._stations)
+        raw = self._client.read_station(station)
+        if not self._stop_event.is_set() and self._active_revision == self.revision:
+            self.station_polled.emit(self._active_revision, station, raw)
 
     def _make_client(self, config: Config) -> Client:
         """子类按设备类型创建独立客户端，轮询和连接测试各自维护计数。"""
@@ -67,12 +88,12 @@ class PollingThread(QThread, Generic[Config, Client]):
         """在工作线程中读取一帧并生成结果快照。由 run 统一决定是否发给界面。"""
         raise NotImplementedError
 
-    def configure(self, config: Config) -> None:
+    def configure(self, config: Config, *, stations=()) -> None:
         """提交新配置，立即使旧版本结果失效，即使新旧配置使用相同端口。"""
         self.revision += 1
         # 旧配置的串口可能还在等应答。后台线程会在读取返回后释放它。
         self._client.cancel_read()
-        self._commands.put(_Configure(config, self.revision))
+        self._commands.put(_Configure(config, self.revision, self._extra_stations(config, stations)))
 
     def probe(self, config: Config) -> None:
         """将临时测试排到工作线程中，避免与正常轮询同时操作串口。"""
@@ -130,6 +151,7 @@ class PollingThread(QThread, Generic[Config, Client]):
                     # 读帧期间可能收到停止或重配请求。信号送达界面后还要再次核对版本。
                     if not self._stop_event.is_set() and self._active_revision == self.revision:
                         self.polled.emit(result)
+                        self._poll_extra()
                     # 轮询间隔从本次读取结束算起，避免设备响应慢时连续补发过期请求。
                     next_poll = time.monotonic() + max(100, self._config.interval_ms) / 1000
                     continue
@@ -142,6 +164,8 @@ class PollingThread(QThread, Generic[Config, Client]):
                 elif command.revision == self.revision:
                     self._client.close()
                     self._config = command.config
+                    self._stations = command.stations
+                    self._next_station = 0
                     self._active_revision = command.revision
                     self._client = self._make_client(command.config)
                     next_poll = 0.0

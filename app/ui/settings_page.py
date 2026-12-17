@@ -74,8 +74,11 @@ def _baud_value(combo: QComboBox) -> int:
         return 0
 
 
-def _serial_fields(form: QFormLayout, port: QComboBox, function: str = "") -> tuple[QComboBox, QDoubleSpinBox, QSpinBox]:
+def _serial_fields(form: QFormLayout, port: QComboBox, function: str = "") -> tuple[QComboBox, QDoubleSpinBox, QSpinBox, QSpinBox]:
     baud = _baud_combo()
+    station = QSpinBox()
+    station.setRange(1, 247)
+    station.setToolTip("默认从站地址。点表中留空的从站列跟随此设置。")
     timeout = QDoubleSpinBox()
     timeout.setRange(0.1, 10.0)
     timeout.setDecimals(1)
@@ -89,9 +92,9 @@ def _serial_fields(form: QFormLayout, port: QComboBox, function: str = "") -> tu
     grid.setHorizontalSpacing(18)
     grid.setVerticalSpacing(8)
     fields = (
-        ("串口", port), ("波特率", baud), ("串口格式", QLabel("8N1" if function else "待确认")),
+        ("串口", port), ("波特率", baud), ("从站地址", station),
         ("响应超时", timeout), ("轮询周期", interval),
-        ("协议参数", _hint(f"Modbus RTU / 从站 1 / {function}" if function else "尚未接入")),
+        ("协议参数", _hint(f"RTU / 8N1 / {function}" if function else "尚未接入")),
     )
     for index, (title, widget) in enumerate(fields):
         row, col = divmod(index, 3)
@@ -101,7 +104,7 @@ def _serial_fields(form: QFormLayout, port: QComboBox, function: str = "") -> tu
         grid.addWidget(widget, row * 2 + 1, col)
         grid.setColumnStretch(col, 1)
     form.addRow(grid)
-    return baud, timeout, interval
+    return baud, timeout, interval, station
 
 
 class SettingsPage(QWidget):
@@ -207,7 +210,7 @@ class SettingsPage(QWidget):
             combo.currentTextChanged.connect(self._sync_port_selection)
 
         cms = _form(self.cms_box)
-        self.baud_combo, self.timeout_spin, self.interval_spin = _serial_fields(
+        self.baud_combo, self.timeout_spin, self.interval_spin, self.slave_spin = _serial_fields(
             cms, self.port_combo, "03H",
         )
         self.simulate_check = QCheckBox("使用模拟数据源（无需真实 CMS）")
@@ -221,7 +224,7 @@ class SettingsPage(QWidget):
         self.save_btn.clicked.connect(self._on_save)
 
         bms = _form(self.bms_box)
-        self.bms_baud_combo, self.bms_timeout_spin, self.bms_interval_spin = _serial_fields(
+        self.bms_baud_combo, self.bms_timeout_spin, self.bms_interval_spin, self.bms_slave_spin = _serial_fields(
             bms, self.bms_port_combo,
         )
         bms.addRow(_hint("BMS 通信协议尚未接入。此处仅保存串口参数，不占用串口，也不会启动采集。"))
@@ -234,7 +237,7 @@ class SettingsPage(QWidget):
         self.bms_save_btn.clicked.connect(self._on_bms_save)
 
         pcs = _form(self.pcs_box)
-        self.pcs_baud_combo, self.pcs_timeout_spin, self.pcs_interval_spin = _serial_fields(
+        self.pcs_baud_combo, self.pcs_timeout_spin, self.pcs_interval_spin, self.pcs_slave_spin = _serial_fields(
             pcs, self.pcs_port_combo, "04H",
         )
         self.pcs_collecting_check = QCheckBox("启用 PCS 通信采集")
@@ -392,10 +395,10 @@ class SettingsPage(QWidget):
         cms = self._get_config()
         bms = self._get_bms_config()
         pcs = self._get_pcs_config()
-        source = "模拟数据" if cms.simulate else f"{cms.port} · {cms.baudrate} bps"
+        source = "模拟数据" if cms.simulate else f"{cms.port} · 站 {cms.slave_id} · {cms.baudrate} bps"
         self.cms_saved.setText(source + (" · 已启用采集" if cms.collecting else " · 已停采"))
-        self.bms_saved.setText(f"{bms.port} · {bms.baudrate} bps · 仅预设" if bms.port else "未配置 · 仅预设")
-        self.pcs_saved.setText(f"{pcs.port} · {pcs.baudrate} bps · 已启用采集" if pcs.collecting else "本地仿真 · 串口停采")
+        self.bms_saved.setText(f"{bms.port} · 站 {bms.slave_id} · {bms.baudrate} bps · 仅预设" if bms.port else "未配置 · 仅预设")
+        self.pcs_saved.setText(f"{pcs.port} · 站 {pcs.slave_id} · {pcs.baudrate} bps · 已启用采集" if pcs.collecting else "本地仿真 · 串口停采")
 
     def _source_summary(self) -> None:
         cms = "模拟数据" if self.simulate_check.isChecked() else f"串口 {self.port_combo.currentText()}"
@@ -510,6 +513,7 @@ class SettingsPage(QWidget):
     def _pin_config(self, config: CmsConfig) -> None:
         self.port_combo.setCurrentText(config.port)
         self.baud_combo.setCurrentText(str(config.baudrate))
+        self.slave_spin.setValue(config.slave_id)
         self.timeout_spin.setValue(config.timeout_s)
         self.interval_spin.setValue(config.interval_ms)
         self.simulate_check.setChecked(config.simulate)
@@ -518,13 +522,14 @@ class SettingsPage(QWidget):
     def _pin_pcs_config(self, config: PcsConfig) -> None:
         self.pcs_port_combo.setCurrentText(config.port)
         self.pcs_baud_combo.setCurrentText(str(config.baudrate))
+        self.pcs_slave_spin.setValue(config.slave_id)
         self.pcs_timeout_spin.setValue(config.timeout_s)
         self.pcs_interval_spin.setValue(config.interval_ms)
         self.pcs_collecting_check.setChecked(config.collecting)
 
     def _on_bms_save(self) -> None:
         config = BmsConfig(self.bms_port_combo.currentText().strip(), _baud_value(self.bms_baud_combo),
-                           self.bms_timeout_spin.value(), self.bms_interval_spin.value())
+                           self.bms_timeout_spin.value(), self.bms_interval_spin.value(), self.bms_slave_spin.value())
         if error := config.validation_error():
             self.show_status(error, "error")
             return
@@ -534,6 +539,7 @@ class SettingsPage(QWidget):
         """从表单生成 CMS 配置快照，超时以秒计，轮询间隔以毫秒计。"""
         return CmsConfig(
             port=self.port_combo.currentText().strip(),
+            slave_id=self.slave_spin.value(),
             baudrate=_baud_value(self.baud_combo),
             timeout_s=float(self.timeout_spin.value()),
             interval_ms=int(self.interval_spin.value()),
@@ -542,9 +548,10 @@ class SettingsPage(QWidget):
         )
 
     def _build_pcs_config(self) -> PcsConfig:
-        """只读取 PCS 的可编辑参数，固定站号使用协议定义的默认值。"""
+        """读取 PCS 串口、从站地址及轮询参数。"""
         return PcsConfig(
             port=self.pcs_port_combo.currentText().strip(),
+            slave_id=self.pcs_slave_spin.value(),
             baudrate=_baud_value(self.pcs_baud_combo),
             timeout_s=float(self.pcs_timeout_spin.value()),
             interval_ms=int(self.pcs_interval_spin.value()),
@@ -600,6 +607,7 @@ class SettingsPage(QWidget):
     def _pin_bms_config(self, bms: BmsConfig) -> None:
         self.bms_port_combo.setCurrentText(bms.port)
         self.bms_baud_combo.setCurrentText(str(bms.baudrate) if bms.baudrate else "")
+        self.bms_slave_spin.setValue(bms.slave_id)
         self.bms_timeout_spin.setValue(bms.timeout_s)
         self.bms_interval_spin.setValue(bms.interval_ms)
 

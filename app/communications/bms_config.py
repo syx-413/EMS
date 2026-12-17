@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from ..core.station import saved_station, valid_station
 from ..storage.db import EmsDatabase
 
 
@@ -13,8 +14,11 @@ class BmsConfig:
     baudrate: int = 0
     timeout_s: float = 0.5
     interval_ms: int = 500
+    slave_id: int = 1
 
     def validation_error(self) -> str:
+        if not valid_station(self.slave_id):
+            return "从站地址必须为 1–247 的整数。"
         if not self.port.strip():
             return "请填写 BMS 串口名称。"
         if not 300 <= self.baudrate <= 4_000_000:
@@ -28,6 +32,7 @@ class BmsConfig:
         try:
             config = cls(
                 port=db.get_setting("bms.port").strip(),
+                slave_id=saved_station(db.get_setting("bms.slave_id", "1")),
                 baudrate=int(db.get_setting("bms.baudrate", "0")),
                 timeout_s=float(db.get_setting("bms.timeout_s", "0.5")),
                 interval_ms=int(db.get_setting("bms.interval_ms", "500")),
@@ -39,6 +44,7 @@ class BmsConfig:
     def save(self, db: EmsDatabase) -> None:
         db.set_settings({
             "bms.port": self.port,
+            "bms.slave_id": str(self.slave_id),
             "bms.baudrate": str(self.baudrate),
             "bms.timeout_s": str(self.timeout_s),
             "bms.interval_ms": str(self.interval_ms),

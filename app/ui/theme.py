@@ -645,7 +645,6 @@ class GlassBackdropFilter(QObject):
     def __init__(self, target: QWidget):
         """将过滤器挂到目标控件上，由 Qt 的父子对象关系管理其生命周期。"""
         super().__init__(target)
-        self._target = target
         self._cache_key: Optional[Tuple[int, int, str]] = None
         self._cache_pm: Optional[QPixmap] = None
         target.installEventFilter(self)
@@ -701,20 +700,23 @@ class GlassBackdropFilter(QObject):
 
     def eventFilter(self, obj, event):
         """仅为启用玻璃效果的目标控件处理绘制事件，其他事件交回 Qt。"""
-        if obj is self._target and event.type() == QEvent.Type.Paint:
-            th = current_theme()
-            if th.glass:
-                w, h = self._target.width(), self._target.height()
-                # 缓存只识别尺寸与主题标识。若允许同名主题热更新，需一并清理旧缓存。
-                key = (w, h, th.key)
-                if self._cache_key != key or self._cache_pm is None:
-                    self._cache_pm = self._build_pixmap(w, h, th)
-                    self._cache_key = key
-                p = QPainter(self._target)
-                p.drawPixmap(0, 0, self._cache_pm)
-                p.end()
-                return True
-        return False
+        # 窗口销毁期间 Qt 仍可能派发事件，此时 Python 实例属性可能已清理。
+        if event.type() != QEvent.Type.Paint or not hasattr(self, "_cache_key"):
+            return False
+        th = current_theme()
+        if not th.glass or obj is not self.parent():
+            return False
+
+        # 直接使用 Qt 传入的控件，避免过滤器再持有父窗口的强引用。
+        w, h = obj.width(), obj.height()
+        key = (w, h, th.key)
+        if self._cache_key != key or self._cache_pm is None:
+            self._cache_pm = self._build_pixmap(w, h, th)
+            self._cache_key = key
+        painter = QPainter(obj)
+        painter.drawPixmap(0, 0, self._cache_pm)
+        painter.end()
+        return True
 
 
 def install_glass_backdrop(widget: QWidget) -> GlassBackdropFilter:

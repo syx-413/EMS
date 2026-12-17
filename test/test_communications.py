@@ -21,9 +21,9 @@ from protocols.pcs_modbus import PCS_REGISTERS, PcsData
 
 
 # 组装站号 1 的标准应答，寄存器按高字节在前排列，CRC 由协议层追加。
-def response(function: int, words: list[int]) -> bytes:
+def response(function: int, words: list[int], slave=1) -> bytes:
     payload = struct.pack(f">{len(words)}H", *words)
-    return append_crc(bytes([1, function, len(payload)]) + payload)
+    return append_crc(bytes([slave, function, len(payload)]) + payload)
 
 
 # 固定报文覆盖寄存器次序、数值符号和每一位故障的含义。
@@ -113,6 +113,37 @@ class SerialIntegrationTests(unittest.TestCase):
         return frame
 
     # 暂停期间也能立即试连，恢复模拟采集后应使用最近一次提供的提示值。
+    def test_pcs_stations_share_port_without_mixing_frames(self):
+        worker = PcsPollingThread(PcsConfig(port=self.port, collecting=True, slave_id=7,
+                                           timeout_s=0.2, interval_ms=100), stations=(7, 9, 11))
+        extra = queue.Queue()
+        worker.station_polled.connect(lambda *args: extra.put(args), Qt.ConnectionType.DirectConnection)
+        self.start(worker)
+        for station in (9, 11):
+            self.assertEqual(self.request(), append_crc(bytes.fromhex("07 04 00 00 00 42")))
+            os.write(self.master, response(4, [2300] * 66, 7))
+            self.assertEqual(self.samples.get(timeout=2).data.raw[0], 2300)
+            self.assertEqual(self.request(), append_crc(bytes([station, 4, 0, 0, 0, 66])))
+            if station == 9:
+                os.write(self.master, response(4, [1100] * 66, 9))
+                self.assertEqual(extra.get(timeout=2), (0, 9, [1100] * 66))
+            else:
+                self.assertEqual(extra.get(timeout=2), (0, 11, None))
+
+    def test_cms_nondefault_probe_and_poll(self):
+        config = CmsConfig(port=self.port, simulate=False, slave_id=247, interval_ms=60000)
+        worker = CmsPollingThread(CmsConfig(collecting=False))
+        self.start(worker)
+        worker.probe(config)
+        expected = append_crc(bytes.fromhex("F7 03 A6 69 00 14"))
+        self.assertEqual(self.request(), expected)
+        os.write(self.master, response(3, [0] * 20))
+        self.assertFalse(self.probes.get(timeout=2).ok)
+        worker.configure(config)
+        self.assertEqual(self.request(), expected)
+        os.write(self.master, response(3, [5] * 20, 247))
+        self.assertEqual(self.samples.get(timeout=2).data.raw, [5] * 20)
+
     def test_cms_commands_wake_stopped_worker_and_keep_latest_hints(self):
         worker = CmsPollingThread(CmsConfig(collecting=False, interval_ms=60000))
         self.start(worker)

@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from app.core.point_table import defaults, import_csv, parse_point
+from app.core.point_table import defaults, import_csv, parse_point, validate
 
 
 class PointTableTests(unittest.TestCase):
@@ -22,6 +22,39 @@ class PointTableTests(unittest.TestCase):
             self.assertEqual(a.read({("4x", 42601): 65535}), "-1")
             self.assertEqual(b.read({("3x", 42601): 65535}), "65535")
             self.assertEqual(a.read({("3x", 42601): 123}), "—")
+
+    def test_bit_preview_source_validation(self):
+        point = defaults("CMS")[17]
+        bits = point.bit_rows("CMS")
+        for bad in (["4x", 42619, 16], ["3x", -1, 1], ["4x", 1, True], ["2x", 1, 0]):
+            with self.assertRaises(ValueError):
+                parse_point(point.fields(), point.source, bits=bits, bit_sources=[bad] + [None] * 15)
+        custom = parse_point(point.fields(), point.source, bits=bits,
+                             bit_sources=[["4x", 42619, 1]] + [None] * 15)
+        with self.assertRaisesRegex(ValueError, "42619"):
+            validate([custom])
+        validate([custom, defaults("CMS")[18]])
+        self.assertEqual(custom.preview_source(0), (("4x", 42619), 1))
+        self.assertEqual(custom.preview_source(1), (point.key, 1))
+
+    def test_station_csv_keys_and_multiregister_isolation(self):
+        from app.core.layout.schema import DeviceLayoutConfig, TableCell, Tile
+        header = "从站地址,地址,定义,数据类型,单位,字长,HMI描述,倍率\n"
+        row = ",1,电量,uint32,kWh,2,3x,0.1\n"
+        points = self.load(header + row + "7" + row + "9" + row)
+        registers = {("3x", 1): 0, ("3x", 2): 10, ("3x", 1, 7): 0, ("3x", 2, 7): 20, ("3x", 1, 9): 0}
+        self.assertEqual([p.read(registers) for p in points], ["1", "2", "—"])
+        sources = {p.key: (p, []) for p in points}
+        tile = Tile("3x", 1, slave_id=7)
+        config = DeviceLayoutConfig(widgets=[tile])
+        self.assertEqual(DeviceLayoutConfig.decode(*config.encode()), config)
+        self.assertEqual(tile.reading(sources, registers)[1], "2 kWh")
+        self.assertEqual(TableCell(static=False, slave_id=9).reading(sources, registers)[0], "—")
+        for invalid in ("0", "248", "-1", "abc"):
+            with self.assertRaises(ValueError):
+                self.load(header + invalid + row)
+        with self.assertRaises(ValueError):
+            self.load(header + "9" + row + "9" + row)
 
     def test_combined_words_and_scaling(self):
         point = parse_point(["1", "频率", "float", "Hz", "2", "3x", "x0.5"], "手动")

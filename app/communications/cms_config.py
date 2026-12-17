@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from ..core.station import saved_station, valid_station
 from ..storage.db import EmsDatabase
 from protocols.cms_modbus import BAUDRATE
 
@@ -14,6 +15,7 @@ DEFAULT_CMS_INTERVAL_MS = 500
 
 # 键名对应已有 SQLite 设置。修改名称时要兼容已部署数据库里的旧键。
 SETTING_PORT = "cms.port"
+SETTING_SLAVE = "cms.slave_id"
 SETTING_BAUDRATE = "cms.baudrate"
 SETTING_TIMEOUT = "cms.timeout_s"
 SETTING_INTERVAL = "cms.interval_ms"
@@ -53,6 +55,7 @@ class CmsConfig:
     # 模拟源与采集开关相互独立。仅真实源且开启采集时才轮询串口。
     simulate: bool = True
     collecting: bool = True
+    slave_id: int = 1
 
     @classmethod
     def load(cls, db: EmsDatabase) -> CmsConfig:
@@ -60,6 +63,7 @@ class CmsConfig:
         config = cls(
             port=db.get_setting(SETTING_PORT, DEFAULT_CMS_PORT).strip()
             or DEFAULT_CMS_PORT,
+            slave_id=saved_station(db.get_setting(SETTING_SLAVE, "1")),
             baudrate=_read_int(db, SETTING_BAUDRATE, BAUDRATE),
             timeout_s=_read_float(db, SETTING_TIMEOUT, DEFAULT_CMS_TIMEOUT_S),
             interval_ms=_read_int(db, SETTING_INTERVAL, DEFAULT_CMS_INTERVAL_MS),
@@ -74,6 +78,7 @@ class CmsConfig:
         """在同一个事务中保存通信参数和启停状态，避免重启时混用两次配置。"""
         db.set_settings({
             SETTING_PORT: self.port,
+            SETTING_SLAVE: str(self.slave_id),
             SETTING_BAUDRATE: str(self.baudrate),
             SETTING_TIMEOUT: str(self.timeout_s),
             SETTING_INTERVAL: str(self.interval_ms),
@@ -83,6 +88,8 @@ class CmsConfig:
 
     def validation_error(self) -> str:
         """返回首个参数错误，空字符串表示参数有效。端口占用需另行检查。"""
+        if not valid_station(self.slave_id):
+            return "从站地址必须为 1–247 的整数。"
         if not self.port.strip():
             return "串口名称不能为空。"
         if not 300 <= self.baudrate <= 4_000_000:

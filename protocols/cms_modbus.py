@@ -3,10 +3,10 @@
 
 请求与响应示例见 docs/EMS_CMS通信协议确认事项 .docx。
 - 总线：Modbus RTU / RS485，EMS 为主站，CMS 为从站
-- 从站号 1，功能码 03H（读保持寄存器），起始地址 0xA669，数量 0x0014（20 个寄存器）
+- 默认从站号 1，功能码 03H（读保持寄存器），起始地址 0xA669，数量 0x0014（20 个寄存器）
 - 默认波特率 115200，可在设置页调整。数据位 8，无校验，停止位 1。
 - 字节序：寄存器高字节在前；CRC16 低字节在前
-- 当前点表的固定读请求为 01 03 A6 69 00 14 B7 51。
+- 默认从站的读请求为 01 03 A6 69 00 14 B7 51。
 - 本客户端仅读取上述 20 个保持寄存器，不下发写指令。
 
 首次读取时由 ModbusRtu 建立串口连接，连续轮询可复用连接。
@@ -29,7 +29,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Optional
 
-from protocols.libmodbus import ModbusError, ModbusRtu, bytes_to_registers, crc16_modbus, verify_crc
+from protocols.libmodbus import ModbusError, ModbusRtu, append_crc, bytes_to_registers, crc16_modbus, verify_crc
 
 # ---------------- 协议常量 ----------------
 SLAVE_ID = 1
@@ -234,11 +234,15 @@ class CmsModbusClient:
         simulate: bool = True,
         timeout: float = 0.5,
         baudrate: int = BAUDRATE,
+        slave_id: int = SLAVE_ID,
     ):
         """默认启用模拟数据。真实串口到首次读取时才打开，timeout 以秒计。"""
         self.port = port
         self.simulate = simulate
         self.timeout = timeout
+        if type(slave_id) is not int or not 1 <= slave_id <= 247:
+            raise ValueError("从站地址必须为 1–247 的整数")
+        self.slave_id = slave_id
         self.baudrate = baudrate
         self.last_error = ""
         self._ctx: Optional[ModbusRtu] = None
@@ -255,7 +259,7 @@ class CmsModbusClient:
             ctx = ModbusRtu(
                 self.port, self.baudrate, PARITY, BYTESIZE, STOPBITS
             )  # modbus_new_rtu
-            ctx.set_slave(SLAVE_ID)  # modbus_set_slave
+            ctx.set_slave(self.slave_id)  # modbus_set_slave
             ctx.set_response_timeout(self.timeout)  # modbus_set_response_timeout
             ctx.connect()  # modbus_connect
         except (ModbusError, ValueError) as exc:
@@ -269,6 +273,22 @@ class CmsModbusClient:
         ctx = self._ctx
         if ctx is not None:
             ctx.cancel_read()
+
+    def read_station(self, slave_id: int) -> list[int] | None:
+        """借用已打开的通道只读附加站，主站点统计和错误信息保持独立。"""
+        ctx = self._ctx
+        if ctx is None or not ctx.connected:
+            return None
+        if type(slave_id) is not int or not 1 <= slave_id <= 247:
+            raise ValueError("从站地址必须为 1–247 的整数")
+        try:
+            ctx.set_slave(slave_id)
+            ctx.flush()
+            return ctx.read_registers(REG_START, REG_COUNT)
+        except ModbusError:
+            return None
+        finally:
+            ctx.set_slave(self.slave_id)
 
     def close(self) -> None:
         """释放串口上下文，允许同一客户端在下次读取时重新连接。"""
@@ -292,12 +312,12 @@ class CmsModbusClient:
         return regs
 
     @staticmethod
-    def parse_frame(resp: bytes) -> CmsData:
+    def parse_frame(resp: bytes, slave_id: int = SLAVE_ID) -> CmsData:
         """解析完整 03H 响应帧（45 字节，调试/离线回放用）。"""
         if len(resp) != EXPECTED_BYTES:
             raise ValueError(f"CMS 响应长度错误：期望 {EXPECTED_BYTES} 字节，收到 {len(resp)}")
         # 先核对从站、功能码及字节数，防止将其他设备的合法 CRC 帧误认作本次响应。
-        if resp[:3] != bytes((SLAVE_ID, FUNCTION_READ, 2 * REG_COUNT)):
+        if resp[:3] != bytes((slave_id, FUNCTION_READ, 2 * REG_COUNT)):
             raise ValueError("CMS 响应从站号、功能码或数据长度错误")
         if not verify_crc(resp):
             raise ValueError("CMS 响应 CRC 校验失败")
@@ -379,14 +399,18 @@ if __name__ == "__main__":
     ap.add_argument("--port", default="COM3", help="串口名，如 COM3")
     ap.add_argument("--baud", type=int, default=BAUDRATE, help="波特率（默认 115200）")
     # 命令行默认不访问硬件。只有显式指定 --real 后才会尝试打开串口。
+    ap.add_argument("--slave", type=int, default=SLAVE_ID, help="从站地址 1–247（默认 1）")
     ap.add_argument("--real", action="store_true", help="使用真实串口（默认模拟）")
     ap.add_argument("--once", action="store_true", help="只采集一次")
     ap.add_argument("--interval", type=float, default=1.0, help="采集间隔（秒）")
     args = ap.parse_args()
 
-    print(f"请求帧(HEX): {REQUEST_FRAME.hex(' ').upper()}")
-    print(f"请求帧 CRC16: {crc16_modbus(REQUEST_FRAME[:-2]):04X}（低字节在前）")
-    client = CmsModbusClient(port=args.port, simulate=not args.real, baudrate=args.baud)
+    if not 1 <= args.slave <= 247:
+        ap.error("从站地址必须在 1–247 之间")
+    request = append_crc(bytes([args.slave]) + REQUEST_FRAME[1:-2])
+    print(f"请求帧(HEX): {request.hex(' ').upper()}")
+    print(f"请求帧 CRC16: {crc16_modbus(request[:-2]):04X}（低字节在前）")
+    client = CmsModbusClient(port=args.port, simulate=not args.real, baudrate=args.baud, slave_id=args.slave)
     try:
         while True:
             data = client.read_all()

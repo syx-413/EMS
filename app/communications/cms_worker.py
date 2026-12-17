@@ -22,16 +22,16 @@ class CmsPollResult:
 
 class CmsPollingThread(PollingThread[CmsConfig, CmsModbusClient]):
     """CMS 模拟源和真实串口共用一种结果格式，界面按来源和配置版本接收。"""
-    def __init__(self, config: CmsConfig | None = None, parent=None):
+    def __init__(self, config: CmsConfig | None = None, parent=None, *, stations=()):
         """仿真初值为 50% SOC、0 kW，随后由界面每个仿真周期更新。"""
-        super().__init__(config or CmsConfig(), parent)
+        super().__init__(config or CmsConfig(), parent, stations=stations)
         self._hints = (50.0, 0.0)
 
     def _make_client(self, config: CmsConfig) -> CmsModbusClient:
         """读取 CMS 可配置的波特率与超时，其他串口参数使用协议默认值。"""
         return CmsModbusClient(
             port=config.port, simulate=config.simulate,
-            timeout=config.timeout_s, baudrate=config.baudrate,
+            timeout=config.timeout_s, baudrate=config.baudrate, slave_id=config.slave_id,
         )
 
     def set_hints(self, soc_pct: float, power_kw: float) -> None:
