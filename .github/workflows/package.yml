@@ -19,8 +19,28 @@ jobs:
           python-version: "3.12"
       - if: runner.os == 'Windows'
         run: .\package.bat
-      - if: runner.os == 'Linux'
-        run: sh package.sh
+      - name: Install Qt graphics dependencies and virtual display
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1 libxkbcommon-x11-0 \
+            libxcb-shape0 libxcb-render-util0 libxcb-keysyms1 libxcb-image0 \
+            libxcb-icccm4 libxcb-cursor0 libxcb-xkb1 libxcb-util1 xvfb xauth
+      - name: Check plotting imports and package Linux
+        if: runner.os == 'Linux'
+        run: |
+          uv run --frozen --extra hardware python -c "import pyqtgraph"
+          sh package.sh
+      - name: Start packaged EMS on X11
+        if: runner.os == 'Linux'
+        run: |
+          smoke=$(mktemp -d)
+          tar -xzf dist/EMS-Linux-*.tar.gz -C "$smoke"
+          cd "$smoke"
+          status=0
+          QT_QPA_PLATFORM=xcb xvfb-run -a timeout 10s ./EMS/EMS || status=$?
+          test "$status" -eq 124
+          test -s EMS/data/ems.db
       - uses: actions/upload-artifact@v4
         with:
           name: EMS-${{ matrix.os }}
