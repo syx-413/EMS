@@ -3,7 +3,7 @@ from dataclasses import dataclass, replace
 
 from ..station import point_key
 
-
+# 显示规范
 @dataclass(frozen=True)
 class PresentationSpec:
     title: str = ""
@@ -12,7 +12,7 @@ class PresentationSpec:
     color: str = ""
     alarm: bool = False
 
-
+# 绑定规范
 @dataclass(frozen=True)
 class BindingValue:
     title: str
@@ -24,7 +24,7 @@ class BindingValue:
     def valid(self):
         return not self.error
 
-
+# 绑定规范
 @dataclass(frozen=True)
 class BindingSpec:
     area: str
@@ -43,7 +43,7 @@ class BindingSpec:
         if self.bit >= 0 and source[0].words != 1:
             return "位绑定需要单寄存器"
         return ""
-
+# 评估绑定值
     def evaluate(self, sources, registers, display: PresentationSpec):
         error = self.error(sources)
         if error:

@@ -15,6 +15,7 @@ import logging
 import math
 import sqlite3
 import struct
+import sys
 from contextlib import nullcontext
 from dataclasses import replace
 from pathlib import Path
@@ -31,6 +32,7 @@ from PySide6.QtWidgets import (
 from .ui_ems_hmi import Ui_MainWindow
 from .hmi_widgets import Led
 from .plan_chart import PlanChart
+from .strategy_dialog import EXTRA_LIMITS, StrategyDialog
 from .device_layout import DeviceLayout
 from .layout_controller import LayoutController
 from .point_view import BitEditor, DevicePoints, PointEditor
@@ -69,7 +71,7 @@ from protocols.pcs_modbus import STATUS_STARTS, PcsData, REG_COUNT as PCS_REG_CO
 PAGE_NAMES = ["总览", "PCS", "BMS", "CMS", "液冷消防", "通讯/IO状态", "充放电策略", "日志管理", "系统配置"]
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
-DATA_DIR = BASE_DIR / "data"
+DATA_DIR = (Path(sys.executable).parent if getattr(sys, "frozen", False) else BASE_DIR) / "data"
 DB_PATH = DATA_DIR / "ems.db"
 
 # 每组自上而下连续 8 小时，索引为小时，值为（行号，功率列）。
@@ -256,7 +258,7 @@ class HmiWindow(QMainWindow):
         self._param_snapshot = self._capture_params()
         self._saved_params = self._param_snapshot.copy()
         self._saved_plan = self.core.plan_kw.copy()
-        self._saved_controls = {key: getattr(self.core, key) for key in PARAM_WIDGETS}
+        self._saved_controls = self._strategy_controls()
         self._sync_strategy_inputs()
         self._bind_events()
         self._apply_permissions()
@@ -302,6 +304,9 @@ class HmiWindow(QMainWindow):
         elif source == "EMS" and msg.startswith("告警恢复："):
             self.alarm_popup.mark_cleared(f"EMS:触发告警：{msg.split('：', 1)[1]}")
 
+    def _strategy_controls(self):
+        return {key: getattr(self.core, key) for key in (*PARAM_WIDGETS, *EXTRA_LIMITS)}
+
     def _capture_params(self) -> dict[str, float]:
         """保存当前参数用于审计比较，频率死区保留三位小数，其余保留两位。"""
         c = self.core
@@ -311,6 +316,8 @@ class HmiWindow(QMainWindow):
             "最大功率(kW)": round(c.p_max_kw, 2),
             "死区(Hz)": round(c.deadband_hz, 3),
             "下垂(kW/Hz)": round(c.droop_k, 2),
+            "连续确认周期数": c.confirm_cycles,
+            "爬坡率(kW/s)": c.ramp_kw_per_sec,
         }
 
     def _load_saved_strategy(self) -> None:
@@ -321,6 +328,13 @@ class HmiWindow(QMainWindow):
         try:
             snapshot = json.loads(raw)
             params = {key: snapshot[key] for key in PARAM_WIDGETS}
+            for key, (low, high) in EXTRA_LIMITS.items():
+                value = snapshot.get(key, getattr(self.core, key))
+                if type(value) not in (int, float) or not low <= value <= high:
+                    raise ValueError
+                if key == "confirm_cycles" and type(value) is not int:
+                    raise ValueError
+                params[key] = value
             plan = snapshot["plan_kw"]
             if not isinstance(plan, list) or len(plan) != 24:
                 raise ValueError
@@ -810,6 +824,7 @@ class HmiWindow(QMainWindow):
 
         for key in PARAM_WIDGETS.values():
             self.w[key].valueChanged.connect(self._on_param)
+        self.w["st_btn_edit"].setText("策略配置…")
         self.w["st_btn_edit"].clicked.connect(self._cmd_param_edit)
         self.w["st_btn_save"].clicked.connect(self._cmd_param_save)
         self.w["st_sweep"].stateChanged.connect(self._on_sweep)
@@ -1865,13 +1880,30 @@ class HmiWindow(QMainWindow):
             self._log_op("充放电策略", "修改控制参数", "SOC/下垂参数", "；".join(diffs))
 
     def _cmd_param_edit(self):
-        """聚焦第一个参数输入框，提示当前编辑与下次启动恢复的区别。"""
-        if not self._require_control("充放电策略", "进入参数编辑", "SOC/下垂参数"):
+        if not self._require_control("充放电策略", "进入策略配置", "参数与计划"):
             return
-        self.w["st_soc_max"].setFocus()
-        self.w["st_soc_max"].selectAll()
-        self.core.log("参数修改立即生效，保存后下次启动恢复")
-        self._log_op("充放电策略", "进入参数编辑", "SOC/下垂参数", "开始编辑控制参数")
+        controls = {key: self.w[name] for key, name in PARAM_WIDGETS.items()}
+        dialog = StrategyDialog(self, self.core, controls, self._parameter_wheel_filter)
+        try:
+            if dialog.exec() != QDialog.DialogCode.Accepted or not self._can_control():
+                return
+            values = dialog.values()
+            for key, field in controls.items():
+                with QSignalBlocker(field):
+                    field.setValue(values[key])
+            if self.core.confirm_cycles != values["confirm_cycles"]:
+                self.core.dev_count = 0
+            for key in EXTRA_LIMITS:
+                setattr(self.core, key, values[key])
+            self._on_param()
+            for hour, value in enumerate(dialog.plan):
+                if value != self.core.plan_kw[hour]:
+                    row, col = PLAN_HOUR_CELLS[hour]
+                    self.w["st_plan"].item(row, col).setText(_plan_text(value))
+            self._flush_param_log()
+            self.core.log("策略配置已应用到本次仿真，未下发 PCS")
+        finally:
+            dialog.deleteLater()
 
     def _select_plan_hour(self, hour: int, edit: bool = False):
         table = self.w["st_plan"]
@@ -1957,7 +1989,7 @@ class HmiWindow(QMainWindow):
         self._flush_param_log()
         if hour is None:
             snap = self._capture_params()
-            controls = {key: getattr(self.core, key) for key in PARAM_WIDGETS}
+            controls = self._strategy_controls()
             plan = self.core.plan_kw.copy()
             summary = "，".join(f"{k}={v}" for k, v in snap.items())
         else:

@@ -1,0 +1,28 @@
+name: Package EMS
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - if: runner.os == 'Windows'
+        run: .\package.bat
+      - if: runner.os == 'Linux'
+        run: sh package.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EMS-${{ matrix.os }}
+          path: dist/EMS-*
+          if-no-files-found: error

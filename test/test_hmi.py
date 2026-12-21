@@ -1429,6 +1429,96 @@ class HmiTests(unittest.TestCase):
         w._apply_theme("light", persist=False)
         self.assertEqual(chart.values[0], -12.5)
 
+    def test_frequency_curve_tracks_draft_and_transfers_probe_only(self):
+        from app.ui.strategy_dialog import StrategyDialog
+        w = self.window
+        before = (w.core.freq_hz, w.core.power_kw, w.core.tick, w.core.p_max_kw)
+
+        def edit(dialog):
+            dialog.tabs.setCurrentIndex(1)
+            dialog.show()
+            self.app.processEvents()
+            chart = dialog.curve
+            self.assertEqual(chart.power_at(50), 0)
+            self.assertEqual(chart.power_at(49.95), 0)
+            self.assertAlmostEqual(chart.power_at(49.75), 50)
+            self.assertAlmostEqual(chart.power_at(50.25), -50)
+            dialog.fields["p_max_kw"].setValue(30)
+            self.assertEqual(chart.power_at(49.75), 30)
+            dialog.fields["deadband_hz"].setValue(.1)
+            dialog.fields["droop_k"].setValue(100)
+            self.assertAlmostEqual(chart.power_at(50.25), -15)
+            QTest.mouseClick(chart, Qt.MouseButton.LeftButton, pos=chart.plot_rect().topLeft().toPoint())
+            self.assertEqual(dialog.probe.value(), 45)
+            self.assertIn("+30.00 kW", dialog.probe_result.text())
+            QTest.mouseClick(chart, Qt.MouseButton.LeftButton, pos=chart.plot_rect().topRight().toPoint())
+            self.assertEqual(dialog.probe.value(), 55)
+            self.assertIn("-30.00 kW", dialog.probe_result.text())
+            dialog._preview_frequency()
+            self.assertEqual(dialog.tabs.currentIndex(), 3)
+            self.assertEqual(dialog.source.currentData(), "frequency")
+            self.assertEqual(dialog.hz.value(), dialog.probe.value())
+            self.assertIn("限幅", dialog.result.text())
+            dialog.reject()
+            return QDialog.DialogCode.Rejected
+
+        with patch.object(StrategyDialog, "exec", edit):
+            w._cmd_param_edit()
+        self.assertEqual(before, (w.core.freq_hz, w.core.power_kw, w.core.tick, w.core.p_max_kw))
+
+    def test_strategy_dialog_preview_and_cancel_are_isolated(self):
+        from app.ui.strategy_dialog import StrategyDialog
+        w = self.window
+        before = (w.core.plan_kw.copy(), w.core.soc_pct, w.core.power_kw, w.core.tick)
+
+        def edit(dialog):
+            dialog.start.setCurrentIndex(8)
+            dialog.end.setCurrentIndex(10)
+            dialog.power.setText("150")
+            self.assertFalse(dialog.apply_button.isEnabled())
+            dialog._fill()
+            self.assertEqual(dialog.plan[8:11], [150] * 3)
+            dialog.tabs.setCurrentIndex(3)
+            self.assertIn("限幅", dialog.result.text())
+            self.assertIn("+100.00 kW", dialog.result.text())
+            dialog.source.setCurrentIndex(1)
+            dialog.hz.setValue(50.25)
+            self.assertIn("-50.00 kW", dialog.result.text())
+            dialog.fields["soc_min_pct"].setValue(50)
+            dialog.fields["soc_max_pct"].setValue(50)
+            self.assertFalse(dialog.apply_button.isEnabled())
+            return QDialog.DialogCode.Rejected
+
+        with patch.object(StrategyDialog, "exec", edit):
+            w._cmd_param_edit()
+        self.assertEqual(before, (w.core.plan_kw, w.core.soc_pct, w.core.power_kw, w.core.tick))
+        self.assertFalse(self.db.get_setting(STRATEGY_SETTING))
+
+    def test_strategy_dialog_apply_save_and_reload(self):
+        from app.ui.strategy_dialog import StrategyDialog
+        w = self.window
+
+        def edit(dialog):
+            dialog.fields["confirm_cycles"].setValue(7)
+            dialog.fields["ramp_kw_per_sec"].setValue(12.5)
+            dialog.fields["p_max_kw"].setValue(85)
+            dialog.start.setCurrentIndex(23)
+            dialog.power.setText("-32.5")
+            dialog._fill()
+            return QDialog.DialogCode.Accepted
+
+        with patch.object(StrategyDialog, "exec", edit):
+            w.ui.st_btn_edit.click()
+        self.assertEqual(w.ui.st_pmax.value(), 85)
+        self.assertEqual(w.plan_chart.values[23], -32.5)
+        self.assertFalse(self.db.get_setting(STRATEGY_SETTING))
+        with patch.object(w, "_confirm_strategy_save", return_value=True):
+            w._save_strategy(23)
+            self.assertEqual(self.make_window().core.confirm_cycles, 3)
+            w._save_strategy(None)
+        core = self.make_window().core
+        self.assertEqual((core.confirm_cycles, core.ramp_kw_per_sec, core.plan_kw[23]), (7, 12.5, -32.5))
+
     def test_save_strategy_choice_separately(self):
         w = self.window
         w._goto(6)
