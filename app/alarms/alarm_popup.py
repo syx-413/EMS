@@ -32,7 +32,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..storage.db import LEVEL_ALARM, LEVEL_ERROR, LEVEL_WARN
-from ..ui.theme import current_theme, install_glass_backdrop
+from ..ui.theme import current_theme
 
 
 def _t():
@@ -79,7 +79,6 @@ class AlarmPopupDialog(QDialog):
         self.resize(780, 440)
         self.setModal(False)
         self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
-        self._glass_bg = install_glass_backdrop(self)
 
         root = QVBoxLayout(self)
         root.setContentsMargins(14, 12, 14, 12)
@@ -244,6 +243,8 @@ class AlarmPopupDialog(QDialog):
             self.notification_requested.emit(rec)
         return rec
 
+    # 设备说“故障消失了”对应 cleared，操作员说“我看到了”对应 acked。
+    # 先恢复后确认、先确认后恢复，两种顺序都可能发生。
     def mark_cleared(self, key: str) -> None:
         """将匹配 key 的活动记录标记为已恢复（不自动确认，仍等待操作员知晓）。"""
         if not key:

@@ -74,6 +74,7 @@ class PollingThread(QThread, Generic[Config, Client]):
         # 每次默认站采集后轮转一个附加站，避免多个离线站连续超时阻塞主设备。
         if not self._stations or self._stop_event.is_set() or self._active_revision != self.revision:
             return
+        # 例如默认站 1，附加站 3、5。三轮的读取顺序是 (1, 3)、(1, 5)、(1, 3)。
         station = self._stations[self._next_station]
         self._next_station = (self._next_station + 1) % len(self._stations)
         raw = self._client.read_station(station)
@@ -143,6 +144,8 @@ class PollingThread(QThread, Generic[Config, Client]):
                 # 停采时无限期等待命令，不做空轮询。启用后按单调时钟计算剩余等待时间。
                 timeout = max(0.0, next_poll - time.monotonic()) if self._config.collecting else None
                 try:
+                    # 熟悉 FreeRTOS 的话，可以把这里看成带超时的队列接收。
+                    # 等到命令就处理配置或测试，等到轮询时间还没命令，才进入下面的采集分支。
                     command = self._commands.get(timeout=timeout)
                 except queue.Empty:
                     if self._active_revision != self.revision or self._stop_event.is_set():

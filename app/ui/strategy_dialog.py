@@ -12,12 +12,11 @@ from PySide6.QtWidgets import (
     QVBoxLayout, QWidget,
 )
 
-from ..core.ems_core import EmsCore, STRATEGY_FREQ, STRATEGY_PLAN, MODE_MANUAL
+from ..core.ems_core import EmsCore, STRATEGY_FREQ, STRATEGY_PLAN
 from .frequency_chart import MAX_HZ, MIN_HZ, FrequencyChart, steady_request
 from .plan_chart import PlanChart
 
-# 仅用于仿真参数编辑和持久化校验。
-EXTRA_LIMITS = {"confirm_cycles": (1, 100), "ramp_kw_per_sec": (0.1, 1000.0)}
+from ..storage.strategy import EXTRA_LIMITS
 
 
 def _page():
@@ -47,7 +46,7 @@ def _hours(first=0):
 class StrategyDialog(QDialog):
     def __init__(self, parent, core: EmsCore, controls: dict, wheel_filter):
         super().__init__(parent)
-        self.setWindowTitle("策略配置 · EMS 仿真")
+        self.setWindowTitle("离线策略配置 · 不下发设备")
         self.resize(920, 535)
         self.core = core
         self.plan = core.plan_kw.copy()
@@ -73,7 +72,7 @@ class StrategyDialog(QDialog):
         self.tabs.addTab(self._plan_page(), "计划充放电")
         self.tabs.addTab(self._frequency_page(), "频率响应")
         self.tabs.addTab(self._limits_page(), "运行限制")
-        self.tabs.addTab(self._preview_page(), "PCS 下发预览")
+        self.tabs.addTab(self._preview_page(), "离线功率试算")
         self.tabs.setCurrentIndex(1 if core.strategy == STRATEGY_FREQ else 0)
         bar = QHBoxLayout()
         self.notice = QLabel()
@@ -82,7 +81,7 @@ class StrategyDialog(QDialog):
         cancel = QPushButton("取消")
         cancel.clicked.connect(self.reject)
         bar.addWidget(cancel)
-        self.apply_button = QPushButton("应用到仿真")
+        self.apply_button = QPushButton("应用到草稿")
         self.apply_button.setObjectName("btnPrimary")
         self.apply_button.clicked.connect(self.accept)
         bar.addWidget(self.apply_button)
@@ -183,7 +182,7 @@ class StrategyDialog(QDialog):
         row.addWidget(self.probe)
         self.probe_result = QLabel()
         row.addWidget(self.probe_result, 1)
-        preview = QPushButton("带入 PCS 预览")
+        preview = QPushButton("带入离线试算")
         preview.clicked.connect(self._preview_frequency)
         row.addWidget(preview)
         layout.addWidget(QLabel("点击或拖动曲线试算。曲线表示连续确认后的稳态功率，已计入功率上限，未计入 SOC、启停和爬坡。"))
@@ -222,13 +221,11 @@ class StrategyDialog(QDialog):
 
     def _preview_page(self):
         page, layout = _page()
-        form = _form(layout, "离线试算 · 不改变当前控制模式")
+        form = _form(layout, "离线试算 · 不读取设备状态")
         self.source = QComboBox()
         self.source.addItem("计划充放电", "plan")
         self.source.addItem("频率响应（已满足连续确认）", "frequency")
-        self.source.addItem("当前手动设定", "manual")
-        self.source.setCurrentIndex(2 if self.core.mode == MODE_MANUAL else
-                                    0 if self.core.strategy == STRATEGY_PLAN else 1)
+        self.source.setCurrentIndex(0 if self.core.strategy == STRATEGY_PLAN else 1)
         self.hour = _hours()
         self.hour.setCurrentIndex(self.start.currentIndex())
         self.hz = QDoubleSpinBox()
@@ -243,9 +240,6 @@ class StrategyDialog(QDialog):
         self.result.setWordWrap(True)
         self.result.setTextFormat(Qt.TextFormat.PlainText)
         layout.addWidget(self.result)
-        refresh = QPushButton("重新读取仿真状态")
-        refresh.clicked.connect(self._refresh)
-        layout.addWidget(refresh, 0, Qt.AlignmentFlag.AlignLeft)
         layout.addWidget(QLabel("PCS 有功给定地址、倍率和符号待确认。仅按 EMS 功率约定试算，不发送报文。"))
         layout.addStretch()
         self.source.currentIndexChanged.connect(self._refresh)
@@ -267,7 +261,7 @@ class StrategyDialog(QDialog):
         except ValueError:
             pending = True
         self.apply_button.setEnabled(valid and not pending)
-        self.notice.setText("仅应用到本次仿真。重启沿用请在主页面保存参数与计划。" if valid
+        self.notice.setText("仅更新本次草稿。重启沿用请在主页面保存参数与计划。" if valid
                             else "SOC 下限必须低于上限，请修改运行限制。")
         if pending:
             self.notice.setText("计划时段尚未填入，请在计划充放电页点击「填入计划草稿」。")
@@ -286,8 +280,6 @@ class StrategyDialog(QDialog):
         model.alarm = 0
         if source == "plan":
             request = self.plan[self.hour.currentData()]
-        elif source == "manual":
-            request = model.manual_set_kw
         else:
             request = steady_request(self.hz.value(), model.nominal_hz, model.deadband_hz, model.droop_k)
         if not model.run:
@@ -306,7 +298,7 @@ class StrategyDialog(QDialog):
             reason = "未触发目标功率限制"
         model._apply_power(request, 0.1)
         self.result.setText(
-            f"仿真快照    SOC {self.core.soc_pct:.2f}%    当前功率 {self.core.power_kw:+.2f} kW\n"
+            f"试算初值    SOC {self.core.soc_pct:.2f}%    当前功率 {self.core.power_kw:+.2f} kW\n"
             f"请求 {request:+.2f} kW    →    PCS 目标 {model.target_kw:+.2f} kW    →    "
-            f"下一周期仿真功率 {model.power_kw:+.2f} kW\n{reason}"
+            f"下一周期预计功率 {model.power_kw:+.2f} kW\n{reason}"
         )

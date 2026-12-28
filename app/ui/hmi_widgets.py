@@ -23,19 +23,19 @@ except Exception:
     _qcolor = QColor
 
 # ------------------------------- 配色 -------------------------------
-C_BG = "#071a40"
-C_PANEL = "#0a2a5e"
-C_PANEL2 = "#0e316e"
-C_BLUE = "#16488f"
-C_GRID = "#497dbd"
-C_LINE = "#2d6bb0"
-C_CYAN = "#78dcff"
-C_TEXT = "#d7ebff"
-C_MUTED = "#9ab8d8"
-C_GREEN = "#46eb82"
-C_RED = "#ff5f5f"
-C_YELLOW = "#ffe65a"
-C_WHITE = "#f5faff"
+C_BG        = "#071a40"
+C_PANEL     = "#0a2a5e"
+C_PANEL2    = "#0e316e"
+C_BLUE      = "#16488f"
+C_GRID      = "#497dbd"
+C_LINE      = "#2d6bb0"
+C_CYAN      = "#78dcff"
+C_TEXT      = "#d7ebff"
+C_MUTED     = "#9ab8d8"
+C_GREEN     = "#46eb82"
+C_RED       = "#ff5f5f"
+C_YELLOW    = "#ffe65a"
+C_WHITE     = "#f5faff"
 
 
 class Led(QWidget):
@@ -120,66 +120,45 @@ class WiringDiagram(QWidget):
     分别显示锂电1 / 锂电2 / 超容 AC/DC 模块的三相电流、直流电压（1 位小数）与温度，
     三组数据相互独立。右侧仅保留数据框 A：三相电压/电流、电网频率、
     有功与无功功率、运行状态（原「电池/变流器」数据框已删除）。
-    三相不平衡量、支路分担值与超容 SOC 为无独立采集时的模拟值。
+    未接入的支路和开关保持未知，不从系统总量推算。
     """
 
     # 逻辑画布宽度贴合内容范围（储能框 x=8 → 电网框 x=1040），左右各留 8px 边距，
     # 由 paintEvent 居中平移后整体左右对称，避免右侧大片空白。
-    LOGW, LOGH = 1048.0, 300.0
+    LOGW, LOGH  = 1048.0, 300.0
     ST_STOP, ST_STANDBY, ST_CHARGE, ST_DISCHARGE, ST_FAULT = 0, 1, 2, 3, 4
 
     # ---- 配色 ----
-    BG = "#071a40"          # 背景：与总览页面相同深蓝（无网格）
-    WIRE = "#ff4040"        # 亮红线路/母线
-    DEV_BORDER = "#2ba8e0"  # 设备框青蓝边框
-    DEV_ACTIVE = "#4fc3f7"  # 运行态设备框亮青
-    DEV_FILL = "#11395c"    # 设备框深蓝填充
-    TEXT = "#a9dcf5"        # 浅蓝文字
-    LED_ON = "#21e06a"      # 合闸/运行绿灯
-    LED_OFF = "#3c5668"     # 分闸灰灯
+    BG          = "#071a40"          # 背景：与总览页面相同深蓝（无网格）
+    WIRE        = "#ff4040"        # 亮红线路/母线
+    DEV_BORDER  = "#2ba8e0"  # 设备框青蓝边框
+    DEV_ACTIVE  = "#4fc3f7"  # 运行态设备框亮青
+    DEV_FILL    = "#11395c"    # 设备框深蓝填充
+    TEXT        = "#a9dcf5"        # 浅蓝文字
+    LED_ON      = "#21e06a"      # 合闸/运行绿灯
+    LED_OFF     = "#3c5668"     # 分闸灰灯
 
     SW_KINDS = ("qs", "km", "qf")   # 图中从左到右：隔离开关 / 接触器 / 断路器
 
     def __init__(self, parent=None):
         """初始化接线图的显示值，待主窗口推送状态后更新。"""
         super().__init__(parent)
-        self.run = True
-        self.state = self.ST_STANDBY
-        self.power_kw = 0.0
-        self.soc_pct = 50.0
-        self.grid_v = 230.0
-        self.freq_hz = 50.0
-        self.sw_states = {}          # (row, kind) -> bool；缺省时跟随 self.run
         self.setMinimumHeight(260)
-    # ---- 外部接口 ----
-    def set_status(self, run, state, power_kw, soc_pct, grid_v=None, freq_hz=None, 
-                   sw_states=None):
-        """更新运行状态和量测值，未传入的可选参数沿用上次显示值。"""
-        self.run = bool(run)
-        self.state = int(state)
-        self.power_kw = float(power_kw)
-        self.soc_pct = float(soc_pct)
-        if grid_v is not None:
-            self.grid_v = float(grid_v)
-        if freq_hz is not None:
-            self.freq_hz = float(freq_hz)
-        # 复制开关映射，避免调用方后续就地修改影响正在显示的这一帧。
-        if sw_states is not None:
-            self.sw_states = dict(sw_states)
-        self.update()
+        self.measurements = None
 
-    def set_switch_states(self, states):
-        """设置各开关独立分/合闸状态。states: dict[(row, kind)] -> bool，
-        row=0/1/2，kind='qs'|'qf'|'km'。未指定的开关跟随系统运行位 self.run。
-        """
-        self.sw_states = dict(states or {})
-        self.update()
+    def set_measurements(self, data):
+        """仅显示 PCS 默认站实际返回的电网侧量测。"""
+        if self.measurements is not data:
+            self.measurements = data
+            self.update()
 
-    def sw(self, row, kind):
-        """读取第 row 条支路、kind 类开关的合闸状态。"""
-        return bool(self.sw_states.get((row, kind), self.run))
+    def grid_value(self, address, unit):
+        if self.measurements is None:
+            return "—"
+        if address == 12:
+            return f"0x{self.measurements.raw_value(address):04X}"
+        return f"{self.measurements.engineering_value(address):g} {unit}"
 
-    # ---- 绘制基元 ----
     @staticmethod
     def _line(p, x1, y1, x2, y2, color, w=2):
         """将逻辑坐标取整后按指定颜色和线宽连接两点。"""
@@ -250,13 +229,13 @@ class WiringDiagram(QWidget):
         """开关位状态铭牌：位号 + 合/分 + 状态灯，紧贴对应开关符号下方。
         width 可调，QS 铭牌需避开左侧电池簇方框与右侧 DC/DC 方块。"""
         w, h = width, 18
-        color = self.WIRE if (not closed or fault) else self.LED_ON
+        color = self.TEXT if closed is None else (self.WIRE if not closed or fault else self.LED_ON)
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.setPen(QPen(QColor(self.DEV_BORDER), 1))
         p.drawRect(int(x), int(y), w, h)
         self._led(p, x + 10, y + 9, closed and not fault, 3, fault)
         self._text(p, x + 17, y, w - 19, h,
-                   tag + (" 合" if closed else " 分"),
+                   tag + (" —" if closed is None else " 合" if closed else " 分"),
                    color, 9, True, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
 
     def _item(self, p, x, y, w, label, value, color,
@@ -273,7 +252,9 @@ class WiringDiagram(QWidget):
         self._line(p, x, y, x + 8, y, color)
         self._dot(p, x + 8, y, r, color)
         self._dot(p, x + 30, y, r, color)
-        if closed:
+        if closed is None:
+            self._text(p, x + 10, y - 10, 20, 20, "?", self.TEXT, 10, True)
+        elif closed:
             self._line(p, x + 8, y, x + 30, y, color, 2)
         else:
             self._line(p, x + 8, y, x + 28, y - 11, color, 2)
@@ -287,11 +268,13 @@ class WiringDiagram(QWidget):
         self._line(p, x, y, x + 10, y, color)
         self._dot(p, x + 10, y, 3, color)
         self._dot(p, x + 30, y, 3, color)
-        if closed:
+        if closed is None:
+            self._text(p, x + 10, y - 10, 20, 20, "?", self.TEXT, 10, True)
+        elif closed:
             self._line(p, x + 10, y, x + 30, y, color, 2)
         else:
             self._line(p, x + 10, y, x + 28, y - 11, color, 2)
-        self._line(p, x + 10, y, x + 42, y, color)
+        self._line(p, x + 30, y, x + 42, y, color)
         self._box(p, x + 42, y - 6, 18, 12, color, self.DEV_FILL, 1)  # 熔断器 FU
         self._dot(p, x + 74, y, 3, color)
         self._line(p, x + 60, y, x + 74, y, color)
@@ -331,48 +314,17 @@ class WiringDiagram(QWidget):
         p.scale(s, s)
 
         wire = self.WIRE
-        faulted = self.state == self.ST_FAULT
+        faulted = False
         bus_x = 880
         # 三行下移并压缩框高，使顶部留出独立标题带，避免标题压住第一行设备
         rows = [64.0, 152.0, 240.0]
-        act = self.run and self.state in (self.ST_CHARGE, self.ST_DISCHARGE)
-        conv_col = wire if faulted else (self.LED_ON if act else self.TEXT)
-
-        # 接线图根据系统总量推算示意数据，不可用作各支路的现场测量值。
-        # 三相电压/电流按小幅不平衡模拟；无功功率当前按 0 kVar 显示。
-        volt_a = self.grid_v
-        volt_b = self.grid_v * 0.997
-        volt_c = self.grid_v * 1.003
-        # 以相电压估算电流幅值，kW 先换成 W。电压无效时按 0 显示。
-        ac_cur = abs(self.power_kw) * 1000.0 / (3.0 * self.grid_v) if self.grid_v > 0 else 0.0
-        ac_a, ac_b, ac_c = ac_cur, ac_cur * 0.985, ac_cur * 1.015
-        q_kvar = 0.0
-        dc_v = 650.0 + 1.2 * self.soc_pct
-        temp_c = 24.0 + 0.05 * abs(self.power_kw)
-        # 超容 SOC 由当前功率线性估算并限制在 0～100%，此处没有接入 CMS 实测 SOC。
-        sc_soc = max(0.0, min(100.0, 70.0 + 0.4 * self.power_kw))
-        # 三组数据分别对应锂电1 / 锂电2 / 超容 AC/DC 模块，彼此独立不共用。
-        # 锂电两组按轻微不均分担，超容单独按 20% 分担；直压与温度也各自独立。
-        branch_share = (0.42, 0.38, 0.20)
-        branch_dc = (dc_v + 2.5, dc_v - 2.5, 700.0 + sc_soc)
-        branch_temp = (temp_c + 1.2, temp_c + 0.4, max(20.0, temp_c - 1.5))
-        # 各支路直流电流 = 支路功率 / 支路直流电压（带充放电符号）
-        branch_dc_cur = tuple(
-            (self.power_kw * 1000.0 * branch_share[i]) / branch_dc[i]
-            if branch_dc[i] > 0 else 0.0 for i in range(3)
-        )
-        # 各储能单元 SOC：锂电两组以系统 SOC 为基准轻微错位，超容单独模拟值
-        branch_soc = (max(0.0, min(100.0, self.soc_pct + 0.2)),
-                      max(0.0, min(100.0, self.soc_pct - 0.2)),
-                      sc_soc)
+        # 协议未提供三条支路与独立开关的对应关系。
+        act = False
+        qs = qf = km = None
 
         # ---- 三条支路 ----
         for row, y in enumerate(rows):
             tag = str(row + 1)
-            qs = self.sw(row, "qs")
-            qf = self.sw(row, "qf")
-            km = self.sw(row, "km")
-
             # 电池簇 / 超容框：电气图标 + SOC + 本支路直流电压/电流/温度（框高 76）
             self._box(p, 8, y - 38, 190, 76, self.DEV_BORDER, self.DEV_FILL, 2)
             if row == 2:
@@ -381,12 +333,12 @@ class WiringDiagram(QWidget):
                 self._battery_icon(p, 38, y, self.DEV_ACTIVE)
             self._text(p, 74, y - 35, 120, 14, "SOC", self.TEXT, 9, False,
                        Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-            self._text(p, 74, y - 24, 120, 19, f"{branch_soc[row]:.2f} %",
+            self._text(p, 74, y - 24, 120, 19, "—",
                        self.LED_ON, 13, True, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
             for i, (k, v) in enumerate([
-                ("Udc", f"{branch_dc[row]:.1f} V"),
-                ("Idc", f"{branch_dc_cur[row]:+.1f} A"),
-                ("T", f"{branch_temp[row]:.1f} ℃"),
+                ("Udc", "—"),
+                ("Idc", "—"),
+                ("T", "—"),
             ]):
                 ty = y - 6 + i * 14
                 self._text(p, 74, ty, 26, 14, k, self.TEXT, 8.5, False,
@@ -433,21 +385,18 @@ class WiringDiagram(QWidget):
             self._line(p, 713, y, bus_x, y, wire)
 
             # QF 右侧变流器数据小框：各支路三相电流 / 直流电压 / 温度
-            share = branch_share[row]
-            b_ia, b_ib, b_ic = ac_a * share, ac_b * share, ac_c * share
-            b_dc, b_t = branch_dc[row], branch_temp[row]
             self._box(p, 718, y + 1, 150, 54, self.DEV_BORDER, self.DEV_FILL, 1)
             data_col = self.LED_ON if act and not faulted else self.TEXT
             # IA/IB/IC 分三行，标签与数值各占固定列，保证三相电流纵向对齐
-            for i, (lab, val) in enumerate([("IA", b_ia), ("IB", b_ib), ("IC", b_ic)]):
+            for i, lab in enumerate(("IA", "IB", "IC")):
                 ty = y + 3 + i * 12
                 self._text(p, 722, ty, 28, 12, lab, self.TEXT, 8.5, False, Qt.AlignmentFlag.AlignLeft)
-                self._text(p, 750, ty, 44, 12, f"{val:.1f} A", data_col, 8.5, True, Qt.AlignmentFlag.AlignRight)
+                self._text(p, 750, ty, 44, 12, "—", data_col, 8.5, True, Qt.AlignmentFlag.AlignRight)
             ty = y + 39
             self._text(p, 722, ty, 28, 12, "Udc", self.TEXT, 8.5, False, Qt.AlignmentFlag.AlignLeft)
-            self._text(p, 750, ty, 44, 12, f"{b_dc:.1f} V", data_col, 8.5, True, Qt.AlignmentFlag.AlignRight)
+            self._text(p, 750, ty, 44, 12, "—", data_col, 8.5, True, Qt.AlignmentFlag.AlignRight)
             self._text(p, 800, ty, 13, 12, "T", self.TEXT, 8.5, False, Qt.AlignmentFlag.AlignLeft)
-            self._text(p, 813, ty, 53, 12, f"{b_t:.1f} ℃", data_col, 8.5, True, Qt.AlignmentFlag.AlignRight)
+            self._text(p, 813, ty, 53, 12, "—", data_col, 8.5, True, Qt.AlignmentFlag.AlignRight)
 
         # ---- 右侧母线 ----
         self._line(p, bus_x, 12, bus_x, 292, wire, 3)
@@ -460,23 +409,15 @@ class WiringDiagram(QWidget):
         self._box(p, 895, 16, 145, 268, self.DEV_BORDER, self.DEV_FILL, 1)
         self._text(p, 899, 18, 137, 16, "电网侧", self.TEXT, 9, True, Qt.AlignmentFlag.AlignLeft)
         self._line(p, 899, 36, 1036, 36, self.DEV_BORDER, 1)
-        state_txt = {self.ST_STOP: "停机", self.ST_STANDBY: "待机",
-                     self.ST_CHARGE: "充电", self.ST_DISCHARGE: "放电",
-                     self.ST_FAULT: "故障"}.get(self.state, "待机")
-        for i, (k, v, col) in enumerate([
-            ("A相电压", f"{volt_a:.2f} V", self.DEV_ACTIVE),
-            ("B相电压", f"{volt_b:.2f} V", self.DEV_ACTIVE),
-            ("C相电压", f"{volt_c:.2f} V", self.DEV_ACTIVE),
-            ("电网频率", f"{self.freq_hz:.3f} Hz", self.DEV_ACTIVE),
-            ("A相电流", f"{ac_a:.1f} A", self.DEV_ACTIVE),
-            ("B相电流", f"{ac_b:.1f} A", self.DEV_ACTIVE),
-            ("C相电流", f"{ac_c:.1f} A", self.DEV_ACTIVE),
-            ("有功功率", f"{self.power_kw:+.2f} kW", self.DEV_ACTIVE),
-            ("无功功率", f"{q_kvar:.2f} kVar", self.DEV_ACTIVE),
-            ("运行状态", state_txt, conv_col),
-        ]):
-            self._item(p, 899, 38 + i * 21, 137, k, v, col,
-                       h=20, label_size=8, value_size=9, label_w=58)
+        fields = (
+            ("A相电压", 1, "V"), ("B相电压", 2, "V"), ("C相电压", 3, "V"),
+            ("电网频率", 10, "Hz"), ("A相电流", 4, "A"), ("B相电流", 5, "A"),
+            ("C相电流", 6, "A"), ("有功功率", 7, "kW"), ("无功功率", 8, "kVar"),
+            ("运行状态字", 12, ""),
+        )
+        for i, (label, address, unit) in enumerate(fields):
+            self._item(p, 899, 38 + i * 21, 137, label, self.grid_value(address, unit),
+                       self.DEV_ACTIVE, h=20, label_size=8, value_size=9, label_w=58)
         self._line(p, 899, 250, 1036, 250, self.DEV_BORDER, 1)
         self._text(p, 899, 252, 137, 16, "0.4kV/600kW", self.LED_ON, 9, True, Qt.AlignmentFlag.AlignLeft)
 

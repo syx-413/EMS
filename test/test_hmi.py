@@ -27,11 +27,13 @@ from app.communications.cms_config import CmsConfig
 from app.communications.cms_worker import CmsPollResult
 from app.communications.pcs_config import PcsConfig
 from app.communications.pcs_worker import PcsPollResult
-from app.core.ems_core import MODE_AUTO, STRATEGY_FREQ
+from app.core.ems_core import MODE_AUTO, MODE_MANUAL, STRATEGY_FREQ
 from app.storage.db import EmsDatabase, LEVEL_ALARM
 from app.ui.auth_ui import LoginDialog
 from app.ui.theme import current_theme
-from app.ui.hmi import HmiWindow, PLAN_HOUR_CELLS, STRATEGY_SETTING
+from app.ui.hmi import HmiWindow
+from app.ui.strategy_page import PLAN_HOUR_CELLS
+from app.storage.strategy import STRATEGY_SETTING
 from protocols.cms_modbus import CmsData, REQUEST_FRAME
 from protocols.libmodbus import append_crc
 from protocols.pcs_modbus import PcsData
@@ -111,7 +113,6 @@ class HmiTests(unittest.TestCase):
         w.show()
         w.w["navBtn8"].click()
         panel = w.settings_page
-        panel.simulate_check.setChecked(False)
         panel.port_combo.setCurrentText(cms_port)
         panel.timeout_spin.setValue(3.0)
         panel.interval_spin.setValue(60000)
@@ -127,8 +128,8 @@ class HmiTests(unittest.TestCase):
 
         for fd, request, reply in (
             (cms, REQUEST_FRAME, response(3, [5, 0, 62, 750, 0xFFFF] + [0] * 15)),
-            (pcs, append_crc(bytes.fromhex("01 04 00 00 00 42")),
-             response(4, [2300] + [0] * 64 + [4])),
+            (pcs, append_crc(bytes.fromhex("01 04 00 00 00 43")),
+             response(4, [2300] + [0] * 65 + [4])),
         ):
             self.assertTrue(select.select([fd], [], [], 2)[0])
             self.assertEqual(os.read(fd, 8), request)
@@ -142,9 +143,9 @@ class HmiTests(unittest.TestCase):
         self.assertEqual(w.w["cms_data1"].item(4, 1).text(), "-1")
         fault = w.pcs_monitor.faults.item(0, 0)
         assert fault is not None and w.alarm_popup is not None
-        self.assertEqual(fault.text(), "ACDC4")
+        self.assertEqual(fault.text(), "ACDC5")
         self.assertEqual(w.alarm_popup.unacked_count, 1)
-        self.assertIn("R66 BIT2", w.alarm_popup._records[0].message)
+        self.assertIn("R67 BIT2", w.alarm_popup._records[0].message)
         self.assertEqual(w.w["io_comm"].item(0, 1).text(), "在线")
         self.assertEqual(w.w["io_comm"].item(9, 1).text(), "在线")
 
@@ -153,7 +154,7 @@ class HmiTests(unittest.TestCase):
         w.show()
         w._goto(8)
         page = w.settings_page
-        page.section_buttons[3].click()
+        page.section_buttons[2].click()
         self.assertIs(page.sections.currentWidget(), page.preferences_page)
         popup = w.alarm_popup
         self.assertTrue(page.notification_check.isChecked())
@@ -172,23 +173,13 @@ class HmiTests(unittest.TestCase):
         self.assertTrue(restored.settings_page.notification_check.isChecked())
         self.assertEqual(self.db.get_setting("alarm.cards"), "1")
 
-    def test_cooling_tables_fill_columns_and_show_all_rows(self):
+    def test_monitoring_only_controls(self):
         w = self.window
-        w.resize(1366, 768)
-        w.show()
-        w._goto(4)
-        QTest.qWait(180)
-        for name, rows in (("cool_fire", 11), ("cool_set", 5), ("cool_run", 13), ("cool_alarm", 8)):
-            table = w.w[name]
-            with self.subTest(table=name):
-                self.assertEqual(table.rowCount(), rows)
-                self.assertEqual(table.rowHeight(0), w.ui.cms_data1.rowHeight(0))
-                self.assertEqual(table.horizontalHeader().length(), table.viewport().width())
-                self.assertEqual(table.verticalScrollBar().maximum(), 0)
-                self.assertTrue(table.item(rows - 1, 0).text())
-        alarms = w.ui.cool_alarm
-        self.assertEqual(len({alarms.item(row, col).text() for row in range(8) for col in (0, 2)}), 16)
-        self.assertEqual(alarms.item(7, 2).text(), "缺相逆相故障")
+        for key in ("navBtn4", "ioFaultBox", "stSource", "st_csv", "pcsSet", "pcsRunSet"):
+            self.assertTrue(w.w[key].isHidden(), key)
+        self.assertTrue(w.alarm_popup.btn_reset.isHidden())
+        self.assertFalse(hasattr(w.settings_page, "simulate_check"))
+        self.assertFalse(hasattr(w.settings_page, "source_page"))
 
     def test_settings_shortcut_and_alarm_log_navigation(self):
         w = self.window
@@ -201,7 +192,7 @@ class HmiTests(unittest.TestCase):
         self.assertIs(w.w["stack"].currentWidget(), p)
         self.assertTrue(w.w["navBtn8"].isChecked())
         self.assertEqual((w.width(), w.height()), (1366, 768))
-        for index, page in enumerate((p.serial_page, p.point_page, p.source_page, p.preferences_page)):
+        for index, page in enumerate((p.serial_page, p.point_page, p.preferences_page)):
             p.section_buttons[index].click()
             self.assertIs(p.sections.currentWidget(), page)
         w._on_alarm_view_logs(LEVEL_ALARM)
@@ -223,7 +214,6 @@ class HmiTests(unittest.TestCase):
             buttons = w.w[name].findChildren(QPushButton)
             self.assertNotIn("串口配置", [button.text() for button in buttons])
         panel = w.settings_page
-        panel.simulate_check.setChecked(False)
         panel.port_combo.setCurrentText("COM7")
         panel.save_btn.click()
         self.assertIn("COM7", w.w["cms_source"].text())
@@ -232,7 +222,7 @@ class HmiTests(unittest.TestCase):
         self.assertTrue(w.cms_config.collecting)
         self.assertEqual(CmsConfig.load(self.db).port, "COM7")
 
-    def test_bms_presets_and_local_simulation_survive_restart_without_opening_a_port(self):
+    def test_bms_presets_survive_restart_without_opening_a_port(self):
         w = self.window
         p = w.settings_page
         w._goto(8)
@@ -250,26 +240,12 @@ class HmiTests(unittest.TestCase):
         p.bms_interval_spin.setValue(800)
         p.bms_save_btn.click()
         self.assertIn("不启动采集", p.status_label.text())
-        p.bms_sim.click()
-        p.freq_sim.click()
-        self.assertIn("50 Hz", w.w["st_source"].text())
-        self.assertFalse(w.w["st_sim_slider"].isEnabled())
-        self.assertFalse(w.w["st_sweep"].isEnabled())
-        self.assertFalse(w.w["st_sweep"].isChecked())
         replacement = self.make_window()
         self.assertEqual(replacement.bms_config, BmsConfig("COM8", 38400, 1.2, 800))
         self.assertFalse(replacement.pcs_config.collecting)
         self.assertFalse(replacement.cms_config.collecting)
-        self.assertTrue(replacement.w["bmsRun"].isHidden())
-        self.assertEqual(replacement.w["io_comm"].item(1, 1).text(), "停采")
-        self.assertFalse(replacement.core.source_sim)
-        replacement.settings_page.freq_sim.click()
-        self.assertTrue(replacement.w["st_sim_slider"].isEnabled())
-        self.assertTrue(replacement.w["st_sweep"].isEnabled())
-        self.assertIn("模拟", replacement.w["st_source"].text())
-        self.assertTrue(replacement.settings_page.freq_sim.isChecked())
-        replacement.settings_page.bms_sim.click()
-        self.assertFalse(replacement.w["bmsRun"].isHidden())
+        self.assertIn("未接入", replacement.w["bmsRun"].title())
+        self.assertEqual(replacement.w["io_comm"].item(1, 1).text(), "未接入")
 
     def test_station_configuration_and_point_selection(self):
         from app.ui.point_view import PointEditor
@@ -299,14 +275,14 @@ class HmiTests(unittest.TestCase):
         dialog = BindingDialog(view.canvas, Tile("3x", 1, slave_id=9))
         dialog.apply()
         self.assertEqual(dialog.tile.key, ("3x", 1, 9))
-        w._on_pcs_station(w.pcs_worker.revision - 1, 9, [1999] * 66)
+        w._on_pcs_station(w.pcs_worker.revision - 1, 9, [1999] * 67)
         self.assertNotIn(9, w._station_frames["PCS"])
-        w._on_pcs_station(w.pcs_worker.revision, 9, [1234] * 66)
-        w._display_channel(view, w.pcs_config, [2300] * 66, "测试")
+        w._on_pcs_station(w.pcs_worker.revision, 9, [1234] * 67)
+        w._display_channel(view, w.pcs_config, [2300] * 67, "测试")
         self.assertEqual(view.table.item(0, 2).text(), "230")
         self.assertEqual(view.table.item(1, 2).text(), "123.4")
         w._on_pcs_station(w.pcs_worker.revision, 9, None)
-        w._display_channel(view, w.pcs_config, [2300] * 66, "测试")
+        w._display_channel(view, w.pcs_config, [2300] * 67, "测试")
         self.assertEqual(view.table.item(1, 2).text(), "—")
         self.assertEqual(self.make_window().point_views["PCS"].points[1].slave_id, 9)
 
@@ -435,7 +411,7 @@ class HmiTests(unittest.TestCase):
         w = self.window
         w._goto(8)
         page = w.settings_page
-        page.section_buttons[3].click()
+        page.section_buttons[2].click()
         page.trend_seconds.setValue(120)
         page.trend_locked.setChecked(True)
         page.trend_apply.click()
@@ -492,13 +468,11 @@ class HmiTests(unittest.TestCase):
         page = w.settings_page
         for key in ("pcs", "bms", "cms", "io", "cool", "fire"):
             self.assertIs(w.w[f"led_{key}"].parentWidget(), w.w["footer"])
-        for expected in ("模拟", "停采"):
-            w._refresh()
-            self.assertEqual(page.comm_labels["bms"].text(), expected)
-            for key, light in page.comm_lights.items():
-                self.assertEqual(light.on, w.w[f"led_{key}"].on)
-                self.assertEqual(light.toolTip(), w.w[f"led_{key}"].toolTip())
-            page.bms_sim.click()
+        w._refresh()
+        self.assertEqual(page.comm_labels["bms"].text(), "未接入")
+        for key, light in page.comm_lights.items():
+            self.assertEqual(light.on, w.w[f"led_{key}"].on)
+            self.assertEqual(light.toolTip(), w.w[f"led_{key}"].toolTip())
 
     def test_display_editing_is_gated_and_saved_per_device(self):
         from app.ui.point_view import PointEditor
@@ -580,6 +554,10 @@ class HmiTests(unittest.TestCase):
         self.assertEqual(view.table.rowCount(), 2)
         self.assertEqual(view.table.item(0, 8).text(), "CSV")
         self.assertEqual(view.table.item(1, 1).text(), "C相")
+        self.assertEqual(view.table.item(0, 2).text(), "—")
+        w.pcs_config = PcsConfig(collecting=True)
+        w.pcs_data = PcsData(raw=[2300] + [0] * 66)
+        w._refresh()
         self.assertEqual(view.table.item(0, 2).text(), "230")
         w.close()
         restored = self.make_window()
@@ -964,6 +942,8 @@ class HmiTests(unittest.TestCase):
         w.resize(1366, 768)
         w.show()
         self.addCleanup(w._apply_theme, current_theme().key, False)
+        w.w["pcsRun"].show()
+        w.pcs_monitor.hide()
         for theme in ("dark_blue", "light"):
             w._apply_theme(theme, persist=False)
             for page, device in enumerate(("PCS", "BMS", "CMS"), 1):
@@ -973,6 +953,8 @@ class HmiTests(unittest.TestCase):
                 canvas = w.point_views[device].canvas
                 reference = canvas.table_reference
                 rows = [[TableCell(text=reference.item(r, c).text()) for c in range(3)] for r in range(3)]
+                reference.setFixedWidth(650)
+                self.app.processEvents()
                 canvas.resize(1000, 600)
                 tile = Tile("3x", 1, width=reference.width(), height=200, kind="table",
                             columns=[reference.horizontalHeaderItem(i).text() for i in range(3)], rows=rows)
@@ -1044,7 +1026,7 @@ class HmiTests(unittest.TestCase):
         view = w.point_views["CMS"]
         view.designer.enter_button.click()
         view.toggle.click()
-        w.cms_config = CmsConfig(collecting=True, simulate=True)
+        w.cms_config = CmsConfig(collecting=True, simulate=False)
         w.cms_data = CmsData(raw=[0] * 17 + [0, 4, 0])
         w._cms_dirty = True
         w._refresh()
@@ -1099,9 +1081,26 @@ class HmiTests(unittest.TestCase):
             QTest.mouseDClick(table.viewport(), Qt.MouseButton.LeftButton, pos=pos)
             editor.return_value.table.setCurrentCell.assert_called_once_with(10, 2)
             self.assertEqual(editor.call_args.args[0].address, 42618)
-            w.pcs_monitor.words.cellDoubleClicked.emit(5, 1)
-            self.assertEqual(editor.call_args.args[0].address, 20)
+            w.pcs_monitor.words.cellDoubleClicked.emit(4, 1)
+            self.assertEqual(editor.call_args.args[0].address, 22)
             self.assertEqual(editor.call_count, 2)
+
+    def test_pcs_3x_preview_and_module_addressing(self):
+        w = self.window
+        w.show()
+        w._goto(1)
+        w._refresh()
+        panel = w.pcs_monitor
+        self.assertTrue(panel.isVisible())
+        self.assertFalse(w.pcs_config.collecting)
+        self.assertEqual(panel.main.item(0, 2).text(), "—")
+        self.assertEqual(panel.modules.item(0, 1).text(), "—")
+        panel.display("TEST", PcsData(raw=list(range(1, 68))), "", "")
+        self.assertIn("0x000B", panel.grid_state.text())
+        self.assertIn("0x000C", panel.grid_state.text())
+        for i, start in enumerate((13, 24, 35, 46, 57)):
+            self.assertEqual(panel.modules.item(i, 4).text(), f"{(start+3)/10:.1f}")
+            self.assertEqual(panel.words.item(5, i+1).text(), f"0x{start+10:04X}")
 
     def test_pcs_fault_left_right_binding_and_restore(self):
         from app.ui.status_binding import StatusBindingDialog
@@ -1215,25 +1214,31 @@ class HmiTests(unittest.TestCase):
             dialog.apply()
             QTimer.singleShot(0, editor.save)
 
-        for device, index, key in (("PCS", 1, ("3x", 20)), ("CMS", 3, ("4x", 42618))):
+        for device, index, key in (("PCS", 1, ("3x", 22)), ("CMS", 3, ("4x", 42618))):
             w._goto(index)
             view = w.point_views[device]
-            QTimer.singleShot(10, configure)
-            view.designer.edit_bits(key)
+            # 在位编辑器打开时再安排输入，避免点表构造耗时超过固定延迟。
+            def run_editor(dialog):
+                QTimer.singleShot(0, configure)
+                return QDialog.exec(dialog)
+
+            with patch.object(BitEditor, "exec", run_editor):
+                view.designer.edit_bits(key)
             self.assertTrue(view.original.isVisible())
             if device == "PCS":
                 w.pcs_config = PcsConfig(port="TEST", collecting=True)
-                w.pcs_data = PcsData(raw=[0] * 19 + [1] + [0] * 46)
+                w.pcs_data = PcsData(raw=[0] * 21 + [1] + [0] * 45)
                 w._pcs_dirty = True
                 w._refresh()
-                self.assertIn("自定义反馈 · 已触发", w.pcs_monitor.words.item(5, 1).toolTip())
+                self.assertIn("自定义反馈 · 已触发", w.pcs_monitor.words.item(4, 1).toolTip())
             else:
-                w.cms_config = CmsConfig(collecting=True, simulate=True)
+                w.cms_config = CmsConfig(collecting=True, simulate=False)
                 w.cms_data = CmsData(raw=[0] * 17 + [1, 0, 0])
                 w._cms_dirty = True
                 w._refresh()
                 self.assertEqual(w.w["cms_warn"].item(0, 1).text(), "自定义反馈")
                 self.assertEqual(w.w["cms_warn"].item(0, 2).toolTip(), "已触发")
+                self.assertEqual(w.w["cms_warn"].item(0, 2).text(), "已触发")
 
     def test_original_device_layout(self):
         from app.ui.dashboard import BindingDialog
@@ -1263,7 +1268,7 @@ class HmiTests(unittest.TestCase):
         w._refresh()
         table = w.w["pcs_table"]
         self.assertEqual(table.item(0, 0).text(), "测试频率")
-        self.assertEqual(table.item(0, 1).text(), str(round(w.core.freq_hz * 10) * 100))
+        self.assertEqual(table.item(0, 1).text(), "—")
         self.assertEqual(table.item(0, 2).text(), "mHz")
         grip = next(g for g, target in designer.handles.items() if target == ("pcsRun", True))
         before = w.w["pcsRun"].height()
@@ -1274,7 +1279,7 @@ class HmiTests(unittest.TestCase):
         designer.save()
         designer.reset()
         w._refresh()
-        self.assertEqual(table.item(0, 0).text(), "输出A相电压")
+        self.assertEqual(table.item(0, 0).text(), "A相交流输入电压")
         with patch("app.ui.hmi.QMessageBox.question", return_value=QMessageBox.StandardButton.Discard):
             w.settings_page.point_page.edit_mode.click()
         w._refresh()
@@ -1296,14 +1301,11 @@ class HmiTests(unittest.TestCase):
         bms = w.point_views["BMS"]
         bms.toggle.click()
         w._refresh()
-        self.assertEqual(float(bms.table.item(3, 2).text()), w.core.soc_pct)
-        w.bms_simulate = False
-        w._refresh()
         self.assertEqual(bms.table.item(3, 2).text(), "—")
         w._goto(3)
         cms = w.point_views["CMS"]
         cms.toggle.click()
-        w.cms_config = CmsConfig(collecting=True, simulate=True)
+        w.cms_config = CmsConfig(collecting=True, simulate=False)
         w.cms_data = CmsData(raw=[0] * 4 + [0xFFFF] + [0] * 15)
         w._refresh()
         self.assertEqual(cms.table.item(4, 2).text(), "-1")
@@ -1330,40 +1332,22 @@ class HmiTests(unittest.TestCase):
         self.assertEqual(w.cms_config.port, port)
         self.assertFalse(p.collecting_check.isChecked())
 
-    def test_settings_simulation_drafts_use_existing_conflict_checks(self):
-        w = self.window
-        p = w.settings_page
-        w._goto(8)
-        p.cms_sim.click()
-        p.collecting_check.setChecked(True)
-        self.assertFalse(p.simulate_check.isChecked())
-        self.assertTrue(w.cms_config.simulate)
-        p.cms_source_save.click()
-        self.assertFalse(w.cms_config.simulate)
-        p.pcs_sim.click()
-        self.assertTrue(p.pcs_collecting_check.isChecked())
-        p.pcs_source_save.click()
-        self.assertIn("不能同时", p.status_label.text())
-        self.assertFalse(w.pcs_config.collecting)
-        p.pcs_port_combo.setCurrentText("COM7")
-        p.pcs_source_save.click()
-        self.assertTrue(w.pcs_config.collecting)
-        p.pcs_disconnect_btn.click()
-        self.assertTrue(p.pcs_sim.isChecked())
-        p.cms_sim.click()
-        w._goto(0)
-        w._goto(8)
-        self.assertFalse(p.cms_sim.isChecked())
+    def test_old_simulation_settings_never_open_a_port(self):
+        CmsConfig(port="COM9", simulate=True, collecting=True).save(self.db)
+        config = CmsConfig.load(self.db)
+        self.assertFalse(config.simulate)
+        self.assertFalse(config.collecting)
+        self.assertEqual(config.port, "COM9")
+        CmsConfig(port="COM9", collecting=True).save(self.db)
+        self.assertTrue(CmsConfig.load(self.db).collecting)
 
     def test_settings_roles_and_write_failure_restore_applied_values(self):
         w = self.window
         p = w.settings_page
         with patch.object(self.db, "set_settings", side_effect=sqlite3.OperationalError("写入失败")):
-            p.bms_sim.click()
-            p.freq_sim.click()
-            self.assertTrue(p.bms_sim.isChecked())
-            self.assertTrue(p.freq_sim.isChecked())
-            self.assertTrue(w.core.source_sim)
+            p.collecting_check.setChecked(True)
+            p.save_btn.click()
+            self.assertFalse(w.cms_config.collecting)
             self.assertIn("失败", p.status_label.text())
         with patch("app.ui.hmi.UserManageDialog") as dialog:
             p.manage_btn.click()
@@ -1371,15 +1355,11 @@ class HmiTests(unittest.TestCase):
             for role in ("operator", "viewer"):
                 w.current_user = self.db.get_user(role)
                 w._apply_permissions()
-                for button in (p.bms_save_btn, p.pcs_test_btn, p.test_btn, p.manage_btn, p.bms_sim,
-                               p.pcs_source_save, p.cms_source_save):
+                for button in (p.bms_save_btn, p.pcs_test_btn, p.test_btn, p.manage_btn, p.pcs_save_btn, p.save_btn):
                     self.assertFalse(button.isEnabled())
                 self.assertTrue(p.password_btn.isEnabled())
-                self.assertEqual(p.freq_sim.isEnabled(), role == "operator")
                 p.manage_btn.click()
                 w._on_bms_settings_applied(BmsConfig("COM8", 9600))
-                w._on_bms_sim(False)
-                self.assertTrue(w.bms_simulate)
                 self.assertEqual(self.db.get_setting("bms.port"), "")
             dialog.return_value.exec.assert_called_once()
 
@@ -1409,14 +1389,14 @@ class HmiTests(unittest.TestCase):
         w.show()
         w._goto(6)
         self.app.processEvents()
-        chart = w.plan_chart
+        chart = w.strategy_page.plan_chart
         table = w.w["st_plan"]
         for hour in (0, 8, 18, 23):
             point = QPoint(int((hour + 0.5) * chart.width() / 24), chart.height() // 2)
             QTest.mouseClick(chart, Qt.MouseButton.LeftButton, pos=point)
             self.assertEqual((table.currentRow(), table.currentColumn()), PLAN_HOUR_CELLS[hour])
             self.assertEqual(chart.selection, hour)
-        self.assertIn("23:00 – 00:00", w.hour_save.text())
+        self.assertIn("23:00 – 00:00", w.strategy_page.hour_save.text())
         QTest.mouseDClick(chart, Qt.MouseButton.LeftButton, pos=QPoint(1, 10))
         editor = QApplication.focusWidget()
         assert editor is not None
@@ -1463,7 +1443,7 @@ class HmiTests(unittest.TestCase):
             return QDialog.DialogCode.Rejected
 
         with patch.object(StrategyDialog, "exec", edit):
-            w._cmd_param_edit()
+            w.strategy_page.edit_parameters()
         self.assertEqual(before, (w.core.freq_hz, w.core.power_kw, w.core.tick, w.core.p_max_kw))
 
     def test_strategy_dialog_preview_and_cancel_are_isolated(self):
@@ -1490,7 +1470,7 @@ class HmiTests(unittest.TestCase):
             return QDialog.DialogCode.Rejected
 
         with patch.object(StrategyDialog, "exec", edit):
-            w._cmd_param_edit()
+            w.strategy_page.edit_parameters()
         self.assertEqual(before, (w.core.plan_kw, w.core.soc_pct, w.core.power_kw, w.core.tick))
         self.assertFalse(self.db.get_setting(STRATEGY_SETTING))
 
@@ -1510,12 +1490,12 @@ class HmiTests(unittest.TestCase):
         with patch.object(StrategyDialog, "exec", edit):
             w.ui.st_btn_edit.click()
         self.assertEqual(w.ui.st_pmax.value(), 85)
-        self.assertEqual(w.plan_chart.values[23], -32.5)
+        self.assertEqual(w.strategy_page.plan_chart.values[23], -32.5)
         self.assertFalse(self.db.get_setting(STRATEGY_SETTING))
-        with patch.object(w, "_confirm_strategy_save", return_value=True):
-            w._save_strategy(23)
+        with patch.object(w.strategy_page, "confirm_save", return_value=True):
+            w.strategy_page.save(23)
             self.assertEqual(self.make_window().core.confirm_cycles, 3)
-            w._save_strategy(None)
+            w.strategy_page.save(None)
         core = self.make_window().core
         self.assertEqual((core.confirm_cycles, core.ramp_kw_per_sec, core.plan_kw[23]), (7, 12.5, -32.5))
 
@@ -1553,8 +1533,8 @@ class HmiTests(unittest.TestCase):
         plan.item(0, 1).setText("14")
         plan.item(7, 5).setText("13")
         plan.setCurrentCell(7, 4)
-        with patch.object(w, "_confirm_strategy_save", return_value=True):
-            w.hour_save.click()
+        with patch.object(w.strategy_page, "confirm_save", return_value=True):
+            w.strategy_page.hour_save.click()
         self.assertIn("*", w.w["st_btn_save"].text())
         w.close()
         restored = self.make_window()
@@ -1605,7 +1585,6 @@ class HmiTests(unittest.TestCase):
         self.assertEqual(w.w["st_plan"].item(*PLAN_HOUR_CELLS[23]).text(), "-12.75")
         w.w["st_soc_max"].setValue(89.5)
         w.w["st_dead"].setValue(0.053)
-        w.w["pcs_set"].setValue(12)
         w.w["st_strategy_plan"].click()
         changes = []
 
@@ -1648,6 +1627,22 @@ class HmiTests(unittest.TestCase):
         self.assertEqual(len(w.core.plan_kw), 24)
         self.assertTrue(any("无效" in line for line in w.core.events))
 
+    def test_status_uses_pcs_station_when_looking_up_alarms(self):
+        w = self.window
+        config = PcsConfig(port="COM_TEST", collecting=True, slave_id=3)
+        w._on_pcs_settings_applied(config)
+        raw = [0] * 67
+        raw[22] = 1 << 5
+        result = PcsPollResult(PcsData(raw=raw), "", 1, 0, config.port, True, w.pcs_worker.revision)
+        w._on_pcs_polled(result)
+        w._refresh()
+        self.assertIn("PCS 告警 1 条", w.w["status"].toolTip())
+        w._on_pcs_settings_applied(PcsConfig(port=config.port, collecting=True, slave_id=4))
+        w._on_pcs_polled(result)
+        w._refresh()
+        self.assertNotIn("PCS 告警", w.w["status"].toolTip())
+        self.assertIsNone(w.pcs.data)
+
     # 覆盖等待、连续超时、恢复、部分故障解除与断开，确保串口和模拟面板互斥。
     def test_real_pcs_status_and_recovery_never_show_simulated_faults(self):
         w = self.window
@@ -1672,33 +1667,42 @@ class HmiTests(unittest.TestCase):
         assert popup is not None
         self.assertEqual(popup.unacked_count, 1)
         comm = popup._records[0]
-        raw = [2300] + [0] * 65
-        raw[20] = (1 << 5) | (1 << 6)
+        raw = [2300] + [0] * 66
+        raw[22] = (1 << 5) | (1 << 6)
         update(PcsData(raw=raw))
         # 通信恢复与操作员确认是两种独立状态。
         self.assertTrue(comm.cleared)
         self.assertFalse(comm.acked)
         voltage = w.pcs_monitor.main.item(0, 2)
-        fault_word = w.pcs_monitor.words.item(6, 1)
+        fault_word = w.pcs_monitor.words.item(5, 1)
         assert voltage is not None and fault_word is not None
         self.assertEqual(voltage.text(), "230.0")
         self.assertEqual(fault_word.text(), "0x0060")
         self.assertEqual(w.pcs_monitor.faults.rowCount(), 2)
-        raw[20] = 1 << 6
+        raw[22] = 1 << 6
         update(PcsData(raw=raw))
         self.assertTrue(next(r for r in popup._records if "BIT5" in r.message).cleared)
         self.assertFalse(next(r for r in popup._records if "BIT6" in r.message).cleared)
         w._on_pcs_disconnect_requested()
         update(PcsData(raw=raw))
         self.assertIsNone(w.pcs_data)
-        self.assertTrue(w.pcs_monitor.isHidden())
-        self.assertTrue(w.w["pcs_fault"].isVisibleTo(w.w["pagePCS"]))
-        self.assertEqual(w.w["pcs_fault"].item(8, 2).text(), "EMS通信故障")
+        self.assertFalse(w.pcs_monitor.isHidden())
+        self.assertTrue(w.w["pcsSet"].isHidden())
+        self.assertEqual(w.overview.rows["PCS"][1].text(), "—")
 
     # 旧采集版本的全零帧不可清除故障，新版本的有效帧应只恢复已消失的位。
+    def test_cms_isolator_status(self):
+        w = self.window
+        w.cms_config = CmsConfig(collecting=True, simulate=False)
+        for mask, label in ((0, "投入"), (1 << 9, "切除"), (None, "—")):
+            w.cms_data = None if mask is None else CmsData(raw=[5] + [0] * 17 + [mask, 0])
+            w._cms_dirty = True
+            w._refresh()
+            self.assertEqual(w.w["cms_alarm"].item(1, 5).text(), label)
+
     def test_cms_stale_result_and_independent_bit_recovery(self):
         w = self.window
-        config = CmsConfig(port="COM_TEST", simulate=False)
+        config = CmsConfig(port="COM_TEST", simulate=False, collecting=True)
         w._on_cms_settings_applied(config)
         revision = w.cms_worker.revision
         raw = [5, 52] + [0] * 15 + [1, 3, 0]
@@ -1708,6 +1712,12 @@ class HmiTests(unittest.TestCase):
             w._on_cms_polled(CmsPollResult(CmsData(raw=words), "", 1, 0, config.port, False, rev))
 
         submit(raw, revision)
+        w._refresh()
+        for key in ("cms_warn", "cms_alarm"):
+            table = w.w[key]
+            self.assertTrue(table.isColumnHidden(0) and table.isColumnHidden(3))
+            self.assertEqual(table.item(0, 2).text(), "过压")
+            self.assertEqual(table.item(0, 5).text(), "正常")
         assert w.alarm_popup is not None
         self.assertEqual(w.alarm_popup.unacked_count, 4)
         w._on_cms_collect()
@@ -1729,16 +1739,16 @@ class HmiTests(unittest.TestCase):
             w._on_pcs_polled(PcsPollResult(data, "", 1, 0, "TEST", True, w.pcs_worker.revision))
             w._refresh()
 
-        submit(PcsData(raw=[2300] + [0] * 18 + [1] + [0] * 46))
+        submit(PcsData(raw=[2300] + [0] * 20 + [1] + [0] * 45))
         popup = w.alarm_popup
         assert popup is not None
         alarm = popup._records[0]
-        for data in (PcsData(raw=[0] * 66, comm_ok=False), PcsData(raw=[0] * 65)):
+        for data in (PcsData(raw=[0] * 67, comm_ok=False), PcsData(raw=[0] * 65)):
             submit(data)
             self.assertFalse(alarm.cleared)
             self.assertIn("通信中断", w.pcs_monitor.connection.text())
-        words = [0] * 66
-        words[20] = 1 << 12
+        words = [0] * 67
+        words[22] = 1 << 12
         submit(PcsData(raw=words))
         self.assertTrue(alarm.cleared)
         fault = w.pcs_monitor.faults.item(0, 0)
@@ -1756,9 +1766,9 @@ class HmiTests(unittest.TestCase):
         w = self.window
         w._on_pcs_test_requested(PcsConfig(port="COM12", collecting=False))
         self.assertIsNotNone(w._probe_config)
-        w._on_cms_settings_applied(CmsConfig(port="com12", simulate=False))
+        w._on_cms_settings_applied(CmsConfig(port="com12", simulate=False, collecting=True))
         self.assertFalse(w.cms_config.collecting)
-        w._on_cms_settings_applied(CmsConfig(port="COM15", simulate=False))
+        w._on_cms_settings_applied(CmsConfig(port="COM15", simulate=False, collecting=True))
         self.assertTrue(w.cms_config.collecting)
         self.assertEqual(w.cms_config.port, "COM15")
 
@@ -1767,13 +1777,13 @@ class HmiTests(unittest.TestCase):
         w = self.window
         w._on_pcs_settings_applied(PcsConfig(collecting=True))
         initial = w.cms_config
-        w._on_cms_settings_applied(CmsConfig(port="com3", simulate=False))
+        w._on_cms_settings_applied(CmsConfig(port="com3", simulate=False, collecting=True))
         self.assertEqual(w.cms_config, initial)
         self.assertEqual(CmsConfig.load(self.db), initial)
         self.assertIn("不能同时", w.settings_page.status_label.text())
         w._on_cms_test_requested(CmsConfig(simulate=False, collecting=False))
         self.assertIsNone(w._probe_config)
-        w._on_cms_settings_applied(CmsConfig(simulate=True))
+        w._on_cms_settings_applied(CmsConfig(port="COM4", collecting=True))
         self.assertTrue(w.cms_config.collecting)
 
     # 新记录插到首行后仍应确认原选中的告警，无操作权限时禁止清理。
@@ -1801,13 +1811,13 @@ class HmiTests(unittest.TestCase):
         popup.records_changed.connect(lambda: refreshes.append(popup.table.rowCount()))
         # 重复两次相同报文，确认只在状态发生变化时才发出刷新通知。
         for value in (0xFFFF, 0xFFFF, 0, 0):
-            w._update_device_alarms("PCS", "TEST", PcsData(raw=[value] * 66), "")
-        self.assertEqual(refreshes, [140, 140])
-        self.assertEqual(popup.unacked_count, 140)
+            w._update_device_alarms("PCS", "TEST", PcsData(raw=[value] * 67), "")
+        self.assertEqual(refreshes, [120, 120])
+        self.assertEqual(popup.unacked_count, 120)
         self.assertTrue(all(r.cleared for r in popup._records))
         self.assertEqual(w.alarm_notifications.active_count, w.alarm_notifications.max_visible)
-        self.assertEqual(self.db.query_system_logs(source="PCS", level=LEVEL_ALARM)[1], 140)
-        self.assertEqual(self.db.query_system_logs(source="PCS", keyword="告警恢复")[1], 140)
+        self.assertEqual(self.db.query_system_logs(source="PCS", level=LEVEL_ALARM)[1], 120)
+        self.assertEqual(self.db.query_system_logs(source="PCS", keyword="告警恢复")[1], 120)
 
     # 同时检查控件禁用状态和直接调用处理函数的结果，避免绕过角色限制。
     def test_viewer_cannot_change_devices_or_truncate_csv(self):
@@ -1816,40 +1826,61 @@ class HmiTests(unittest.TestCase):
         w._apply_permissions()
         for control in ("st_csv", "cms_btn", "pcs_set", "st_btn_save", "st_strategy_save", "st_sweep", "st_sim_slider"):
             self.assertFalse(w.w[control].isEnabled())
-        w._on_csv(True)
         self.assertFalse((self.path / "ems_data.csv").exists())
         w.w["st_plan"].item(0, 1).setText("10.5")
         self.assertEqual(w.core.plan_kw[0], -50.0)
         w.current_user = self.db.get_user("operator")
         w._apply_permissions()
         self.assertTrue(w.w["cms_btn"].isEnabled())
-        self.assertFalse(w.settings_page.cms_sim.isEnabled())
+        self.assertFalse(w.settings_page.collecting_check.isEnabled())
         self.assertFalse(w.settings_page.pcs_test_btn.isEnabled())
         w._on_pcs_settings_applied(PcsConfig(port="COM_TEST", collecting=True))
         self.assertEqual(w.pcs_config, PcsConfig())
         w._on_cms_settings_applied(CmsConfig(simulate=False))
-        self.assertTrue(w.cms_config.simulate)
-        self.assertTrue(w.settings_page.cms_sim.isChecked())
+        self.assertFalse(w.cms_config.collecting)
 
-    # 重复启停只写一次表头并保留旧数据，打开失败后要复位按钮、释放文件并提示。
-    def test_csv_recording_resumes_and_handles_file_errors(self):
+    def test_overview_only_samples_valid_serial_frames(self):
         w = self.window
-        path = self.path / "ems_data.csv"
-        for _ in range(2):
-            w.w["st_csv"].click()
-            w._on_tick()
-            w._refresh()
-            w.w["st_csv"].click()
-        with path.open(encoding="utf-8-sig", newline="") as stream:
-            rows = list(csv.reader(stream))
-        self.assertEqual(len(rows), 3)
-        self.assertEqual(rows[1][0], "0.100")
-        self.assertEqual(rows[2][0], "0.200")
-        with patch("pathlib.Path.open", side_effect=PermissionError("拒绝写入")):
-            w.w["st_csv"].click()
-        self.assertFalse(w.w["st_csv"].isChecked())
-        self.assertIsNone(w.csv_file)
-        self.assertIn("拒绝写入", w.core.events[-1])
+        chart = w.w["trend_chart"]
+        w.resize(1366, 768)
+        w.show()
+        self.app.processEvents()
+        diagram = w.w["wiring_diagram"]
+        self.assertTrue(diagram.isVisible())
+        self.assertTrue(chart.isVisible())
+        self.assertEqual(diagram.grid_value(1, "V"), "—")
+        w._on_tick()
+        self.assertFalse(chart.data)
+        w._on_pcs_settings_applied(PcsConfig(port="COM_TEST", collecting=True))
+        revision = w.pcs_worker.revision
+        raw = [0] * 67
+        raw[6], raw[9] = 123, 501
+        w._on_pcs_polled(PcsPollResult(PcsData(raw=raw), "", 1, 0, "COM_TEST", True, revision))
+        w._on_tick()
+        w._on_tick()
+        self.assertEqual(len(chart.data), 1)
+        self.assertEqual(diagram.grid_value(10, "Hz"), "50.1 Hz")
+        self.assertEqual(w.overview.rows["PCS"][1].text(), "50.1 Hz")
+        self.assertEqual(w.overview.rows["PCS"][2].text(), "12.3 kW")
+        w._on_pcs_polled(PcsPollResult(None, "超时", 1, 1, "COM_TEST", True, revision))
+        w._refresh()
+        self.assertEqual(w.overview.rows["PCS"][1].text(), "—")
+        self.assertTrue(chart.isVisible())
+        self.assertFalse(chart.data)
+        self.assertEqual(chart.frequency.text(), "频率  — Hz")
+        self.assertEqual(diagram.grid_value(10, "Hz"), "—")
+
+    def test_switch_user_flushes_drafts_and_revokes_control(self):
+        w = self.window
+        w.w["st_soc_max"].setValue(91)
+        login = Mock(user=self.db.get_user("viewer"))
+        login.exec.return_value = QDialog.DialogCode.Accepted
+        with patch("app.ui.hmi.LoginDialog", return_value=login):
+            w._on_switch_user()
+        self.assertFalse(w.w["ov_btn_start"].isEnabled())
+        self.assertFalse(w.w["st_btn_save"].isEnabled())
+        rows, _ = self.db.query_operation_logs(keyword="修改控制参数")
+        self.assertEqual([row.username for row in rows], ["admin"])
 
     # 事件队列满后长度保持不变，界面仍须展示最新 80 条中的新增消息。
     def test_live_log_continues_refreshing_after_capacity(self):
@@ -1867,8 +1898,7 @@ class HmiTests(unittest.TestCase):
     def test_cancelled_logout_prompt_never_restores_previous_operator(self):
         w = self.window
         w.current_user = self.db.get_user("operator")
-        w._apply_permissions()
-        w.w["pcs_set"].setValue(15)
+        w.w["st_soc_max"].setValue(92)
         cancelled = Mock(user=None)
         cancelled.exec.return_value = QDialog.DialogCode.Rejected
         accepted = Mock(user=self.db.get_user("viewer"))
@@ -1879,7 +1909,7 @@ class HmiTests(unittest.TestCase):
         assert w.current_user is not None
         self.assertEqual(w.current_user.username, "viewer")
         self.assertFalse(w.w["pcs_set"].isEnabled())
-        rows, _ = self.db.query_operation_logs(keyword="手动功率设定")
+        rows, _ = self.db.query_operation_logs(keyword="修改控制参数")
         self.assertEqual(rows[0].username, "operator")
 
     # 切换用户后立即关窗也要完成导出，审计记录应归属于发起人。
@@ -1924,27 +1954,11 @@ class HmiTests(unittest.TestCase):
             warning.assert_called_once()
             self.assertIn("模拟磁盘已满", warning.call_args.args[2])
 
-    # 交替创建、切换主题并销毁窗口，检查配置页选中状态及 Qt 对象生命周期。
-    def test_glass_filter_late_events_and_paint_cache(self):
-        from app.ui.theme import THEME_GLASS_DARK, install_glass_backdrop
+    def test_only_two_themes_and_legacy_fallback(self):
+        from app.ui.theme import get_theme, list_themes
 
-        dialog = QDialog(self.window)
-        backdrop = install_glass_backdrop(dialog)
-        with patch("app.ui.theme.current_theme", return_value=THEME_GLASS_DARK):
-            dialog.resize(320, 200)
-            dialog.grab()
-            cached = backdrop._cache_pm
-            self.assertIsNotNone(cached)
-            dialog.grab()
-            self.assertIs(backdrop._cache_pm, cached)
-            dialog.resize(360, 240)
-            dialog.grab()
-            self.assertEqual(backdrop._cache_pm.size(), dialog.size())
-            # 模拟 Python 已清空实例属性，Qt 尚未移除事件过滤器。
-            backdrop.__dict__.clear()
-            for kind in (QEvent.Type.Hide, QEvent.Type.Paint, QEvent.Type.Destroy):
-                self.assertFalse(backdrop.eventFilter(dialog, QEvent(kind)))
-        dialog.deleteLater()
+        self.assertEqual([t.key for t in list_themes()], ["dark_blue", "light"])
+        self.assertEqual(get_theme("glass_dark").key, "dark_blue")
 
     def test_repeated_theme_switches_and_window_destruction(self):
         for theme in ("light", "dark_blue", "light", "dark_blue"):

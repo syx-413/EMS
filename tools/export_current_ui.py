@@ -49,7 +49,7 @@ from app.ui.auth_ui import (
 from app.communications.cms_config import CmsConfig
 from app.storage.db import EmsDatabase, LEVEL_ALARM, LEVEL_WARN
 from app.ui.hmi_widgets import DualTrendChart, Led, WiringDiagram
-from app.ui.theme import build_qss, current_theme, load_custom_theme, set_current_theme
+from app.ui.theme import build_qss, current_theme, set_current_theme
 
 
 def set_property(element: ET.Element, name: str, kind: str, value) -> ET.Element:
@@ -179,6 +179,10 @@ class FormExporter:
                 if not widget.grab().save(str(image_path)):
                     raise RuntimeError(f"Cannot save {image_path}")
                 element.set("class", "QLabel")
+                # 静态预览不再包含图表内部的绘图区和场景属性。
+                for child in list(element):
+                    if child.tag in {"layout", "widget"}:
+                        element.remove(child)
                 for prop in list(element.findall("property")):
                     if prop.get("name") in {"ledText", "ledColor", "text"}:
                         element.remove(prop)
@@ -248,6 +252,12 @@ class FormExporter:
         for node in list(document.findall("connections")):
             document.remove(node)
         ET.SubElement(document, "connections")
+        # 离线策略按钮的互斥关系由运行时代码绑定，静态表单无需导出按钮组。
+        for group in document.findall("buttongroups"):
+            document.remove(group)
+        for widget in document.iter("widget"):
+            for attribute in widget.findall("attribute[@name='buttonGroup']"):
+                widget.remove(attribute)
         if document.find("resources") is None:
             ET.SubElement(document, "resources")
 
@@ -436,7 +446,7 @@ class FormExporter:
             ".\\.venv\\Scripts\\python.exe tools\\export_current_ui.py",
             "# 指定主题（可选）：",
             ".\\.venv\\Scripts\\python.exe tools\\export_current_ui.py --theme light", "```", "",
-            "默认读取已保存的主题；未保存时使用深蓝工业。导出使用临时数据库和模拟数据。", "",
+            "默认读取已保存的主题；未保存时使用深蓝工业。导出使用临时数据库和停采状态。", "",
             "| 文件 | 界面 | 预览 |", "| --- | --- | --- |",
         ]
         for form in self.forms:
@@ -467,7 +477,6 @@ def main() -> None:
     parser.add_argument("--theme", help="Theme key; defaults to the saved theme")
     parser.add_argument("--output", type=Path, default=BASE_DIR / "ui" / "exported")
     args = parser.parse_args()
-    load_custom_theme(BASE_DIR / "data" / "custom_theme.json")
     set_current_theme(args.theme or saved_theme())
     application = QApplication([])
     font_path = Path("C:/Windows/Fonts/msyh.ttc")
@@ -484,7 +493,7 @@ def main() -> None:
         window = None
         dialogs = []
         try:
-            CmsConfig(simulate=True, collecting=False).save(database)
+            CmsConfig(collecting=False).save(database)
             admin = database.get_user("admin")
             operator = database.get_user("operator")
             assert admin is not None and operator is not None
@@ -493,13 +502,6 @@ def main() -> None:
             window.timer.stop()
             window.cms_worker.stop_polling()
             window.pcs_worker.stop_polling()
-            # 只读监控与模拟操作互斥。拆成两个设计快照，避免导出后并排显示。
-            monitor = window.pcs_monitor
-            window.w["pagePCS_vl"].removeWidget(monitor)
-            monitor.setParent(None)
-            dialogs.append(monitor)
-            monitor.display("离线示例", None, "", "成功 0 / 失败 0")
-            exporter.export(monitor, "pcs_monitor.ui", "PCS 串口只读监测", (1360, 660))
             window.resize(1920, 1080)
             window.show()
             application.processEvents()
@@ -510,6 +512,8 @@ def main() -> None:
                           "page_cooling_fire.ui", "page_communication_io.ui",
                           "page_strategy.ui", "page_logs.ui", "page_settings.ui"]
             for index, (filename, title) in enumerate(zip(page_files, hmi.PAGE_NAMES)):
+                if window.nav_buttons[index].isHidden():
+                    continue
                 window.w["stack"].setCurrentIndex(index)
                 application.processEvents()
                 exporter.export(window.w["stack"].widget(index), filename, title)
@@ -519,7 +523,7 @@ def main() -> None:
             exporter.export(window.log_page.tabs.widget(1), "logs_system_tab.ui", "系统与告警日志标签页")
             window.log_page.tabs.setCurrentIndex(0)
             window.w["stack"].setCurrentIndex(0)
-            exporter.export(window, "ems_hmi_full.ui", "完整主界面（九页）")
+            exporter.export(window, "ems_hmi_full.ui", "完整主界面")
 
             exporter.export(window.alarm_popup, "alarm_center_dialog.ui", "告警与警告处理中心", (900, 440))
 

@@ -22,9 +22,9 @@ from ..core.point_table import parse_station, FORMATS, HEADERS, LIMIT, Point, de
 DISPLAY_COLUMNS = ("地址", "定义", "数值", "单位", "数据类型", "字长", "HMI描述", "倍率", "来源", "从站地址")
 
 NOTES = {
-    "PCS": "3x 表地址 1–66（从 1 开始）。仿真提供 1–8、10。4x 暂未采集。",
+    "PCS": "3x 表地址 1–67。4x 1–17 仅列出定义，不读写。",
     "CMS": "4x 地址 42601–42620（0xA669–0xA67C），取自当前 CMS 采集快照。",
-    "BMS": "仅本地仿真，3x 地址 1、3、…、23 为 12 个 float32 值。尚未接入真实 BMS。",
+    "BMS": "BMS 点表仅供预设，尚未接入采集。",
 }
 
 

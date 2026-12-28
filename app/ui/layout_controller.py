@@ -26,7 +26,7 @@ class LayoutController:
 
     def toggle(self, enabled):
         if enabled:
-            if self.window._is_admin():
+            if self.window.session.is_admin():
                 self.session.begin()
             self._sync_mode()
         elif not self.request_exit():
@@ -34,7 +34,7 @@ class LayoutController:
                 self.page.edit_mode.setChecked(True)
 
     def save(self, devices):
-        if not self.window._is_admin() or not self.session.editing:
+        if not self.window.session.is_admin() or not self.session.editing:
             return False
         try:
             self.session.commit(devices, self.repository.save)
@@ -44,12 +44,13 @@ class LayoutController:
         for device in devices:
             designer = self.window.point_views[device].designer
             designer.update_actions()
-            self.window._log_op("点表管理", "保存页面布局", device, f"{len(designer.canvas.tiles)} 个控件")
+            self.window.session.log("点表管理", "保存页面布局", device, f"{len(designer.canvas.tiles)} 个控件")
         return True
 
     def request_exit(self):
         if not self.session.editing:
             return True
+        # 退出编辑时要检查所有设备。用户即便停在 CMS 页，也可能还有一张没保存的 PCS 画面。
         dirty = self.session.pending
         if dirty:
             button = QMessageBox.StandardButton

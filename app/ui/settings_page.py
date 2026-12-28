@@ -166,12 +166,10 @@ class SettingsPage(QWidget):
         self.section_buttons: list[QPushButton] = []
         self.serial_page = self._serial_page()
         self.account_dialog = self._account_dialog()
-        self.source_page = self._source_page()
         self.preferences_page = self._preferences_page()
         self.point_page = PointSettings(point_views)
         for title, entries in (
-            ("设备管理", (("串口配置", self.serial_page), ("点表配置", self.point_page),
-                          ("模拟数据", self.source_page))),
+            ("设备管理", (("串口配置", self.serial_page), ("点表配置", self.point_page))),
             ("系统管理", (("系统偏好", self.preferences_page),)),
         ):
             heading = QLabel(title)
@@ -242,10 +240,8 @@ class SettingsPage(QWidget):
         self.baud_combo, self.timeout_spin, self.interval_spin, self.slave_spin = _serial_fields(
             cms, self.port_combo, "03H",
         )
-        self.simulate_check = QCheckBox("使用模拟数据源（无需真实 CMS）")
         self.collecting_check = QCheckBox("启用 CMS 通信采集")
         options = QHBoxLayout()
-        options.addWidget(self.simulate_check)
         options.addWidget(self.collecting_check)
         cms.addLayout(options)
         self.defaults_btn, self.test_btn, self.disconnect_btn, self.save_btn = _serial_actions(cms, "CMS")
@@ -274,7 +270,7 @@ class SettingsPage(QWidget):
         self.pcs_collecting_check = QCheckBox("启用 PCS 通信采集")
         pcs_options = QHBoxLayout()
         pcs_options.addWidget(self.pcs_collecting_check)
-        pcs_options.addWidget(_hint("开启后仅显示串口读数，停采后切回本地仿真。"))
+        pcs_options.addWidget(_hint("停采后清空读数。"))
         pcs.addLayout(pcs_options)
         (self.pcs_defaults_btn, self.pcs_test_btn, self.pcs_disconnect_btn,
          self.pcs_save_btn) = _serial_actions(pcs, "PCS")
@@ -332,7 +328,6 @@ class SettingsPage(QWidget):
             self.comm_lights[key] = light
             self.comm_labels[key] = state
         row.addWidget(ports, 1)
-        self.simulate_check.toggled.connect(self._update_port_state)
         self.config_tabs.currentChanged.connect(self._update_port_state)
         return page
 
@@ -400,62 +395,15 @@ class SettingsPage(QWidget):
                 item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
                 self.users_table.setItem(row, col, item)
 
-    def _source_page(self) -> QWidget:
-        page = QWidget()
-        layout = QVBoxLayout(page)
-        layout.setContentsMargins(0, 0, 0, 0)
-        box = QGroupBox("模拟数据")
-        form = _form(box)
-        form.addRow(_hint("CMS 和 PCS 与串口配置共用表单。点击对应保存按钮时，同时应用该设备的端口和采集参数。"))
-        self.cms_sim = QCheckBox("使用 CMS 模拟数据")
-        self.pcs_sim = QCheckBox("使用 PCS 模拟数据")
-        self.bms_sim = QCheckBox("显示 BMS 模拟数据")
-        self.freq_sim = QCheckBox("启用模拟频率源")
-        self.cms_source_save = QPushButton("保存 CMS 配置")
-        self.pcs_source_save = QPushButton("保存 PCS 配置")
-        self.cms_source_save.clicked.connect(self._on_save)
-        self.pcs_source_save.clicked.connect(self._on_pcs_save)
-        self.cms_sim.toggled.connect(self.simulate_check.setChecked)
-        self.simulate_check.toggled.connect(self.cms_sim.setChecked)
-        self.pcs_sim.toggled.connect(lambda on: self.pcs_collecting_check.setChecked(not on))
-        self.pcs_collecting_check.toggled.connect(lambda on: self.pcs_sim.setChecked(not on))
-        self.pcs_sim.setChecked(not self.pcs_collecting_check.isChecked())
-        self.cms_summary = _hint("")
-        self.pcs_summary = _hint("")
-        for check, summary, save in ((self.cms_sim, self.cms_summary, self.cms_source_save),
-                                     (self.pcs_sim, self.pcs_summary, self.pcs_source_save)):
-            row = QHBoxLayout()
-            row.addWidget(summary, 1)
-            row.addWidget(save)
-            form.addRow(check, row)
-        for signal in (self.port_combo.currentTextChanged, self.pcs_port_combo.currentTextChanged,
-                       self.collecting_check.toggled, self.simulate_check.toggled, self.pcs_collecting_check.toggled):
-            signal.connect(self._source_summary)
-        layout.addWidget(box)
-        local = QGroupBox("本地仿真 · 切换后立即生效")
-        options = _form(local)
-        options.addRow(self.bms_sim, _hint("关闭后 BMS 页暂停显示模拟读数。当前没有真实 BMS 数据源。"))
-        options.addRow(self.freq_sim, _hint("关闭后使用 50 Hz 占位值，策略页暂停扫频和频率调节。总览仍为本地仿真。"))
-        layout.addWidget(local)
-        layout.addStretch()
-        return page
-
     def update_device_summary(self) -> None:
         """始终读取已应用的参数，避免误把表单草稿或配置状态当作连接结果。"""
         cms = self._get_config()
         bms = self._get_bms_config()
         pcs = self._get_pcs_config()
-        source = "模拟数据" if cms.simulate else f"{cms.port} · 站 {cms.slave_id} · {cms.baudrate} bps"
+        source = f"{cms.port} · 站 {cms.slave_id} · {cms.baudrate} bps"
         self.cms_saved.setText(source + (" · 已启用采集" if cms.collecting else " · 已停采"))
         self.bms_saved.setText(f"{bms.port} · 站 {bms.slave_id} · {bms.baudrate} bps · 仅预设" if bms.port else "未配置 · 仅预设")
-        self.pcs_saved.setText(f"{pcs.port} · 站 {pcs.slave_id} · {pcs.baudrate} bps · 已启用采集" if pcs.collecting else "本地仿真 · 串口停采")
-
-    def _source_summary(self) -> None:
-        cms = "模拟数据" if self.simulate_check.isChecked() else f"串口 {self.port_combo.currentText()}"
-        action = "启动采集" if self.collecting_check.isChecked() else "停止采集"
-        self.cms_summary.setText(f"保存后使用{cms}，{action}。")
-        self.pcs_summary.setText("保存后停止串口采集，切换到本地仿真。" if self.pcs_sim.isChecked()
-                                 else f"保存后启动串口 {self.pcs_port_combo.currentText()} 只读采集。")
+        self.pcs_saved.setText(f"{pcs.port} · 站 {pcs.slave_id} · {pcs.baudrate} bps · 已启用采集" if pcs.collecting else "串口停采")
 
     def _preferences_page(self) -> QWidget:
         page = QWidget()
@@ -518,7 +466,7 @@ class SettingsPage(QWidget):
         return box
 
     def _update_port_state(self) -> None:
-        self.port_combo.setEnabled(self._can_control and not self.simulate_check.isChecked())
+        self.port_combo.setEnabled(self._can_control)
         combo = self._ports[self.config_tabs.currentWidget()]
         self.ports_table.setSelectionMode(
             QAbstractItemView.SelectionMode.SingleSelection if combo.isEnabled()
@@ -527,8 +475,6 @@ class SettingsPage(QWidget):
         count = self.ports_table.rowCount()
         if not self._can_control:
             hint = "当前仅可查看，串口参数由管理员修改。"
-        elif not combo.isEnabled():
-            hint = "取消勾选「使用模拟数据源」后可选择或输入 CMS 串口。"
         elif count:
             hint = f"检测到 {count} 个串口，选择一行填入当前设备。"
         else:
@@ -580,7 +526,6 @@ class SettingsPage(QWidget):
         self.slave_spin.setValue(config.slave_id)
         self.timeout_spin.setValue(config.timeout_s)
         self.interval_spin.setValue(config.interval_ms)
-        self.simulate_check.setChecked(config.simulate)
         self.collecting_check.setChecked(config.collecting)
 
     def _pin_pcs_config(self, config: PcsConfig) -> None:
@@ -607,7 +552,7 @@ class SettingsPage(QWidget):
             baudrate=_baud_value(self.baud_combo),
             timeout_s=float(self.timeout_spin.value()),
             interval_ms=int(self.interval_spin.value()),
-            simulate=self.simulate_check.isChecked(),
+            simulate=False,
             collecting=self.collecting_check.isChecked(),
         )
 
@@ -655,7 +600,7 @@ class SettingsPage(QWidget):
         self.apply_requested.emit(config)
 
     def _on_test(self) -> None:
-        """提交 CMS 单次测试请求，保留表单中的模拟源选择。"""
+        """提交 CMS 单次测试请求。"""
         config = self._build_config()
         error = config.validation_error()
         if error:
@@ -687,7 +632,6 @@ class SettingsPage(QWidget):
         self._pin_pcs_config(self._get_pcs_config())
         self._pin_bms_config(self._get_bms_config())
         self._refresh_ports()
-        self._source_summary()
         self.update_device_summary()
         if not self._testing:
             self.show_status("串口配置分设备保存。连接测试只读取数据，离开配置页会放弃未保存的修改。"
@@ -704,17 +648,10 @@ class SettingsPage(QWidget):
         self.point_page.set_admin(self._can_control)
         self.password_btn.setEnabled(active)
         self.switch_btn.setEnabled(active)
-        self.freq_sim.setEnabled(bool(active and user and user.can_control))
-        for widget in (self.cms_box, self.bms_box, self.pcs_box, self.refresh_ports_btn,
-                       self.cms_sim, self.pcs_sim, self.bms_sim, self.cms_source_save, self.pcs_source_save):
+        for widget in (self.cms_box, self.bms_box, self.pcs_box, self.refresh_ports_btn):
             widget.setEnabled(self._can_control)
         self.set_testing(self._testing)
         self.refresh()
-
-    def set_local_sources(self, bms: bool, frequency: bool) -> None:
-        with QSignalBlocker(self.bms_sim), QSignalBlocker(self.freq_sim):
-            self.bms_sim.setChecked(bms)
-            self.freq_sim.setChecked(frequency)
 
     def set_testing(self, testing: bool) -> None:
         """连接测试共享结果区，测试完成前两个测试按钮均不可重复点击。"""

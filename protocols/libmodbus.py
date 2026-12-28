@@ -6,9 +6,7 @@
 EMS 的 CMS 和 PCS 客户端仅使用其中的 03H 和 04H 读请求。
 
 以下两段示例均按 CMS 的默认通信参数读取数据。请先确认串口名和波特率。
-
     from protocols.libmodbus import ModbusRtu
-
     ctx = ModbusRtu("COM3", 115200, "N", 8, 1)
     ctx.set_slave(1)
     ctx.set_response_timeout(0.5)
@@ -45,24 +43,24 @@ from typing import Any, Iterable, Literal, Optional, Sequence
 # ---------------- libmodbus 兼容错误码 ----------------
 MODBUS_ENOBASE = 112345678
 
-EMBXILFUN = MODBUS_ENOBASE + 0x01         # 非法功能码
-EMBXILADD = MODBUS_ENOBASE + 0x02         # 非法数据地址
-EMBXILVAL = MODBUS_ENOBASE + 0x03         # 非法数据值
-EMBXSFAIL = MODBUS_ENOBASE + 0x04         # 从站设备故障
-EMBXACK = MODBUS_ENOBASE + 0x05           # 确认
-EMBXSBUSY = MODBUS_ENOBASE + 0x06         # 从站设备忙
-EMBXNEGP = MODBUS_ENOBASE + 0x07          # 否定确认
-EMBXGATEWAYPATH = MODBUS_ENOBASE + 0x0A   # 网关路径不可用
-EMBXGATEWAYTARGET = MODBUS_ENOBASE + 0x0B # 网关目标设备无响应
+EMBXILFUN         = MODBUS_ENOBASE + 0x01         # 非法功能码
+EMBXILADD         = MODBUS_ENOBASE + 0x02         # 非法数据地址
+EMBXILVAL         = MODBUS_ENOBASE + 0x03         # 非法数据值
+EMBXSFAIL         = MODBUS_ENOBASE + 0x04         # 从站设备故障
+EMBXACK           = MODBUS_ENOBASE + 0x05         # 确认
+EMBXSBUSY         = MODBUS_ENOBASE + 0x06         # 从站设备忙
+EMBXNEGP          = MODBUS_ENOBASE + 0x07         # 否定确认
+EMBXGATEWAYPATH   = MODBUS_ENOBASE + 0x0A         # 网关路径不可用
+EMBXGATEWAYTARGET = MODBUS_ENOBASE + 0x0B         # 网关目标设备无响应
 
-EMBBADCRC = MODBUS_ENOBASE + 0x10         # CRC 校验失败
-EMBBADDATA = MODBUS_ENOBASE + 0x11        # 数据内容不合法
-EMBBADEXC = MODBUS_ENOBASE + 0x12         # 意外的异常响应
-EMBUNKEXC = MODBUS_ENOBASE + 0x13         # 未知异常码
-EMBMDATA = MODBUS_ENOBASE + 0x14          # 数据长度不符
-EMBBADSLAVE = MODBUS_ENOBASE + 0x15       # 响应从站地址不符
-EMBTIMEOUT = MODBUS_ENOBASE + 0x16        # 响应超时
-EMBUNKNOWN = MODBUS_ENOBASE + 0x17        # 其他错误
+EMBBADCRC         = MODBUS_ENOBASE + 0x10         # CRC 校验失败
+EMBBADDATA        = MODBUS_ENOBASE + 0x11         # 数据内容不合法
+EMBBADEXC         = MODBUS_ENOBASE + 0x12         # 意外的异常响应
+EMBUNKEXC         = MODBUS_ENOBASE + 0x13         # 未知异常码
+EMBMDATA          = MODBUS_ENOBASE + 0x14         # 数据长度不符
+EMBBADSLAVE       = MODBUS_ENOBASE + 0x15         # 响应从站地址不符
+EMBTIMEOUT        = MODBUS_ENOBASE + 0x16         # 响应超时
+EMBUNKNOWN        = MODBUS_ENOBASE + 0x17         # 其他错误
 
 _ERROR_TEXT = {
     EMBXILFUN: "非法功能码",
@@ -104,7 +102,7 @@ def modbus_strerror(errno: int) -> str:
 
 
 class ModbusError(Exception):
-    """Modbus 通信错误；errno 与 libmodbus 的错误码风格一致。"""
+    """Modbus 通信错误;"""
 
     def __init__(
         self,
@@ -112,7 +110,7 @@ class ModbusError(Exception):
         errno: int = EMBUNKNOWN,
         exception_code: Optional[int] = None,
     ) -> None:
-        """errno 是本库错误编号，exception_code 仅在收到从站异常响应时携带原始异常码。"""
+        """errno 是本库错误编号,exception_code 仅在收到从站异常响应时携带原始异常码。"""
         super().__init__(message)
         self.errno = errno
         self.exception_code = exception_code
@@ -123,25 +121,25 @@ class ModbusError(Exception):
 
 
 # ---------------- 协议常量 ----------------
-FUNC_READ_COILS = 0x01
-FUNC_READ_DISCRETE_INPUTS = 0x02
-FUNC_READ_HOLDING_REGISTERS = 0x03
-FUNC_READ_INPUT_REGISTERS = 0x04
-FUNC_WRITE_SINGLE_COIL = 0x05
-FUNC_WRITE_SINGLE_REGISTER = 0x06
-FUNC_WRITE_MULTIPLE_COILS = 0x0F
-FUNC_WRITE_MULTIPLE_REGISTERS = 0x10
+FUNC_READ_COILS                 = 0x01
+FUNC_READ_DISCRETE_INPUTS       = 0x02
+FUNC_READ_HOLDING_REGISTERS     = 0x03
+FUNC_READ_INPUT_REGISTERS       = 0x04
+FUNC_WRITE_SINGLE_COIL          = 0x05
+FUNC_WRITE_SINGLE_REGISTER      = 0x06
+FUNC_WRITE_MULTIPLE_COILS       = 0x0F
+FUNC_WRITE_MULTIPLE_REGISTERS   = 0x10
 
-MAX_READ_BITS = 2000
-MAX_READ_REGISTERS = 125
-MAX_WRITE_BITS = 1968
-MAX_WRITE_REGISTERS = 123
+MAX_READ_BITS                   = 2000
+MAX_READ_REGISTERS              = 125
+MAX_WRITE_BITS                  = 1968
+MAX_WRITE_REGISTERS             = 123
 
 
 # ---------------- CRC 与基础编码 ----------------
 # CRC 计算覆盖从站号、功能码及数据，不包含帧尾已有的 CRC。计算结果与线上低字节优先的次序分开处理。
 def crc16_modbus(data: bytes) -> int:
-    """计算 Modbus RTU CRC16，返回 16 位无符号整数。"""
+    """计算 Modbus RTU CRC16,返回 16 位无符号整数。"""
     crc = 0xFFFF
     for byte in data:
         crc ^= byte
@@ -154,13 +152,13 @@ def crc16_modbus(data: bytes) -> int:
 
 
 def append_crc(frame_without_crc: bytes) -> bytes:
-    """在帧尾追加 CRC16，低字节在前。"""
+    """在帧尾追加 CRC16.低字节在前。"""
     crc = crc16_modbus(frame_without_crc)
     return frame_without_crc + bytes((crc & 0xFF, crc >> 8))
 
 
 def verify_crc(frame: bytes) -> bool:
-    """校验完整 RTU 帧（含末尾 2 字节 CRC）。"""
+    """校验完整 RTU 帧（含末尾 2 字节 CRC)。"""
     if len(frame) < 4:
         return False
     expected = crc16_modbus(frame[:-2])
@@ -182,7 +180,7 @@ def s16(value: int) -> int:
 def registers_to_bytes(
     registers: Sequence[int], byte_order: str = "big"
 ) -> bytes:
-    """寄存器列表 -> 字节串；byte_order 控制每个寄存器内部的高低字节。"""
+    """寄存器列表 -> 字节串;byte_order 控制每个寄存器内部的高低字节。"""
     _check_order("byte_order", byte_order)
     out = bytearray()
     for reg in registers:
@@ -195,7 +193,7 @@ def registers_to_bytes(
 
 #---------------- 字节串 -> 寄存器列表 ----------------
 def bytes_to_registers(data: bytes, byte_order: str = "big") -> list[int]:
-    """字节串 -> 寄存器列表；len(data) 必须为偶数。"""
+    """字节串 -> 寄存器列表;len(data) 必须为偶数。"""
     _check_order("byte_order", byte_order)
     if len(data) % 2:
         raise ValueError("寄存器数据长度必须为偶数")
@@ -223,6 +221,7 @@ def _check_word(value: int) -> int:
     if not 0 <= int(value) <= 0xFFFF:
         raise ValueError(f"寄存器值超出 16 位范围: {value}")
     return int(value)
+
 
 # ---------------- 32 位数据编码解码 ----------------
 # word_order 指两个寄存器谁在前，byte_order 指每个寄存器内部的字节次序。两者可以独立交换。
@@ -332,7 +331,7 @@ def _check_count(count: int, maximum: int, what: str) -> int:
 
 
 def _load_serial() -> Any:
-    """延迟加载 pyserial，让离线解析和模拟采集在没有串口依赖时也能使用。"""
+    """延迟加载 pyserial,让离线解析和模拟采集在没有串口依赖时也能使用。"""
     try:
         import serial  # pyright: ignore[reportMissingImports]
     except ImportError as exc:  # pragma: no cover - 部署环境缺少依赖时
@@ -555,6 +554,8 @@ class ModbusRtu:
         ser = self._ser
         if ser is None:
             raise ModbusError("未连接，请先 connect()", EMBUNKNOWN)
+        # 假设要收 8 个字节，串口可能分 3、2、3 个字节送来。
+        # 每次 read 只取还缺的字节数，三次共用同一个截止时间。
         buf = bytearray()
         while len(buf) < size:
             # cancel_read 也可能返回半帧，不能继续等剩余字节到超时。

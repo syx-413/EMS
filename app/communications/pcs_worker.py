@@ -19,7 +19,6 @@ class PcsPollResult:
     collecting: bool
     revision: int = 0
 
-
 class PcsPollingThread(PollingThread[PcsConfig, PcsModbusClient]):
     """只读 PCS 输入寄存器。关闭采集后，模拟画面由界面层自行提供。"""
     def __init__(self, config: PcsConfig | None = None, parent=None, *, stations=()):

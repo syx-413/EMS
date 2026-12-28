@@ -142,6 +142,8 @@ class EmsCore:
         """返回当前时段的计划功率(kW)：负值充电，正值放电。"""
         return plan_power(self.plan_kw, tm)
 
+    # 调试“设了 50 kW，怎么只出了几千瓦”时先分清三个数。
+    # 策略想要多少看这里的 power，保护允许的目标看 target_kw，本周期实际输出看 power_kw。
     def _requested_power(self) -> float:
         power, self.dev_count, self._dev_direction = requested_power(
             enabled=self.run and not self.comm_fault, mode=self.mode, strategy=self.strategy,
@@ -157,6 +159,7 @@ class EmsCore:
             self.alarm |= ALARM_INVALID_INPUT
         fault = self.comm_fault or bool(self.alarm & ALARM_INVALID_INPUT)
         if not self.run or fault:
+            # 停机或故障要当周期归零。若仍按正常斜率慢慢降，停机后电量还会继续变化。
             self.target_kw = self.power_kw = 0.0
             self.dev_count = self._dev_direction = 0
         else:
@@ -192,6 +195,8 @@ class EmsCore:
                 self.freq_hz = self.filt_alpha * f + (1.0 - self.filt_alpha) * self.freq_hz
         self.alarm |= input_alarms(f, self.nominal_hz, self.comm_fault)
 
+        # 单步调试可以在这行按 F11。先看手动、计划、调频谁给出请求，
+        # 再看爬坡和电池剩余容量如何决定实际功率。
         self._apply_power(self._requested_power(), dt)
         self.energy_kwh = self.cap_kwh * self.soc_pct / 100.0
         self.alarm |= soc_alarms(self.soc_pct, self.soc_min_pct, self.soc_max_pct)
@@ -200,8 +205,8 @@ class EmsCore:
         self.runtime_sec += dt
 
     def _log_alarm_changes(self) -> None:
-        # 一条记录对应一个告警，部分恢复不会清除仍然存在的告警。
         # 异或只留下本周期发生变化的位，再根据当前值区分触发和恢复。
+        # 例如上次 0011、本次 0110，异或得到 0101。BIT0 恢复，BIT2 触发，BIT1 持续存在。
         changed = self.alarm ^ self._prev_alarm
         for bit, name in ALARM_NAME:
             if not changed & bit:

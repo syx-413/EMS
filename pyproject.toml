@@ -23,7 +23,7 @@ dev = ["basedpyright>=1.28"]
 
 [project.gui-scripts]
 # 安装后生成的桌面入口与仓库根目录的 main.py 共用同一启动流程。
-ems-hmi = "app.ui.hmi:main"
+ems-hmi = "app.application:main"
 
 [tool.setuptools.packages.find]
 # 自定义 Qt 控件和协议模块都在这两个包内。新增顶层运行包时同步更新发现范围。

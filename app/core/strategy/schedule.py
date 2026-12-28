@@ -12,5 +12,6 @@ def default_plan() -> list[float]:
 
 
 def plan_power(plan: Sequence[float], tm: time.struct_time | None = None) -> float:
+    # 哪怕程序刚启动 10 秒，若电脑显示 14:30，就直接查 plan[14]，不会从零点重新排。
     hour = (time.localtime() if tm is None else tm).tm_hour
     return float(plan[hour]) if 0 <= hour < len(plan) else 0.0

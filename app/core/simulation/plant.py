@@ -14,6 +14,8 @@ def battery_step(power: float, dt: float, soc_pct: float, cap_kwh: float,
     # 1 kW 持续 dt 秒对应 dt/3600 kWh。除以容量再乘 100 得到 SOC 变化的百分点。
     pct_per_kw = 100.0 * dt / (3600.0 * cap_kwh)
     if power < 0:
+        # 最后一点充电空间也要算。若这一步只能再充 0.01 个百分点，
+        # 就反推这一步能接收的功率，避免画面仍显示大功率充电而 SOC 已经不动。
         room = max(0.0, soc_max_pct - soc_pct)
         # 充电时只有乘以充电效率后的能量进入电池。
         per_kw = pct_per_kw * eff_chg
