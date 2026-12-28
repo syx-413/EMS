@@ -1,9 +1,4 @@
-"""PCS Modbus RTU 输入寄存器点表与只读采集。
-
-默认从站地址 1，串口 9600 / 8N1，功能码 04H，表地址 1–66。
-状态位和故障位见 docs/PCS通信协议.xlsx 的 M–P 列与 S–V 列。
-两组 IO 位定义都标为 ACDC1，在归属明确前只展示原始值和位号。
-"""
+"""PCS Modbus RTU。默认点表来自 docs/点表/Pcs.xlsx，4x 仅列出定义。"""
 
 from __future__ import annotations
 
@@ -14,44 +9,49 @@ from typing import Optional
 from protocols.libmodbus import ModbusError, ModbusRtu
 
 
-SLAVE_ID = 1
-FUNCTION_READ_INPUT = 0x04
-REG_START = 0  # 表地址 1 对应请求报文中的偏移量 0。
-REG_COUNT = 66
-ADDRESS_BASE = 1
-BAUDRATE = 9600
-BYTESIZE = 8
-PARITY = "N"
-STOPBITS = 1
+SLAVE_ID = 1                # PCS Modbus RTU 默认从站地址。在 PcsModbusClient 构造函数中覆盖。
+FUNCTION_READ_INPUT = 0x04  # 读取输入寄存器功能码
+REG_START = 0               # 表地址 1 对应请求报文中的偏移量`` 0。
+REG_COUNT = 67              # 主控 12 + 5 个单元 11 = 67 个寄存器。PCS Modbus RTU 协议表中标注的地址是从 1 开始的。
+ADDRESS_BASE = 1            # PCS Modbus RTU 协议表中标注的地址是从 1 开始的，Modbus 请求报文中的偏移量是从 0 开始的。
+BAUDRATE = 9600             # PCS Modbus RTU 默认波特率。可在 PcsModbusClient 构造函数中覆盖。
+BYTESIZE = 8                # PCS Modbus RTU 默认数据位。可在 PcsModbusClient 构造函数中覆盖。
+PARITY = "N"                # PCS Modbus RTU 默认奇偶校验。可在 PcsModbusClient 构造函数中覆盖。
+STOPBITS = 1                # PCS Modbus RTU 默认停止位。可在 PcsModbusClient 构造函数中覆盖。
 
-# 表地址按协议从 1 开始。主控与各单元具有相同的 4 个状态字和 2 个故障字。
-# 单元 1 比其余单元多一个 IO 状态字。故障字 L/H 按表中顺序对应字 1/2。
-MODULE_STARTS = (22, 34, 45, 56)
-STATUS_STARTS = (16, 28, 39, 50, 61)
+MODULE_STARTS = (13, 24, 35, 46, 57)
+STATUS_STARTS = tuple(start + 5 for start in MODULE_STARTS)
 FAULT_ADDRESSES = tuple(start + offset for start in STATUS_STARTS for offset in (4, 5))
-# 每组字典的键都是从 0 开始的位号。状态字可以包含故障反馈，但只有末两个故障字参与告警跟踪。
-_WORD_BITS: tuple[dict[int, str], ...] = (
-    {2: "禁止输出", 6: "硬件过流", 7: "硬件过压"},
-    {0: "驱动过流1", 1: "驱动过流2", 2: "驱动过流3", 3: "驱动过流4"},
-    {0: "IGBT过热", 7: "光纤RX错误", 8: "光纤RX超时", 9: "校验错误"},
+# 只为原表明确给出的有效位生成告警。
+_WORD_BITS = (
+    {
+        2: "禁止输出",
+        6: "硬件过流", 7: "硬件过压",
+    },
+    {
+        0: "驱动过流1", 1: "驱动过流2", 2: "驱动过流3", 3: "驱动过流4",
+    },
+    {
+        0: "IGBT过热",
+        7: "光纤RX错误",
+        8: "光纤RX超时", 9: "校验错误",
+    },
     {
         0: "清WDT反馈", 1: "清故障反馈", 2: "脉冲封锁反馈", 3: "工作反馈",
-        4: "投预充电", 5: "投主开关", 7: "从模式", 8: "WDT超时",
-        10: "DC工作", 11: "低压制动", 15: "FPGA重故障",
+        4: "投预充电", 5: "投主开关", 7: "从模式",
+        8: "WDT超时", 10: "DC工作", 11: "低压制动",
+        15: "FPGA重故障",
     },
     {
-        0: "FPGA故障标志", 1: "FPGA通信超时", 2: "FPGA通信错误", 3: "数据错误",
-        4: "系统电压过压", 5: "系统电压欠压", 6: "三相电压不平衡", 7: "输出速断",
-        8: "输出过流", 9: "直流过压", 10: "温度过高", 11: "系统掉电",
-        12: "合预充电电阻故障", 13: "合主接触器故障", 14: "分预充电电阻故障",
-        15: "分主接触器故障",
+        0: "FPGA故障", 1: "MF通讯超时", 2: "MF通讯错误", 3: "数据错误",
+        4: "系统过压", 5: "系统欠压", 6: "负序超限", 7: "输出速断",
+        8: "输出过流", 9: "直压异常", 10: "温度超限", 11: "系统掉电",
+        12: "合预充",
     },
     {
-        0: "瞬时过流保护", 1: "光纤通信超时判断", 2: "频率错误报警",
-        3: "单元间光纤通信错误报警", 4: "直压不均衡保护",
-        # 原表 BIT5、BIT6 同名，仍是两个独立位，不能按中文描述去重。
-        5: "输入直压欠压", 6: "输入直压欠压", 7: "输出直流电流过流",
-        8: "交流瞬时过压", 9: "硬件保护", 10: "输出直压保护", 15: "调试超时错误",
+        0: "瞬时过流", 1: "光纤超时", 2: "频率错误", 3: "单元间通讯错误",
+        4: "直压不均", 5: "输入直压欠压", 6: "输出直压欠压", 7: "输出过流",
+        8: "交流过压", 9: "硬件保护", 10: "输出直压保护",
     },
 )
 BIT_NAMES = {
@@ -100,61 +100,39 @@ PCS_REGISTERS: tuple[PCSRegister, ...] = (
     _register(8, "输入总无功功率", "主控", "kVar", 0.1),
     _register(9, "功率因数", "主控", scale=0.1),
     _register(10, "输入频率", "主控", "Hz", 0.1),
-    _register(11, "单元1直压", "主控", "V", 0.1),
-    _register(12, "单元2直压", "主控", "V", 0.1),
-    _register(13, "单元3直压", "主控", "V", 0.1),
-    _register(14, "单元4直压", "主控", "V", 0.1),
-    _register(15, "主控IO状态1", "主控", bitfield=True),
-    _register(16, "状态字1", "主控", bitfield=True),
-    _register(17, "状态字2", "主控", bitfield=True),
-    _register(18, "状态字3", "主控", bitfield=True),
-    _register(19, "状态字4", "主控", bitfield=True),
-    _register(20, "系统故障字L", "主控", bitfield=True),
-    _register(21, "系统故障字H", "主控", bitfield=True),
+    _register(11, "IO状态1", "主控", bitfield=True),
+    _register(12, "运行状态", "主控", bitfield=True),
 )
 
 
-def _build_module_registers() -> tuple[PCSRegister, ...]:
-    """在主控的 21 个寄存器后追加四个单元，覆盖地址 22–66。"""
-    regs = list(PCS_REGISTERS)
+def _module_registers():
+    # 原表 R57 标作 4#AC，按连续 11 字分组暂列在第五组，监测页保留核对提示。
     for module, start in enumerate(MODULE_STARTS, 1):
-        # 第一单元占 12 个字，其余三个单元各占 11 个字。
         device = f"ACDC{module}"
-        regs.extend(
-            (
-                _register(start, f"单元{module}输入电流A", device, "A", 0.1),
-                _register(start + 1, f"单元{module}输入电流B", device, "A", 0.1),
-                _register(start + 2, f"单元{module}输入电流C", device, "A", 0.1),
-                _register(start + 3, f"单元{module}散热器温度", device, "℃"),
-                _register(start + 4, f"单元{module}直流输出电流", device, "A", 0.1),
-            )
-        )
-        # 地址 27 仅出现在第一单元。其余单元的状态字紧接直流输出电流。
-        if module == 1:
-            regs.append(_register(start + 5, "单元1 IO状态", device, bitfield=True))
-            status_start = start + 6
-        else:
-            status_start = start + 5
-        regs.extend(
-            _register(status_start + offset, f"单元{module}FPGA状态字{offset + 1}", device, bitfield=True)
-            for offset in range(4)
-        )
-        regs.extend(
-            (
-                _register(status_start + 4, f"单元{module}故障字1", device, bitfield=True),
-                _register(status_start + 5, f"单元{module}故障字2", device, bitfield=True),
-            )
-        )
-    return tuple(regs)
+        for offset, (name, unit, scale) in enumerate((
+            ("A相交流输出电流", "A", 0.1), ("B相交流输出电流", "A", 0.1),
+            ("C相交流输出电流", "A", 0.1), ("直压1", "V", 0.1), ("温度", "℃", 1.0),
+        )):
+            kind = "uint16" if module in (2, 3) else "int16"
+            yield PCSRegister(start + offset, f"单元{module}{name}", device, kind, unit, scale)
+        for offset, name in enumerate(("状态字1", "状态字2", "状态字3", "状态字4", "系统故障字L", "系统故障字H")):
+            yield PCSRegister(start + 5 + offset, f"单元{module}{name}", device, "uint16", bitfield=True)
 
-
-PCS_REGISTERS = _build_module_registers()
+PCS_REGISTERS += tuple(_module_registers())
+PCS_CONTROLS = tuple(
+    PCSRegister(i, name, "控制参数", access="读写", hmi="4x")
+    for i, name in enumerate((
+        "启/停命令", "模式选择", "使能选择", "预留",
+        "指令1有功", "指令1无功", "指令2有功", "指令2无功", "指令3有功", "指令3无功",
+        *(f"未定义 {i}" for i in range(11, 18)),
+    ), 1)
+)
 REGISTERS_BY_ADDRESS = {register.address: register for register in PCS_REGISTERS}
 
 
 @dataclass
 class PcsData:
-    """一帧 PCS 输入数据。raw 按表地址升序保存 66 个原始字。"""
+    """一帧 PCS 输入数据。raw 按表地址升序保存 67 个原始字。"""
 
     timestamp: float = 0.0
     raw: list[int] = field(default_factory=list)
@@ -163,7 +141,7 @@ class PcsData:
 
     def raw_value(self, address: int) -> int:
         """按表地址读取 16 位无符号值，包括最高位为 1 的状态字。"""
-        # 对外传表地址 1–66。仅在取出数组元素时减去地址基准，不能重复减一。
+        # 对外传表地址 1–67。仅在取出数组元素时减去地址基准，不能重复减一。
         index = address - ADDRESS_BASE
         if index < 0 or index >= len(self.raw):
             raise IndexError(f"PCS寄存器地址无效或数据未读取: {address}")
@@ -172,11 +150,14 @@ class PcsData:
     def value(self, address: int) -> int:
         """按补码解释有符号测量值，返回尚未乘倍率的整数。"""
         raw = self.raw_value(address)
+        if REGISTERS_BY_ADDRESS[address].data_type == "uint16":
+            return raw
         return raw - 0x10000 if raw & 0x8000 else raw
 
     def engineering_value(self, address: int) -> float:
         """将测量值换算到工程单位，状态字和故障字保留无符号值。"""
         register = REGISTERS_BY_ADDRESS[address]
+        # 同一个 0xFFFF，按有符号测量值读是 -1，按状态字读则是 16 个位全为 1。
         value = self.raw_value(address) if register.bitfield else self.value(address)
         return value * register.scale
 
@@ -191,7 +172,7 @@ class PcsData:
         if not REGISTERS_BY_ADDRESS[address].bitfield:
             raise ValueError(f"寄存器 {address} 不是状态字")
         value = self.raw_value(address)
-        # IO 两组定义的归属待确认。保留置位编号，避免为地址 15 和 27 猜测位含义。
+        # IO 和运行状态没有位定义，只显示位号。
         names = BIT_NAMES.get(address, {})
         return {
             bit: names.get(bit, "预留" if names else "未定义")
@@ -221,7 +202,7 @@ class PcsData:
 
 
 class PcsModbusClient:
-    """PCS 专用只读客户端，仅使用 04H 读取输入寄存器。"""
+    """PCS 只读客户端，仅使用 04H 读取输入寄存器。"""
 
     def __init__(self, port: str = "COM3", timeout: float = 0.5, baudrate: int = BAUDRATE, slave_id: int = SLAVE_ID):
         """保存串口参数，直至第一次 read_all 才连接。timeout 的单位为秒。"""
@@ -252,14 +233,14 @@ class PcsModbusClient:
         return True
 
     def read_all(self) -> Optional[PcsData]:
-        """从偏移量 0 连读 66 个输入寄存器，失败返回 None 并保留错误信息。"""
+        """从偏移量 0 连读 67 个输入寄存器，失败返回 None 并保留错误信息。"""
         if not self._open():
             self._fail_count += 1
             return None
         assert self._ctx is not None
         try:
             self._ctx.flush()
-            # 一次 04H 请求读完主控和四个单元，整帧通过校验后再交给界面。
+            # 一次 04H 请求读完主控和五个单元，整帧通过校验后再交给界面。
             registers = self._ctx.read_input_registers(REG_START, REG_COUNT)
         except ModbusError as exc:
             self.last_error = str(exc)
@@ -306,7 +287,7 @@ class PcsModbusClient:
 
     @property
     def ok_count(self) -> int:
-        """成功读取完整 66 个寄存器的次数。"""
+        """成功读取完整 67 个寄存器的次数。"""
         return self._ok_count
 
     @property
@@ -323,6 +304,7 @@ __all__ = [
     "FUNCTION_READ_INPUT",
     "MODULE_STARTS",
     "PARITY",
+    "PCS_CONTROLS",
     "PCS_REGISTERS",
     "PCSRegister",
     "PcsData",

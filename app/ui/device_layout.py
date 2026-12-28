@@ -146,9 +146,12 @@ class DeviceLayout(QObject):
         return self.session.dirty(self.device)
 
     def allowed(self):
-        return self.window._is_admin() and self.editing
+        return self.window.session.is_admin() and self.editing
 
     def set_editing(self, enabled):
+        if self.device == "PCS":
+            self.window.w["pcsRun"].setVisible(enabled)
+            self.window.pcs_monitor.setVisible(not enabled or self.window.pcs_config.collecting)
         self.layer_button.setChecked(False)
         self.canvas.setToolTip("Ctrl 单击多选，Esc 清空选择。右键对齐或锁定，双击编辑。Shift 拖动取消吸附" if enabled else "")
         self.clear_outlines()
@@ -159,7 +162,7 @@ class DeviceLayout(QObject):
         self.canvas.editing = enabled
         self.canvas.current = -1
         self.canvas.drag = self.drag = None
-        self.enter_button.setVisible(not enabled and self.window._is_admin())
+        self.enter_button.setVisible(not enabled and self.window.session.is_admin())
         for widget in [self.mode_label, *self.handles, *self.buttons]:
             widget.setVisible(enabled)
         if not enabled:
@@ -495,8 +498,8 @@ class DeviceLayout(QObject):
     def word_menu(self, pos):
         words = self.window.pcs_monitor.words
         row, col = words.rowAt(pos.y()), words.columnAt(pos.x())
-        if row >= 0 and col > 0 and (row or col <= 2):
-            self.edit_bits(("3x", STATUS_STARTS[col - 1] + row - 1))
+        if row >= 0 and col > 0:
+            self.edit_bits(("3x", STATUS_STARTS[col - 1] + row))
 
     def edit_bits(self, key):
         if not self.allowed():

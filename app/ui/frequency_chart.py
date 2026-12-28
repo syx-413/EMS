@@ -9,7 +9,7 @@ from ..core.strategy.frequency import frequency_request
 from .theme import current_theme, parse_qcolor
 
 
-MIN_HZ, MAX_HZ = 45, 55
+MIN_HZ, MAX_HZ = 45, 55         # 频率响应曲线的横轴范围。
 
 
 def steady_request(hz: float, nominal: float, deadband: float, droop: float) -> float:

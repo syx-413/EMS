@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """CMS（电容管理系统）Modbus RTU 数据采集
 
-请求与响应示例见 docs/EMS_CMS通信协议确认事项 .docx。
+点表及报文定义见 docs/点表/485通信版本(1).xlsx。
 - 总线：Modbus RTU / RS485，EMS 为主站，CMS 为从站
 - 默认从站号 1，功能码 03H（读保持寄存器），起始地址 0xA669，数量 0x0014（20 个寄存器）
 - 默认波特率 115200，可在设置页调整。数据位 8，无校验，停止位 1。
@@ -96,7 +96,7 @@ WARN_BITS = [
     "电容系统过温预警",
     "电容系统温度传感器故障",
     "放电接触器异常",
-    "预留",
+    "烟雾传感器故障",
     "预留",
     "预留",
     "预留",
@@ -170,6 +170,7 @@ class CmsData:
         # 越界沿用返回 0 的约定。判定故障是否恢复前必须先检查整帧长度和 comm_ok。
         if index < 0 or index >= len(self.raw):
             return 0
+        # 查 CMS 点表用下标，查 PCS 用表地址。比如 CMS 的第一个点是 value(0)，PCS 的是 value(1)。
         v = self.raw[index]
         return _s16(v) if POINTS[index][2] else v
 

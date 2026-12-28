@@ -12,7 +12,7 @@ import unicodedata
 
 from .station import PointKey, point_key, valid_station
 from protocols.cms_modbus import ALARM_BITS, POINTS, REG_START, WARN_BITS
-from protocols.pcs_modbus import BIT_NAMES, PCS_REGISTERS
+from protocols.pcs_modbus import BIT_NAMES, PCS_CONTROLS, PCS_REGISTERS
 
 HEADERS = ("地址", "定义", "数据类型", "单位", "字长", "HMI描述", "倍率")
 FORMATS = {"int16": "h", "uint16": "H", "int32": "i", "uint32": "I", "float32": "f",
@@ -84,6 +84,8 @@ class Point:
 
     def read(self, registers: dict[PointKey, int]) -> str:
         try:
+            # 一个 32 位浮点数占两个相邻寄存器。缺了后半个字就显示“—”，
+            # 补零可能拼出一个看似合理、实际并未采到的数。
             raw = b"".join((registers[point_key(self.area, self.address + i, self.slave_id)] & 65535).to_bytes(2, "big")
                            for i in range(self.words))
         except KeyError:
@@ -99,7 +101,7 @@ class Point:
 def defaults(device: str) -> list[Point]:
     if device == "PCS":
         return [Point(r.address, r.name, "uint16" if r.bitfield else r.data_type,
-                      r.unit, 1, "3x", r.scale, "内置") for r in PCS_REGISTERS]
+                      r.unit, 1, r.hmi, r.scale, "内置") for r in PCS_REGISTERS + PCS_CONTROLS]
     if device == "CMS":
         return [Point(REG_START + i, name, "int16" if signed else "uint16", unit, 1, "4x",
                       10 ** -dec, "内置") for i, (name, unit, signed, dec) in enumerate(POINTS)]

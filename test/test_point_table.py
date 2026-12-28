@@ -61,10 +61,18 @@ class PointTableTests(unittest.TestCase):
         self.assertEqual(point.read({("3x", 1): 0x42c8, ("3x", 2): 0}), "50")
         self.assertEqual(point.read({("3x", 1): 0x42c8}), "—")
 
+    def test_pcs_default_areas(self):
+        points = defaults("PCS")
+        self.assertEqual([p.key for p in points], [("3x", i) for i in range(1, 68)]
+                         + [("4x", i) for i in range(1, 18)])
+        self.assertEqual(points[67].name, "启/停命令")
+        self.assertEqual(points[67].read({("3x", 1): 123}), "—")
+        self.assertEqual(points[23].read({("3x", 24): 65535}), "6553.5")
+
     def test_point_bit_definitions(self):
         points = self.load("地址,定义,数据类型,单位,字长,倍率,HMI描述\n"
-                           "20,系统故障字L,int16,按位解析,1,x1,3x\n15,IO,int16,按位解析,1,x1,3x")
-        self.assertEqual(points[0].bit_rows("PCS")[15][1], "分主接触器故障")
+                           "22,系统故障字L,int16,按位解析,1,x1,3x\n11,IO,int16,按位解析,1,x1,3x")
+        self.assertEqual(points[0].bit_rows("PCS")[12][1], "合预充")
         self.assertEqual(points[1].bit_rows("PCS")[0][1], "未定义")
         self.assertEqual(points[0].bit_rows("BMS")[15][1], "未定义")
         self.assertEqual(defaults("CMS")[17].bit_rows("CMS")[0][1], "电容系统过压预警")

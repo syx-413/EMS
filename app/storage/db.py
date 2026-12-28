@@ -258,6 +258,7 @@ class EmsDatabase:
             if self._closed or self._write_queue is None:
                 return True
             ev = threading.Event()
+            # 把标记排在已有日志后面。哪怕此后仍有新日志进入，也只等写线程处理到这个位置。
             self._write_queue.put(("flush", ev))
         # 先释放入队锁再等待，让其他线程可以继续提交日志。
         return ev.wait(timeout=timeout)

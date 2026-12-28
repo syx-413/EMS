@@ -135,6 +135,8 @@ class EditSession:
         widgets.insert(len(widgets) if front else 0, widgets.pop(index))
         self.apply(device, config)
 
+    # 撤销和重做共用这一步，只是两个栈交换角色。刚挪完 PCS 的表格，
+    # 再切到 BMS 按撤销，只会取 BMS 自己的上一版。
     def _step(self, device, source, target):
         if self.editing and source[device]:
             target[device].append(self._current[device])
@@ -154,6 +156,7 @@ class EditSession:
     def commit(self, devices, save):
         batch = {d: self._current[d] for d in devices if self.dirty(d)}
         if self.editing and batch:
+            # 先写库再更新“已保存”版本。写库抛错时，草稿仍是待保存状态，用户还能重试。
             save(WorkspaceLayout(deepcopy(batch)))
             self._saved.update(batch)
 

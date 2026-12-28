@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OpenModSim Version="2.2.0">
+    <ModbusDefinitions AddrSpace="6-Digits" EnronModbus="false" UseGlobalUnitMap="false" AutoAddRegistersOnRequest="false">
+        <ModbusErrorSimulations NoResponse="false" ResponseIncorrectId="false" ResponseIllegalFunction="false" ResponseDeviceBusy="false" ResponseIncorrectCrc="false" ResponseDelay="false" ResponseRandomDelay="false" ResponseDelayTime="0" ResponseRandomDelayUpToTime="1000"/>
+    </ModbusDefinitions>
+    <Connections>
+        <ConnectionDetails ConnectionType="Serial">
+            <SerialConnectionParams PortName="COM7" BaudRate="9600" DataBits="8" Parity="NO" StopBits="1" FlowControl="NO" SetDTR="true" SetRTS="true"/>
+        </ConnectionDetails>
+    </Connections>
+    <AddressSpace>
+        <AddressDescriptionMap/>
+        <AddressTimestampMap/>
+        <ModbusSimulationMap/>
+        <ModbusDataValues/>
+    </AddressSpace>
+    <Forms>
+        <FormDataView Panel="L" Title="PCS" DataType="Hex" RegisterOrder="MSRF" Codepage="" ByteOrder="Direct">
+            <DataViewDefinitions DeviceId="1" PointType="InputRegisters" PointAddress="1" Length="67" DataViewColumnsDistance="16"/>
+            <AddressColorMap/>
+        </FormDataView>
+    </Forms>
+</OpenModSim>

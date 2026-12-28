@@ -53,8 +53,8 @@ class CmsConfig:
     timeout_s: float = DEFAULT_CMS_TIMEOUT_S
     interval_ms: int = DEFAULT_CMS_INTERVAL_MS
     # 模拟源与采集开关相互独立。仅真实源且开启采集时才轮询串口。
-    simulate: bool = True
-    collecting: bool = True
+    simulate: bool = False
+    collecting: bool = False
     slave_id: int = 1
 
     @classmethod
@@ -67,8 +67,9 @@ class CmsConfig:
             baudrate=_read_int(db, SETTING_BAUDRATE, BAUDRATE),
             timeout_s=_read_float(db, SETTING_TIMEOUT, DEFAULT_CMS_TIMEOUT_S),
             interval_ms=_read_int(db, SETTING_INTERVAL, DEFAULT_CMS_INTERVAL_MS),
-            simulate=_read_bool(db, SETTING_SIMULATE, True),
-            collecting=_read_bool(db, SETTING_COLLECTING, True),
+            # 旧模拟配置不得自动转为实机轮询。
+            collecting=(not _read_bool(db, SETTING_SIMULATE, True)
+                        and _read_bool(db, SETTING_COLLECTING, False)),
         )
         if config.validation_error():
             return cls(port=config.port, simulate=config.simulate, collecting=False)

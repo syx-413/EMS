@@ -176,9 +176,24 @@ class DualTrendChart(QWidget):
             plot.getViewBox().setLimits(xMin=-self.history_span)
         self._render(held)
 
+    def clear_samples(self):
+        """停采或断线时保留坐标系，清除上次采集的曲线和读数。"""
+        self.data.clear()
+        self.freq_curve.clear()
+        self.power_curve.clear()
+        self.frequency.setText("频率  — Hz")
+        self.power.setText("功率  — kW")
+        self.latest_time = time.time()
+        self.live.setChecked(False)
+        self._render()
+        self._fit_frequency()
+        self._fit_power()
+
     def push(self, freq: float, power: float):
         now = time.monotonic()
         self.latest_time = time.time()
+        # 按下“暂停跟随”后，画面停在历史位置，采样仍继续。
+        # 所以先把新点放进历史队列，再判断这一帧是否需要重画。
         self.data.append((now, float(freq), float(power)))
         while self.data[0][0] < now - HISTORY_SECONDS:
             self.data.popleft()

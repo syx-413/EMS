@@ -43,7 +43,8 @@ class BindingSpec:
         if self.bit >= 0 and source[0].words != 1:
             return "位绑定需要单寄存器"
         return ""
-# 评估绑定值
+
+    # “绑定失效”表示点表里找不到匹配项或位类型不合适。“—”表示绑定有效但暂时没读数。
     def evaluate(self, sources, registers, display: PresentationSpec):
         error = self.error(sources)
         if error:
@@ -52,6 +53,8 @@ class BindingSpec:
         raw = point.raw_word(registers)
         if self.bit < 0:
             if display.scale is not None:
+                # 同一电压点可以在两个控件里按不同倍率显示。只替换本次读数用的副本，
+                # 否则改一个仪表的倍率，另一个仪表的读数也会跟着变。
                 point = replace(point, scale=display.scale)
             text = point.read(registers)
             unit = display.unit or point.unit

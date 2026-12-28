@@ -34,7 +34,7 @@ def prop(parent, name, vtype, value, stdset=False):
 
 def widget(parent, cls, name, text=None, objname_style=None, extra=None):
     """构建具名控件，可传入 extra 回调补充控件特有的 XML 属性。"""
-    # 控件名还用于 hmi.py 的事件绑定和主题选择器，改名须同步更新引用。
+    # 改 objectName 前先在 app/ui 下搜索旧名字，页面的信号绑定和主题样式都可能引用它。
     w = ET.SubElement(parent, "widget", {"class": cls, "name": name})
     if text is not None:
         prop(w, "text", "string", text)

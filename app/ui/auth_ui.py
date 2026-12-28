@@ -33,7 +33,7 @@ from ..storage.db import (
     EmsDatabase,
     User,
 )
-from .theme import current_theme, install_glass_backdrop
+from .theme import current_theme
 
 
 def _t():
@@ -61,7 +61,6 @@ class LoginDialog(QDialog):
         )
         self.setMinimumSize(440, 320)
         self.setModal(True)
-        self._glass_bg = install_glass_backdrop(self)
 
         root = QVBoxLayout(self)
         root.setContentsMargins(20, 18, 20, 16)
@@ -221,7 +220,6 @@ class ChangePasswordDialog(QDialog):
         self.setWindowTitle(f"修改密码 — {user.username}")
         self.setMinimumSize(400, 255)
         self.setModal(True)
-        self._glass_bg = install_glass_backdrop(self)
 
         root = QVBoxLayout(self)
         root.setContentsMargins(18, 16, 18, 14)
@@ -328,7 +326,6 @@ class _UserEditDialog(QDialog):
         self.setWindowTitle("编辑用户" if self.editing else "新增用户")
         self.setMinimumSize(420, 330 if not self.editing else 255)
         self.setModal(True)
-        self._glass_bg = install_glass_backdrop(self)
 
         root = QVBoxLayout(self)
         root.setContentsMargins(18, 16, 18, 14)
@@ -471,7 +468,6 @@ class _ResetPasswordDialog(QDialog):
         self.setWindowTitle(f"重置密码 — {username}")
         self.setMinimumSize(400, 225)
         self.setModal(True)
-        self._glass_bg = install_glass_backdrop(self)
 
         root = QVBoxLayout(self)
         root.setContentsMargins(18, 16, 18, 14)
@@ -553,7 +549,6 @@ class UserManageDialog(QDialog):
         self.setMinimumSize(780, 440)
         self.resize(860, 480)
         self.setModal(True)
-        self._glass_bg = install_glass_backdrop(self)
 
         root = QVBoxLayout(self)
         root.setContentsMargins(16, 14, 16, 14)
@@ -773,7 +768,6 @@ class AdminAuthDialog(QDialog):
         self.setWindowTitle("管理员授权验证 — 储能柜EMS")
         self.setMinimumSize(400, 235)
         self.setModal(True)
-        self._glass_bg = install_glass_backdrop(self)
 
         root = QVBoxLayout(self)
         root.setContentsMargins(18, 16, 18, 14)

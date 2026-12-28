@@ -7,7 +7,7 @@ def operating_state(run: bool, fault: bool, power: float) -> int:
         return ST_STOP
     if fault:
         return ST_FAULT
-    # 仅用于显示，电量仍按实际功率积分。
+    # 比如 0.2 kW 会显示“待机”。排查微小的 SOC 变化时仍要看 power_kw。
     if abs(power) < 0.5:
         return ST_STANDBY
     return ST_CHARGE if power < 0 else ST_DISCHARGE

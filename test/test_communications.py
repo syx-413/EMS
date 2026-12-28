@@ -28,6 +28,17 @@ def response(function: int, words: list[int], slave=1) -> bytes:
 
 # 固定报文覆盖寄存器次序、数值符号和每一位故障的含义。
 class DeviceTests(unittest.TestCase):
+    def test_cms_smoke_sensor_warning(self):
+        from app.core.point_table import defaults
+        from protocols.cms_modbus import CmsData
+
+        data = CmsData(raw=[0] * 17 + [0x1000, 0, 0])
+        self.assertEqual(data.active_warnings(), ["烟雾传感器故障"])
+        self.assertEqual(data.active_alarms(), [])
+        points = {p.address: p for p in defaults("CMS")}
+        self.assertEqual(points[42618].bit_rows("CMS")[12][1], "烟雾传感器故障")
+        self.assertEqual(points[42619].bit_rows("CMS")[12][1], "预留")
+
     # 直接使用协议文档里的完整报文，避免组帧和解析共用一处错误仍能通过。
     def test_cms_example_from_protocol_document(self):
         frame = bytes.fromhex(
@@ -42,31 +53,33 @@ class DeviceTests(unittest.TestCase):
 
     # 点表地址从 1 开始。有符号量需正确换算负数，状态字的最高位仍需保留。
     def test_pcs_addresses_signed_measurements_and_unsigned_words(self):
-        self.assertEqual([r.address for r in PCS_REGISTERS], list(range(1, 67)))
-        data = PcsData(raw=[0] * 66)
+        self.assertEqual([r.address for r in PCS_REGISTERS], list(range(1, 68)))
+        data = PcsData(raw=[0] * 67)
+        data.raw[23] = 0xFFFF
+        self.assertEqual(data.engineering_value(24), 6553.5)
         data.raw[5] = 0xFFFF
         data.raw[6] = 0xFF85
-        data.raw[18] = 0x8008
+        data.raw[20] = 0x8008
         self.assertAlmostEqual(data.engineering_value(6), -0.001)
         self.assertAlmostEqual(data.engineering_value(7), -12.3)
-        self.assertEqual(data.engineering_value(19), 0x8008)
-        self.assertEqual(data.active_bits(19), {3: "工作反馈", 15: "FPGA重故障"})
-        self.assertEqual(len(data.as_dict()), 66)
+        self.assertEqual(data.engineering_value(21), 0x8008)
+        self.assertEqual(data.active_bits(21), {3: "工作反馈", 15: "FPGA重故障"})
+        self.assertEqual(len(data.as_dict()), 67)
 
     # 同名故障必须按地址和位号分别记录，预留位只显示、不会进入告警集合。
     def test_faults_are_identified_by_address_and_bit(self):
-        data = PcsData(raw=[0] * 66)
-        data.raw[19] = 1
-        data.raw[20] = 0x0860
-        data.raw[31] = 1
-        data.raw[65] = 0x8000
-        self.assertEqual(data.active_bits(21)[11], "预留")
+        data = PcsData(raw=[0] * 67)
+        data.raw[21] = 1
+        data.raw[22] = 0x0860
+        data.raw[32] = 1
+        data.raw[66] = 0x8004
+        self.assertEqual(data.active_bits(23)[11], "预留")
         self.assertEqual(data.active_faults(), {
-            (20, 0): "FPGA故障标志",
-            (21, 5): "输入直压欠压",
-            (21, 6): "输入直压欠压",
-            (32, 0): "FPGA故障标志",
-            (66, 15): "调试超时错误",
+            (22, 0): "FPGA故障",
+            (23, 5): "输入直压欠压",
+            (23, 6): "输出直压欠压",
+            (33, 0): "FPGA故障",
+            (67, 2): "频率错误",
         })
 
     # 确认负电流的补码解析，并逐项拒绝截断、多余字节、坏 CRC 和错误帧头。
@@ -120,13 +133,13 @@ class SerialIntegrationTests(unittest.TestCase):
         worker.station_polled.connect(lambda *args: extra.put(args), Qt.ConnectionType.DirectConnection)
         self.start(worker)
         for station in (9, 11):
-            self.assertEqual(self.request(), append_crc(bytes.fromhex("07 04 00 00 00 42")))
-            os.write(self.master, response(4, [2300] * 66, 7))
+            self.assertEqual(self.request(), append_crc(bytes.fromhex("07 04 00 00 00 43")))
+            os.write(self.master, response(4, [2300] * 67, 7))
             self.assertEqual(self.samples.get(timeout=2).data.raw[0], 2300)
-            self.assertEqual(self.request(), append_crc(bytes([station, 4, 0, 0, 0, 66])))
+            self.assertEqual(self.request(), append_crc(bytes([station, 4, 0, 0, 0, 67])))
             if station == 9:
-                os.write(self.master, response(4, [1100] * 66, 9))
-                self.assertEqual(extra.get(timeout=2), (0, 9, [1100] * 66))
+                os.write(self.master, response(4, [1100] * 67, 9))
+                self.assertEqual(extra.get(timeout=2), (0, 9, [1100] * 67))
             else:
                 self.assertEqual(extra.get(timeout=2), (0, 11, None))
 
@@ -162,8 +175,8 @@ class SerialIntegrationTests(unittest.TestCase):
 
     # 首帧故意不回复，第二帧验证恢复和计数，第三帧阻塞时要求关停能打断读取。
     def test_pcs_04h_timeout_then_recovery_and_close_while_reading(self):
-        # 请求从线地址 0 连读 0x42（66）个输入寄存器，对应点表 1～66。
-        expected = append_crc(bytes.fromhex("01 04 00 00 00 42"))
+        # 请求从线地址 0 连读 0x43（67）个输入寄存器，对应点表 1～67。
+        expected = append_crc(bytes.fromhex("01 04 00 00 00 43"))
         worker = PcsPollingThread(PcsConfig(port=self.port, collecting=True,
                                             interval_ms=100, timeout_s=0.2))
         self.start(worker)
@@ -172,7 +185,7 @@ class SerialIntegrationTests(unittest.TestCase):
         self.assertIsNone(failed.data)
         self.assertIn("超时", failed.error)
         self.assertEqual(self.request(), expected)
-        os.write(self.master, response(4, [2300] * 66))
+        os.write(self.master, response(4, [2300] * 67))
         success = self.samples.get(timeout=2)
         self.assertEqual(success.data.engineering_value(1), 230.0)
         self.assertEqual((success.ok_count, success.fail_count), (1, 1))
@@ -211,7 +224,7 @@ class SerialIntegrationTests(unittest.TestCase):
         worker = PcsPollingThread(PcsConfig(collecting=False))
         self.start(worker)
         worker.probe(PcsConfig(port=self.port, timeout_s=10))
-        self.assertEqual(self.request(), append_crc(bytes.fromhex("01 04 00 00 00 42")))
+        self.assertEqual(self.request(), append_crc(bytes.fromhex("01 04 00 00 00 43")))
         self.assertTrue(worker.stop_polling(timeout_ms=1500))
         self.assertTrue(self.probes.empty())
 
@@ -220,8 +233,8 @@ class SerialIntegrationTests(unittest.TestCase):
         worker = PcsPollingThread(PcsConfig(collecting=False))
         self.start(worker)
         worker.probe(PcsConfig(port=self.port))
-        self.assertEqual(self.request(), append_crc(bytes.fromhex("01 04 00 00 00 42")))
-        os.write(self.master, response(4, [0] * 66))
+        self.assertEqual(self.request(), append_crc(bytes.fromhex("01 04 00 00 00 43")))
+        os.write(self.master, response(4, [0] * 67))
         self.assertTrue(self.probes.get(timeout=2).ok)
         self.assertTrue(self.samples.empty())
         self.assertEqual(worker.revision, 0)
